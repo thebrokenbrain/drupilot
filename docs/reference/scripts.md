@@ -2827,7 +2827,7 @@ cached REFERENCE core per extra leg (e.g. the latest Drupal 10, or 10.3 for a
   * a finding PHP tolerates at runtime is reported as `tolerated`, never as an
     incompatibility. A leg differs from another only through core (same PHP,
     same analyser), so the callee is userland code, and the matrix answers
-    "does it break on that core?", not "is it tidy?". Two cases qualify:
+    "does it break on that core?", not "is it tidy?". These qualify:
       - `arguments.count` with MORE arguments than the callee takes ("invoked
         with 2 parameters, 1 required", e.g. a Drupal 11 two-argument
         ConfigFormBase::__construct() call on 10.0, whose constructor takes
@@ -2841,6 +2841,9 @@ cached REFERENCE core per extra leg (e.g. the latest Drupal 10, or 10.3 for a
         newer core/Symfony declares on a method that never returned a value:
         the expression is null and nothing is raised. Review it, since the
         value is always null on that core;
+      - a `*.notFound` inside DeprecationHelper::backwardsCompatibleCall()
+        for a version above the leg's core: core runs the other callable there
+        (drupal-rector writes that guard around every call it rewrites);
   * findings both legs share are pre-existing analysis findings, not a core
     difference (run-phpstan.sh / the validate loop own those).
 A finding's `kind` is one of: incompatible, deprecation,

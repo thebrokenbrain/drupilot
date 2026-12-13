@@ -31,7 +31,7 @@
 #   * a finding PHP tolerates at runtime is reported as `tolerated`, never as an
 #     incompatibility. A leg differs from another only through core (same PHP,
 #     same analyser), so the callee is userland code, and the matrix answers
-#     "does it break on that core?", not "is it tidy?". Two cases qualify:
+#     "does it break on that core?", not "is it tidy?". These qualify:
 #       - `arguments.count` with MORE arguments than the callee takes ("invoked
 #         with 2 parameters, 1 required", e.g. a Drupal 11 two-argument
 #         ConfigFormBase::__construct() call on 10.0, whose constructor takes
@@ -45,6 +45,9 @@
 #         newer core/Symfony declares on a method that never returned a value:
 #         the expression is null and nothing is raised. Review it, since the
 #         value is always null on that core;
+#       - a `*.notFound` inside DeprecationHelper::backwardsCompatibleCall()
+#         for a version above the leg's core: core runs the other callable there
+#         (drupal-rector writes that guard around every call it rewrites);
 #   * findings both legs share are pre-existing analysis findings, not a core
 #     difference (run-phpstan.sh / the validate loop own those).
 # A finding's `kind` is one of: incompatible, deprecation,
@@ -769,7 +772,11 @@ CLASSIFY='
   # code still runs (training run module 15, mobile_number).
   def magic_prop: (.identifier == "property.notFound")
     and (([.message | capture("::\\$(?<p>[A-Za-z0-9_]+)\\.?$")? | .p] | .[0]) as $p | $p != null and ($mp | index($p)) != null);
-  def tolerated: too_many_args or void_used or magic_prop;
+  # A symbol that is missing inside DeprecationHelper::backwardsCompatibleCall()
+  # for a version above this core ($guards): core runs the other callable here.
+  def guarded: (.identifier | test("\\.notFound$")) and (.file as $x | .line as $n
+    | any($guards[]; .file == $x and .first <= $n and $n <= .last));
+  def tolerated: too_many_args or void_used or magic_prop or guarded;
   # A PHPDoc-only report (an @var, @param or @return that disagrees with the
   # native type, a malformed tag, a missing iterable value type): it can never
   # break the code on a core, which only the native types of a newer core
@@ -836,6 +843,36 @@ modules_in() {
     true; } 2>/dev/null | jq -R . | jq -sc 'map(select(length > 0))'
 }
 
+# guarded_calls VERSION -> the DeprecationHelper::backwardsCompatibleCall()
+# calls of the subject whose version is above the core VERSION, as JSON
+# [{file, first, last}] (the lines each spans): there core runs the deprecated
+# callable, so the new API the other one names need not exist. drupal-rector
+# writes one per call it rewrites.
+guarded_calls() {
+  local v="$1" f
+  (cd "$SUBJECT_PHYS" && find . \( -name .git -o -name vendor -o -name node_modules \) -prune -o -type f \
+      \( -name '*.php' -o -name '*.module' -o -name '*.install' -o -name '*.inc' -o -name '*.theme' -o -name '*.profile' \) \
+      -exec grep -l 'backwardsCompatibleCall(' {} + 2> /dev/null || true) | LC_ALL=C sort \
+  | while IFS= read -r f; do
+      awk -v file="${f#./}" '
+        { line = $0 }
+        !on && (i = index(line, "backwardsCompatibleCall(")) {
+          on = 1; first = NR; depth = 0; ver = ""; line = substr(line, i)
+        }
+        on {
+          if (ver == "" && match(line, /[\047"][0-9]+\.[0-9]+[0-9A-Za-z.-]*[\047"]/)) ver = substr(line, RSTART + 1, RLENGTH - 2)
+          gsub(/\047[^\047]*\047|"[^"]*"/, "", line)
+          o = gsub(/\(/, "", line); c = gsub(/\)/, "", line); depth += o - c
+          if (depth <= 0) { print file "\t" first "\t" NR "\t" ver; on = 0 }
+        }' "$SUBJECT_PHYS/$f"
+    done \
+  | while IFS=$'\t' read -r f first last ver; do
+      [[ "$ver" =~ ^[0-9]+\.[0-9]+ && -n "$v" ]] || continue
+      version_ge "$v" "$ver" || printf '%s\t%s\t%s\n' "$f" "$first" "$last"
+    done \
+  | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {file: .[0], first: (.[1] | tonumber), last: (.[2] | tonumber)})'
+}
+
 # leg_floor <i> -> the lowest PHP a site on that leg may run the subject on.
 leg_floor() {
   local d="${L_CORE_DIR[$1]}" cj="" core_min="" f
@@ -875,6 +912,7 @@ for l in "${LEGS[@]}"; do
   if [[ "$role" == "baseline" ]]; then other="$REF_FINDINGS"; else other="$BASE_FINDINGS"; fi
   MODS="$(modules_in "${L_CORE_DIR[i]}")"
   classified="$(jq -c --argjson other "$other" --argjson own "$OWN_JSON" --argjson mods "$MODS" --argjson adv "$ADV_JSON" --argjson mp "$MAGIC_JSON" \
+    --argjson guards "$(guarded_calls "${L_VER[i]}")" \
     --argjson ref "$([[ "$role" == "reference" ]] && echo true || echo false)" "$CLASSIFY" "$TMP/leg-$i.json")"
   pstatus="$(jq -r .status "$TMP/leg-$i.json")"
 

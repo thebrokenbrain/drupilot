@@ -74,6 +74,10 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 - A module or theme pinned below the core it has to run on (`~11.4.0` on a
   Drupal 11.5 site) had no upgrade plan (`range-excludes-bed`). With `auto` its
   range is now widened to admit that core (`^11.4`).
+- The core matrix failed a leg for an API that only a newer core has, although
+  the call was guarded with `DeprecationHelper::backwardsCompatibleCall()`, as
+  drupal-rector writes it: a correct port to Drupal 12 read "failed" on 11.4.
+  Such a finding is now `tolerated`.
 - `drupilot.sh plan show` says why no plan resolves, instead of only naming the
   script that does.
 - The port report counted the files Rector rewrote as changed even when every
