@@ -116,7 +116,8 @@ case "$_vc" in
        || log_err "DRUPILOT_VERIFY_CORES='$_vc' is invalid. Allowed: auto, off, or a comma list of core legs such as 10,11 or 10.3,11";;
 esac
 
-TARGET="$(resolve_php_target)"
+_ps="$PWD"; [[ -n "$SUBJECT_ARG" && -d "$SUBJECT_ARG" ]] && _ps="$(cd "$SUBJECT_ARG" && pwd)"
+TARGET="$(resolve_php_target "$_ps")"
 COMPOSER_MIN="$(req_version composer_min "2.2.0")"
 GIT_MIN="$(req_version git_min "2.20.0")"
 JQ_MIN="$(req_version jq_min "1.6")"
@@ -285,7 +286,7 @@ DAEMON="false"
 if docker_daemon_up; then DAEMON="true"; fi
 CHECKS+=("$(emit_check docker_daemon "Docker daemon" "the engine must be running, not just installed" environment "setup test" hard "$DAEMON" "" "" "$DAEMON" "$(hint_for docker_daemon)")")
 
-check_tool ddev     "DDEV"     "full Drupal 11 environment (web + DB + chromedriver)" environment "setup test" hard ddev "$DDEV_MIN"
+check_tool ddev     "DDEV"     "full Drupal environment (web + DB + chromedriver)" environment "setup test" hard ddev "$DDEV_MIN"
 
 # Selenium add-on: detected from the DDEV project's machine-readable add-on list
 # (`ddev add-on list --installed -j`, or .ddev/addon-metadata) when there is a

@@ -1,9 +1,9 @@
 {
   "data_hash": "56ec4231aedc8d88d7c207106fdb5d058f49aed6910bdc57d290ec4475604118",
   "files": {
-    "acme_api.json": "5d388d3bd64c8365d438cacfcd9f4a07fbbb157d5e7ac0038ece93d551818727",
-    "acme_core.json": "3e1bfcef8c72fa351bcb7180f4d695ac47399aabcd22d8de392fde48cbecb4cc",
+    "acme_api.json": "d144fbde859b11d1bd10a3efda5957d27ba46b7c78946766531017e6841aca4c",
+    "acme_core.json": "d5fb389936b72ea365c0389844fa6091a938e63b6ae7cc8ddc414e173cde7658",
     "cases.tsv": "366a3f2d605bf4ce2745bf5d36de60bd9c4a1459ae2e638f6462205917ae758c",
-    "legacy_widgets.json": "ac8145735418782f16f67bb271645fb7724b4aa20e6c06ebf5157aa645344ba5"
+    "legacy_widgets.json": "2002d8a9f6a5a0684f2dc12162619af1a8963d71a8573359d4c6577798e76ad0"
   }
 }

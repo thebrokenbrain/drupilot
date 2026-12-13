@@ -12,6 +12,7 @@
 # this test.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
+export DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports (the default is 12, ADR 0034)
 # shellcheck source=../../scripts/lib/common.sh
 . "$T_LIB"
 

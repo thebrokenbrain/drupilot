@@ -2,15 +2,16 @@
 
 ![drupilot — Code. Fly. Conquer.](assets/drupilot.png)
 
-drupilot is a Claude Code plugin that ports Drupal 9/10 modules and themes to
-Drupal 11, deterministic tools first: a non-destructive viability assessment,
-a minimal port that preserves behaviour (Phase 1), an opt-in "Drupal 11 way"
+drupilot is a Claude Code plugin that ports modules and themes from any older
+Drupal to Drupal 10, 11 or 12, deterministic tools first: a non-destructive viability assessment,
+a minimal port that preserves behaviour (Phase 1), an opt-in "modern Drupal way"
 refactor (Phase 2), the module's own test suite run in DDEV as the proof, and
 an optional, always-confirmed contribution back to Drupal.org.
 
-drupilot 1.0 plans each port before it touches code (the upgrade plan),
-checks every PHP of the window, and records deterministic findings. A Drupal
-12 preview is available as an experimental opt-in.
+It plans each port before it touches code (the upgrade plan), checks every PHP
+of the window, and records deterministic findings. Drupal 12 is the default
+target; Drupal 11 is one word away, and a module already on it can go to its
+newest minor (11.4 to 11.5).
 
 !!! note "This site is being built"
     Most of the user guide still lives in the
@@ -22,6 +23,7 @@ checks every PHP of the window, and records deterministic findings. A Drupal
 ## Getting started
 
 - [Install](getting-started/install.md) — requirements, install, update.
+- [Upgrading from 1.0 to 1.1](upgrading/1.0-to-1.1.md) — the new default target, and how to keep the old one.
 - [Upgrading from 0.9 to 1.0](upgrading/0.9-to-1.0.md) — what changes for a project drupilot 0.9 set up.
 
 ## Concepts
@@ -32,7 +34,8 @@ checks every PHP of the window, and records deterministic findings. A Drupal
 
 ## Guides
 
-- [Drupal 12 preview](guides/d12-preview.md) — experimental: port to Drupal 12's newest pre-release.
+- [Drupal 12](guides/drupal-12.md) — what is different about a port to Drupal 12.
+- [Update a whole site](guides/site-update.md) — the order of work and a prompt to take a site from 11.4 to 11.5.
 
 ## Reference
 

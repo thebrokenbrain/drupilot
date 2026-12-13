@@ -19,6 +19,13 @@ user-invocable: true
 
 # Drupal.org contribution (issue fork + MR, or legacy patch)
 
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
 This skill publishes the result of a port/refactor back to Drupal.org. It
 implements PROMPT 3 in full. It only applies to a **contrib** subject (a project
 that exists on drupal.org); custom-only code has nowhere to contribute to.
@@ -128,7 +135,7 @@ This writes `NAME-issue-summary.md` and `NAME-issue-comment.md` next to the
 module and prints the **recommended field values**. Defaults
 (`DRUPILOT_ISSUE_*`, env-overridable):
 
-- **Title** — `Drupal 11 compatibility`.
+- **Title** — `Drupal <T> compatibility`.
 - **Category** — `Task` (a compatibility port, not a bug/feature).
 - **Priority** — `Normal`.
 - **Version** — derived from `--base` (e.g. `4.0.x` → `4.0.x-dev`).

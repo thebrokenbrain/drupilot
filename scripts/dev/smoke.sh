@@ -18,8 +18,9 @@
 #   preflight      preflight.sh --profile analyze --json: one JSON object, exit
 #                  0 or 2 consistent with .ready.analyze, a passing bash row;
 #                  --profile all always exits 0
-#   detect-php     detect-php.sh --json: target 8.3 by default, the
-#                  DRUPILOT_PHP_TARGET override wins, 8.5 stays "unconfirmed";
+#   detect-php     detect-php.sh --json: target 8.5 by default (Drupal 12),
+#                  8.3 for Drupal 11, the DRUPILOT_PHP_TARGET override wins,
+#                  8.5 stays "unconfirmed" for Drupal 11;
 #                  php_supported_for answers per core minor (8.5 from 11.3 on)
 #   next-step      next-step.sh on a fresh module: setup when ready, doctor when
 #                  analysis is not ready, the --human one-liner; a subject
@@ -357,17 +358,19 @@ test_detect_php() {
   run dp "$SH" "$REPO/scripts/env/detect-php.sh" --json --subject "$LW"
   expect "default: exit" "$RC" "0"
   expect "default: keys" "$(jqo dp 'keys')" '["ddev_php","host_php","supported","target","unconfirmed"]'
-  expect "default: target" "$(jqo dp '.target')" '"8.3"'
-  expect "default: supported" "$(jqo dp '.supported')" 'true'
+  expect "default (Drupal 12): target" "$(jqo dp '.target')" '"8.5"'
+  expect "default (Drupal 12): supported" "$(jqo dp '[.supported, .unconfirmed]')" '[true,false]'
+  run dp11 env DRUPILOT_TARGET_MAJOR=11 "$SH" "$REPO/scripts/env/detect-php.sh" --json --subject "$LW"
+  expect "Drupal 11: target" "$(jqo dp11 '[.target, .supported]')" '["8.3",true]'
   run dp84 env DRUPILOT_PHP_TARGET=8.4 "$SH" "$REPO/scripts/env/detect-php.sh" --json --subject "$LW"
   expect "override: target" "$(jqo dp84 '.target')" '"8.4"'
-  run dp85 env DRUPILOT_PHP_TARGET=8.5 "$SH" "$REPO/scripts/env/detect-php.sh" --json --subject "$LW"
-  expect "8.5: still flagged unconfirmed (no Rector php85 set)" "$(jqo dp85 '[.supported, .unconfirmed]')" '[false,true]'
+  run dp85 env DRUPILOT_TARGET_MAJOR=11 DRUPILOT_PHP_TARGET=8.5 "$SH" "$REPO/scripts/env/detect-php.sh" --json --subject "$LW"
+  expect "8.5 for Drupal 11: still flagged unconfirmed (no Rector php85 set)" "$(jqo dp85 '[.supported, .unconfirmed]')" '[false,true]'
   # Which core minor runs which PHP (drupal.org PHP requirements).
   expect "php_supported_for" "$("$SH" -c '. "$1"
     for p in 11.2:8.5 11.3:8.5 11.4.8:8.5 10.3:8.5 11.5:8.5 12.0:8.4 11.1:8.3 10.6:8.1 11.4:8.6; do
       printf "%s=%s " "$p" "$(php_supported_for "${p%%:*}" "${p#*:}")"; done' _ "$REPO/scripts/lib/common.sh" < /dev/null)" \
-    "11.2:8.5=no 11.3:8.5=yes 11.4.8:8.5=yes 10.3:8.5=no 11.5:8.5=unknown 12.0:8.4=no 11.1:8.3=yes 10.6:8.1=yes 11.4:8.6=unknown "
+    "11.2:8.5=no 11.3:8.5=yes 11.4.8:8.5=yes 10.3:8.5=no 11.5:8.5=yes 12.0:8.4=no 11.1:8.3=yes 10.6:8.1=yes 11.4:8.6=unknown "
   finish
 }
 
@@ -396,6 +399,19 @@ test_next_step() {
   run nst "$SH" "$REPO/scripts/env/state.sh" record --subject "$t" --stage tested
   run nst "$SH" "$REPO/scripts/env/next-step.sh" --subject "$t" --ready-analyze true --ready-setup false
   expect "tested only: next/phase" "$(jqo nst '[.next, .phase]')" '["contribute","tested"]'
+  # The site's own code (tracked by the repository of its Drupal root) has
+  # nothing to contribute upstream.
+  if have_cmd git; then
+    local si="$FX/stage_site" so
+    mkdir -p "$si/web/core/lib" "$si/web/modules/custom"
+    printf '{"require":{"drupal/core-recommended":"^11"}}\n' > "$si/composer.json"; printf '<?php\n' > "$si/web/core/lib/Drupal.php"
+    so="$si/web/modules/custom/legacy_widgets"; cp -R "$LW" "$so"; rm -rf "$so/.git"; git -C "$si" init -q
+    printf '{"verdict":"S"}\n' > "$(project_state_dir "$so")/assess.json"
+    printf '{"status":"passed","preservation":"verified"}\n' > "$(project_state_dir "$so")/last-test.json"
+    run nso "$SH" "$REPO/scripts/env/state.sh" record --subject "$so" --stage tested
+    run nso "$SH" "$REPO/scripts/env/next-step.sh" --subject "$so" --ready-analyze true --ready-setup false
+    expect "a site's own module, tested: nothing to contribute" "$(jqo nso '[.next, .command]')" '["done",""]'
+  fi
   # A folder of modules is a set: /drupilot-layers, not the single-subject flow.
   run nsl "$SH" "$REPO/scripts/env/next-step.sh" --subject "$CUSTOM" --ready-analyze true --ready-setup true
   expect "module set: next" "$(jqo nsl '.next')" '"layers"'
@@ -565,10 +581,10 @@ tree_snapshot() { find "$@" 2>/dev/null | LC_ALL=C sort; return 0; }
 test_status_probe() {
   # /drupilot-status is read-only: its load-time probes (the bang lines of
   # commands/drupilot-status.md) leave the subject tree and the data dir as
-  # they were. The probe is a `bash -c '<script>' _ "$1"` line.
+  # they were. The probe is a `bash -c '<script>' _ "$subject"` line.
   local c="$FX/status/legacy_widgets" probe before after
   mkdir -p "$FX/status"; cp -R "$LW" "$c"
-  probe="$(sed -n "s/^.\`bash -c '\(.*\)' _ \"\$1\"\`\$/\1/p" "$REPO/commands/drupilot-status.md" | sed -n '1p')"
+  probe="$(sed -n "s/^.\`bash -c '\(.*\)' _ \"\$subject\"\`\$/\1/p" "$REPO/commands/drupilot-status.md" | sed -n '1p')"
   expect "probe found" "$([[ -n "$probe" ]] && echo yes || echo no)" "yes"
   # Run them as a hook-style environment would (CLAUDE_PLUGIN_DATA exported):
   # neither the resolved data dir nor that old root may change.
@@ -661,13 +677,19 @@ analyze_ready() { "$SH" "$REPO/scripts/env/preflight.sh" --profile analyze --qui
 test_core_target() {
   local cs="$REPO/scripts/analysis/core-strategy.sh" m="$FX/ct" r="$FX/ct-root"
   local q='[.strategy, .recommended_core_version_requirement, (.verify_cores | join(","))] | join(" ")'
-  run ct1 "$SH" "$cs" --subject "$CUSTOM/acme_core" --json
+  run ctd "$SH" "$cs" --subject "$CUSTOM/acme_core" --json
+  expect "the default, Drupal 12: 11.4 and later kept" "$(jqo ctd "$q")" '"keep-previous ^11.4 || ^12 11.4,12"'
+  local -x DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports
+  # Drupal 10 is end of life: 'auto' drops it; the cases below keep it.
+  run ct0 "$SH" "$cs" --subject "$CUSTOM/acme_core" --json
+  expect "auto: the end-of-life Drupal 10 is dropped" "$(jqo ct0 "$q")" '"d11-only ^11 11"'
+  run ct1 env DRUPILOT_CORE_TARGET_STRATEGY=keep-d10 "$SH" "$cs" --subject "$CUSTOM/acme_core" --json
   expect "^10.3 + Block attribute: floor kept" "$(jqo ct1 "$q")" '"keep-d10 ^10.3 || ^11 10.3,11"'
-  run ct2 "$SH" "$cs" --subject "$LW" --json
+  run ct2 env DRUPILOT_CORE_TARGET_STRATEGY=keep-d10 "$SH" "$cs" --subject "$LW" --json
   expect "^10, no attribute: floor and newest 10.x legs" "$(jqo ct2 "$q")" '"keep-d10 ^10 || ^11 10.0,10,11"'
   mkdir -p "$m"; cp -R "$CUSTOM/acme_core" "$m/"
   sed_inplace "$m/acme_core/acme_core.info.yml" 's/^core_version_requirement: .*/core_version_requirement: ^10/'
-  run ct3 "$SH" "$cs" --subject "$m/acme_core" --json
+  run ct3 env DRUPILOT_CORE_TARGET_STRATEGY=keep-d10 "$SH" "$cs" --subject "$m/acme_core" --json
   expect "^10 + Block attribute: raised to its minor" "$(jqo ct3 "$q")" '"keep-d10 ^10.2 || ^11 10.2,11"'
   printf '<?php\n\nnamespace Drupal\\acme_core\\Entity;\n\nuse Drupal\\Core\\Entity\\Attribute\\ContentEntityType;\n\n#[ContentEntityType(id: "acme_thing")]\nclass Thing {}\n' > "$m/acme_core/src/Thing.php"
   run ct4 "$SH" "$cs" --subject "$m/acme_core" --json
@@ -913,13 +935,15 @@ test_matrix_classify() {
  {"file":"src/Bar.php","line":5,"identifier":"method.notFound","message":"Call to an undefined method Drupal\\acme_billing\\Bar::baz()."},
  {"file":"src/Fmt.php","line":7,"identifier":"varTag.nativeType","message":"PHPDoc tag @var with type Drupal\\acme_billing\\Item is not subtype of native type Drupal\\Core\\Field\\FieldItemInterface."},
  {"file":"src/Hook.php","line":9,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$original."},
- {"file":"src/Hook.php","line":11,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$label2."}]}
+ {"file":"src/Hook.php","line":11,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$label2."},
+ {"file":"src/Hook.php","line":20,"identifier":"class.notFound","message":"Class Drupal\\Core\\Extension\\ModuleWeight not found."},
+ {"file":"src/Hook.php","line":30,"identifier":"class.notFound","message":"Class Drupal\\Core\\Extension\\ModuleWeight not found."}]}
 JSON
   run mc jq -c --argjson other '[]' --argjson own '["acme_billing"]' --argjson mods '[]' --argjson adv '[]' \
-    --argjson mp '["original"]' --argjson ref true "$prog" "$TMP/matrix-leg.json"
+    --argjson mp '["original"]' --argjson guards '[{"file":"src/Hook.php","first":18,"last":22}]' --argjson ref true "$prog" "$TMP/matrix-leg.json"
   expect "classifier: exit" "$RC" "0"
-  expect "classifier: kinds (a PHPDoc-only report advisory, a magic property core keeps tolerated, another missing property incompatible)" "$(jqo mc '[.[] | .kind]')" \
-    '["sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","incompatible","advisory","tolerated","incompatible"]'
+  expect "classifier: kinds (a PHPDoc-only report advisory, a magic property core keeps tolerated, another missing property incompatible, a missing class tolerated only inside a DeprecationHelper guard)" "$(jqo mc '[.[] | .kind]')" \
+    '["sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","incompatible","advisory","tolerated","incompatible","tolerated","incompatible"]'
   finish
 }
 
@@ -960,11 +984,12 @@ test_project_root() {
   got="$("$SH" -c '. "$1/scripts/lib/common.sh"
     printf "%s|%s|%s" "$(subject_project_root "$2")" "$(subject_project_root "$3")" "$(subject_project_root "$4")"' \
     _ "$REPO" "$r/web/modules/custom/acme_core" "$p/acme_core" "$p/acme_utils" 2>/dev/null < /dev/null || true)"
-  expect "placed | loose | moved away" "$got" "$r|$p/acme_core-d11|$p/acme_utils-d11"
+  expect "placed | loose | moved away" "$got" "$r|$p/acme_core-d12|$p/acme_utils-d11"
   finish
 }
 
 test_monorepo_testbed() {
+  local -x DRUPILOT_TARGET_MAJOR=11  # a Drupal 11 port (the 0.9 names)
   local m="$FX/mrepo" f="$FX/mfolder" d10="$FX/d10site" rw="$REPO/scripts/env/resolve-workspace.sh" dest mp rp
   if [[ "$HAVE_GIT" != "1" ]]; then
     log_warn "monorepo-testbed: git is not available, the test is skipped."
@@ -1113,6 +1138,7 @@ STUB
 }
 
 test_choices() {
+  local -x DRUPILOT_TARGET_MAJOR=11  # a Drupal 11 port (the 0.9 names)
   local cs="$REPO/scripts/env/choice.sh" root="$FX/choice_root"
   mkdir -p "$root/.ddev" "$root/web/modules/custom/foo"
   : > "$root/.ddev/config.yaml"

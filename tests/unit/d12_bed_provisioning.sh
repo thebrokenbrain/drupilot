@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ddev-up.sh builds a Drupal 12 preview test-bed from the target's toolchain
+# ddev-up.sh builds a pre-release test-bed (the data snapshot in which Drupal 12
+# was one) from the target's toolchain
 # cell (T-M6-03, ADR 0004), checked with stub ddev/docker that log their calls:
 # for a loose subject whose frozen T=12 draft plan names a pre-release bed
 # core, a drupal12 project on the plan's PHP (php.final, never the Drupal 11
@@ -11,12 +12,14 @@
 # does not name; a pin of the major with no stability of its own (^12.0) gets
 # the data's --stability; on the Drupal 12 bed, run-upgrade-status.sh skips on purpose
 # (no drush: no `ddev drush` call); a Drupal 11 bed is built as before (the
-# target's PHP, ^11, drush; DRUPILOT_DRUPAL_TARGET='*' still builds).
+# target's PHP, ^11, drush; DRUPILOT_DRUPAL_TARGET='*' still builds), and with
+# the live data a stable Drupal 12 and a Drupal 10 bed need no opt-in (ADR 0034).
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
 # shellcheck source=../../scripts/lib/common.sh
 . "$T_LIB"
 export DRUPILOT_CORE_CACHE=off
+export DRUPILOT_VERSION_DATA_DIR="$T_REPO/tests/fixtures/data-snapshots/56ec4231aedc8d88d7c207106fdb5d058f49aed6910bdc57d290ec4475604118"
 
 LOG="$T_TMP/ddev.log"
 FAKE="$T_TMP/fake"; mkdir -p "$FAKE"
@@ -38,7 +41,7 @@ case "$1" in
     case "$*" in
       *create-project*)
         spec=""; for a in "$@"; do case "$a" in drupal/recommended-project:*) spec="${a#drupal/recommended-project:}";; esac; done
-        case "$spec" in ^12*|12.0.x-dev) v=12.0.0-beta2;; ^11*) v=11.4.10;; *) v="$spec";; esac
+        case "$spec" in ^12*|12.0.x-dev) v="${DDEV_STUB_12:-12.0.0-beta2}";; ^11*) v=11.4.10;; ^10*) v=10.6.23;; *) v="$spec";; esac
         mkdir -p web/core/lib vendor
         printf '{"name":"drupal/recommended-project"}\n' > composer.json
         printf '{"packages":[{"name":"drupal/core","version":"%s"}],"packages-dev":[]}\n' "$v" > composer.lock
@@ -128,4 +131,16 @@ assert_eq "Drupal 11: exit 0, a drupal11 project on the target's default PHP" \
   "$(cat "$T_TMP/rc")|$(grep -c -- "--project-type=drupal11 --docroot=web --php-version=$(target_get 11 .php_defaults.env)\$" "$LOG" || true)" "0|1"
 assert_eq "  ^11, drush required, no reinstall from source" \
   "$(grep 'create-project' "$LOG" | grep -c -- 'drupal/recommended-project:^11$' || true)|$(grep -c 'require.*drush' "$LOG" || true)|$(grep -c 'reinstall' "$LOG" || true)" "1|1|0"
+
+# --- the live data: stable Drupal 12 and Drupal 10, with no opt-in --------------
+unset DRUPILOT_VERSION_DATA_DIR
+export DDEV_STUB_12=12.0.0
+S12="$T_TMP/stable/d11_for_d12"; mkdir -p "$T_TMP/stable"; cp -R "$T_REPO/tests/fixtures/d11_for_d12" "$S12"
+up DRUPILOT_TARGET_MAJOR=12 "$T_SH" "$T_REPO/scripts/env/ddev-up.sh" --subject "$S12" --name s-d12 --docroot web
+assert_eq "stable Drupal 12: a drupal12 project on its PHP, ^12, no --stability, no drush, core from source" \
+  "$(cat "$T_TMP/rc")|$(grep -c -- "--project-type=drupal12 --docroot=web --php-version=$(target_get 12 .php_defaults.env)\$" "$LOG" || true)|$(grep 'create-project' "$LOG" | grep -c -- 'drupal/recommended-project:^12$' || true)|$(grep -c -- '--stability' "$LOG" || true)|$(grep -c 'require.*drush' "$LOG" || true)|$(grep -c 'reinstall drupal/core --prefer-source' "$LOG" || true)" "0|1|1|0|0|1"
+S10="$T_TMP/stable/d9_module"; cp -R "$T_REPO/tests/fixtures/d9_module" "$S10"
+up DRUPILOT_TARGET_MAJOR=10 "$T_SH" "$T_REPO/scripts/env/ddev-up.sh" --subject "$S10" --name s-d10 --docroot web
+assert_eq "Drupal 10: a drupal10 project on its PHP, ^10, drush" \
+  "$(cat "$T_TMP/rc")|$(grep -c -- "--project-type=drupal10 --docroot=web --php-version=$(target_get 10 .php_defaults.env)\$" "$LOG" || true)|$(grep 'create-project' "$LOG" | grep -c -- 'drupal/recommended-project:^10$' || true)|$(grep -c 'require.*drush' "$LOG" || true)" "0|1|1|1"
 t_done

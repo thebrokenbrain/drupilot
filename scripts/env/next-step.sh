@@ -13,7 +13,9 @@
 # emits the single recommended next step + a human reason.
 #
 # Ladder (PROMPT 4.4): doctor -> setup -> assess -> port -> [refactor] -> test
-#                      -> [contribute]. refactor and contribute are opt-in.
+#                      -> [contribute]. refactor and contribute are opt-in;
+#                      contribute is left out for an extension versioned inside
+#                      its Drupal site's own repository (the site's custom code).
 # A directory that is not an extension but holds two or more (a folder of
 # modules) gets `layers` (/drupilot-layers <dir> plan) instead: it is a set.
 #
@@ -108,6 +110,7 @@ if [[ ! -d "$SUBJECT" ]]; then
   SUBJECT="$PWD"
 fi
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+TMAJ="$(subject_target_major "$SUBJECT")"
 
 # --- Readiness ---------------------------------------------------------------
 # Fill the values not given (or unparseable) from one preflight run when asked
@@ -225,16 +228,16 @@ elif [[ "$R_SETUP" == "true" && "$ENV_REMOVED" == "true" ]]; then
   REASON="The environment was removed (${ENV_LEVEL:-clean}) — re-run setup to rebuild it: vendor/ comes back from composer.lock, the core version from the lockfile."
 elif [[ "$R_SETUP" == "true" && "$DDEV_CONFIGURED" == "false" ]]; then
   NEXT="setup"; CMD="/drupilot-setup"
-  REASON="No DDEV environment yet — provision Drupal 11 + the toolchain so the port and tests can run."
+  REASON="No DDEV environment yet — provision Drupal $TMAJ + the toolchain so the port and tests can run."
 elif [[ "$ASSESSED" == "false" ]]; then
   NEXT="assess"; CMD="/drupilot-assess"
   REASON="Not assessed yet — measure the effort and get a phased plan before touching code."
 elif [[ "$PORTED" == "false" ]]; then
   NEXT="port"; CMD="/drupilot-port"
-  REASON="Assessed but not ported — apply the minimal Drupal 11 compatibility port."
+  REASON="Assessed but not ported — apply the minimal Drupal $TMAJ compatibility port."
 elif [[ "$WANT_REFACTOR" == "true" && "$REFACTORED" == "false" ]]; then
   NEXT="refactor"; CMD="/drupilot-refactor"
-  REASON="Ported, and you opted into the full Drupal 11 way — run the refactor (opt-in)."
+  REASON="Ported, and you opted into the full Drupal $TMAJ way — run the refactor (opt-in)."
 elif [[ "$TESTS" == "failed" && "$PRESERVATION" == "not-verified-unbaselined" ]]; then
   NEXT="test"; CMD="/drupilot-test"
   REASON="The last run is red on tests the pre-port baseline never meaningfully ran (their group crashed, or the un-ported module could not be installed) — they may be regressions: fix them in the code (never the test)."
@@ -246,7 +249,7 @@ elif [[ "$TESTS" == "failed" ]]; then
   REASON="The last test run was red — fix the code (never the test) until the suite is green."
 elif [[ "$TESTS" == "unknown" ]]; then
   NEXT="test"; CMD="/drupilot-test"
-  REASON="Ported but the suite has not been run on Drupal 11 yet — run it to confirm behavior is preserved."
+  REASON="Ported but the suite has not been run on Drupal $TMAJ yet — run it to confirm behavior is preserved."
 elif [[ "$TESTS_FRESH" == "false "* ]]; then
   NEXT="test"; CMD="/drupilot-test"
   if [[ "$TESTS_FRESH" == "false digest-algorithm" ]]; then
@@ -267,7 +270,19 @@ else
     *)
       STATE_NOTE="Ported and green — behavior preservation is verified.";;
   esac
-  if [[ "$IS_EXT" == "true" ]]; then
+  # An extension tracked by the repository of the Drupal root that holds it is
+  # the site's own code: there is nothing to contribute upstream.
+  SITE_OWN="false"
+  if [[ "$IS_EXT" == "true" && -n "$ROOT" && "$ROOT" != "$SUBJECT" ]]; then
+    _top="$(git -C "$SUBJECT" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [[ -n "$_top" ]]; then
+      case "$(cd "$ROOT" && pwd -P)/" in "$(cd "$_top" && pwd -P)"/*) SITE_OWN="true";; esac
+    fi
+  fi
+  if [[ "$SITE_OWN" == "true" ]]; then
+    NEXT="done"; CMD=""
+    REASON="$STATE_NOTE It is this site's own code: review the diff and commit it in the site's repository."
+  elif [[ "$IS_EXT" == "true" ]]; then
     NEXT="contribute"; CMD="/drupilot-contribute"
     REASON="$STATE_NOTE Contributing upstream is opt-in — or get a patch any time with /drupilot-patch."
   else

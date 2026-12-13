@@ -65,7 +65,7 @@ have_cmd jq || die "jq is required (run /drupilot-doctor)." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
 [[ -n "$L" ]] || L="$(plan_get_own "$SUBJECT" .php.floor)"
 [[ -n "$P" ]] || P="$(plan_get_own "$SUBJECT" .php.final)"
-[[ -n "$P" ]] || P="$(resolve_php_target)"
+[[ -n "$P" ]] || P="$(resolve_php_target "$SUBJECT")"
 [[ -n "$L" ]] || L="$P"
 [[ "$L" =~ ^[0-9]+\.[0-9]+$ && "$P" =~ ^[0-9]+\.[0-9]+$ ]] || die "The floor and the target are PHP versions X.Y (got '$L', '$P')." 1
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/drupilot-php-target.XXXXXX")"

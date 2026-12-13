@@ -165,6 +165,7 @@ fi
 
 # --- Isolated environment -----------------------------------------------------
 for _v in $(env | sed -n 's/^\(DRUPILOT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$_v"; done
+export DRUPILOT_TARGET_MAJOR=11  # drupilot 0.9 ported to Drupal 11 only (the default is 12, ADR 0034)
 if [[ -n "$DATA_DIR" ]]; then
   [[ -d "$DATA_DIR/targets" ]] || die "--data-dir $DATA_DIR holds no targets/" 1
   export DRUPILOT_VERSION_DATA_DIR="$DATA_DIR"

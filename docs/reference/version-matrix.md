@@ -6,13 +6,16 @@ The version data drupilot reads: one `config/targets/<major>.json` per Drupal ma
 
 ## Drupal 10
 
-- **Status:** supported (checked 2026-10-04 in <https://updates.drupal.org/release-history/drupal/current>: supported_branches lists 10.6.)
-- **As of:** 2026-10-18
+- **Status:** eol (checked 2026-12-12 in <https://www.drupal.org/api-d7/node.json?nid=3645723>: The drupal 11.5.0 release notes: security support for 10.6.x ends with the 11.5.0 and 12.0.0 releases (2026-12-10 and 2026-12-11). Drupal 10 stays a target: a Drupal 9 module can be ported to it.)
+- **As of:** 2026-12-12
 - **Released:** 2022-12-15 (https://www.drupal.org/api-d7/node.json?nid=3327456 (drupal 10.0.0))
-- **End of life:** 2026-12-09 (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1, read 2026-10-03))
+- **End of life:** 2026-12-11 (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
 - **Updates from:** 9.4.4 (https://www.drupal.org/api-d7/node.json?nid=3327456 (drupal 10.0.0 release notes: sites must update to at least Drupal 9.4.4))
 - **drupal-rector sets:** `Drupal10SetList::DRUPAL_100`, `Drupal10SetList::DRUPAL_101`, `Drupal10SetList::DRUPAL_102`, `Drupal10SetList::DRUPAL_103` (https://raw.githubusercontent.com/palantirnet/drupal-rector/1.1.3/src/Set/Drupal10SetList.php (the same constants at 0.21.2))
 - **DDEV project type:** `drupal10`
+- **Toolchain cell:** `10`
+- **PHP defaults:** `DRUPILOT_PHP_TARGET` 8.3, PHP_TARGET tab 8.3
+- **Default ranges:** target-only `^10`, keep-previous `^9.5 || ^10`, widest `^9.5 || ^10`
 
 ### Minors
 
@@ -24,7 +27,7 @@ The version data drupilot reads: one `config/targets/<major>.json` per Drupal ma
 | 10.3 | 10.3.14 | 2024-06-20 | 8.1 | 8.3 |  |  | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.11.0 | yes |
 | 10.4 | 10.4.10 | 2024-12-17 | 8.1 | 8.3 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.12.4 | yes |
 | 10.5 | 10.5.12 | 2025-06-19 | 8.1 | 8.3 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.12.4 | yes |
-| 10.6 | 10.6.19 | 2025-12-17 | 8.1 | 8.4 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.34 | ^8.3.10 | ^1.12.4 | yes |
+| 10.6 | 10.6.23 | 2025-12-17 | 8.1 | 8.4 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.34 | ^8.3.10 | ^1.12.4 | yes |
 
 Sources:
 
@@ -34,7 +37,7 @@ Sources:
 - 10.3 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.3.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json
 - 10.4 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.4.10/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 - 10.5 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.5.12/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 10.6 (checked 2026-10-18): https://git.drupalcode.org/project/drupal/-/raw/10.6.19/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 10.6 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/10.6.23/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 
 ### Removed core extensions
 
@@ -97,12 +100,12 @@ Sources:
 
 ## Drupal 11
 
-- **Status:** supported (checked 2026-10-04 in <https://updates.drupal.org/release-history/drupal/current>: supported_branches lists 11.3., 11.4. and 11.5.)
-- **As of:** 2026-10-18
+- **Status:** supported (checked 2026-12-12 in <https://updates.drupal.org/release-history/drupal/current>: supported_branches lists 11.4. and 11.5.)
+- **As of:** 2026-12-12
 - **Released:** 2024-08-02 (https://www.drupal.org/api-d7/node.json?nid=3465378 (drupal 11.0.0))
-- **End of life:** mid-late 2028, at least until the release of Drupal 13 (https://www.drupal.org/about/core/blog/announcing-drupal-1200-platform-requirements (02-F1, read 2026-10-03))
+- **End of life:** December 2028 (https://www.drupal.org/api-d7/node.json?nid=3645723 (drupal 11.5.0 release notes) ; https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
 - **Updates from:** 10.3 (https://www.drupal.org/api-d7/node.json?nid=3465378 (drupal 11.0.0 release notes: sites must update to Drupal 10.3 before updating to Drupal 11))
-- **drupal-rector sets:** `Drupal11SetList::DRUPAL_110`, `Drupal11SetList::DRUPAL_111`, `Drupal11SetList::DRUPAL_112`, `Drupal11SetList::DRUPAL_113`, `Drupal11SetList::DRUPAL_114`, `Drupal11SetList::DRUPAL_111_BREAKING`, `Drupal11SetList::DRUPAL_112_BREAKING`, `Drupal11SetList::DRUPAL_113_BREAKING`, `Drupal11SetList::DRUPAL_114_BREAKING` (https://raw.githubusercontent.com/palantirnet/drupal-rector/1.1.3/src/Set/Drupal11SetList.php (absent at 0.21.2))
+- **drupal-rector sets:** `Drupal11SetList::DRUPAL_110`, `Drupal11SetList::DRUPAL_111`, `Drupal11SetList::DRUPAL_112`, `Drupal11SetList::DRUPAL_113`, `Drupal11SetList::DRUPAL_114`, `Drupal11SetList::DRUPAL_115`, `Drupal11SetList::DRUPAL_111_BREAKING`, `Drupal11SetList::DRUPAL_112_BREAKING`, `Drupal11SetList::DRUPAL_113_BREAKING`, `Drupal11SetList::DRUPAL_114_BREAKING` (https://raw.githubusercontent.com/palantirnet/drupal-rector/1.3.1/src/Set/Drupal11SetList.php (DRUPAL_115 is absent at 1.1.3))
 - **DDEV project type:** `drupal11`
 - **Toolchain cell:** `11`
 - **PHP defaults:** `DRUPILOT_PHP_TARGET` 8.3, PHP_TARGET tab 8.4
@@ -115,17 +118,18 @@ Sources:
 | 11.0 | 11.0.13 | 2024-08-02 | 8.3 | 8.3 |  |  | 7 | 3 | ^10.5.19 | ^8.3.10 | ^1.11.0 | yes |
 | 11.1 | 11.1.10 | 2024-12-13 | 8.3 | 8.3 | 8.3, 8.4 | 8.1, 8.2, 8.5, 8.6 | 7 | 3 | ^10.5.19 | ^8.3.10 | ^1.12.4 | yes |
 | 11.2 | 11.2.14 | 2025-06-19 | 8.3 | 8.3 | 8.3, 8.4 | 8.1, 8.2, 8.5, 8.6 | 7 | 3 | ^10.5.19 \|\| ^11.5.3 | ^8.3.30 | ^1.12.27 \|\| ^2.1.17 | yes |
-| 11.3 | 11.3.19 | 2025-12-17 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2, 8.6 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.1.26 | yes |
-| 11.4 | 11.4.10 | 2026-07-01 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.2.0 | yes |
-| 11.5 | detected at runtime | | | | | | | | | | | |
+| 11.3 | 11.3.23 | 2025-12-17 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2, 8.6 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.1.26 | yes |
+| 11.4 | 11.4.14 | 2026-07-01 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.2.0 | yes |
+| 11.5 | 11.5.0 | 2026-12-10 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2 | 7 | 3 | ^11.5.50 | ^9.0 | ^1.12.27 \|\| ^2.3.6 | yes |
 
 Sources:
 
 - 11.0 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/11.0.13/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json
 - 11.1 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/11.1.10/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 - 11.2 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/11.2.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 11.3 (checked 2026-10-18): https://git.drupalcode.org/project/drupal/-/raw/11.3.19/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 11.4 (checked 2026-10-18): https://git.drupalcode.org/project/drupal/-/raw/11.4.10/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 11.3 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.3.23/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 11.4 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.4.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 11.5 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.5.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://git.drupalcode.org/project/drupal/-/raw/11.5.0/.gitlab-ci/php.yml (the PHP versions core tests 11.5.0 on) and core/composer.json (php &gt;=8.3.0); the PHP requirements page (nid 2891690, changed 2026-08-04) has no 11.5 column yet
 
 ### Removed core extensions
 
@@ -170,30 +174,30 @@ Sources:
 
 Never a hard gate.
 
-- `text_with_summary`: `TextWithSummaryItem`, `TextSummaryOrTrimmedFormatter`, `TextareaWithSummaryWidget` move from `Drupal\text\Plugin` to `Drupal\text_with_summary\Plugin` in 11.5 (announced, re-verify at 11.5.0). 11.5.0 is unreleased: the with-summary field type, its widget and its formatter move from the text module to a new core module text_with_summary (the 11.5.x branch). The other text plugins stay in the text module. Source: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions: Text with Summary)
+- `text_with_summary`: `TextWithSummaryItem`, `TextSummaryOrTrimmedFormatter`, `TextareaWithSummaryWidget` move from `Drupal\text\Plugin` to `Drupal\text_with_summary\Plugin` in 11.5 (verified). In 11.5.0 the with-summary field type, its widget and its formatter moved from the text module to the new core module text_with_summary; the text module keeps deprecated classes that 12.0 removes. The other text plugins stay in the text module. Source: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions: Text with Summary) ; core tree at 11.5.0: core/modules/text_with_summary/src/Plugin/Field, core/modules/text/src/Plugin/Field
 
 ## Drupal 12
 
-- **Status:** pre-release (checked 2026-10-18 in <https://updates.drupal.org/release-history/drupal/current>: The newest 12.x release is 12.0.0-beta2 (2026-10-14); there is no stable 12.0.0.)
-- **As of:** 2026-10-18
-- **Released:** planned 2026-12-07/week (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1, read 2026-10-03))
-- **End of life:** unknown (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1: unknown))
-- **Updates from:** 11.3 (https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): updates added prior to Drupal 11.3.0 have been removed and the update system will refuse to update from Drupal 11.2 or earlier)
-- **drupal-rector sets:** `Drupal12SetList::DRUPAL_120` (https://raw.githubusercontent.com/palantirnet/drupal-rector/1.1.3/src/Set/Drupal12SetList.php (absent at 0.21.2))
-- **DDEV project type:** `drupal12`; Composer stability while a pre-release: `beta`
+- **Status:** supported (checked 2026-12-12 in <https://updates.drupal.org/release-history/drupal/current>: 12.0.0 (2026-12-11) is stable; supported_branches lists 12.0.)
+- **As of:** 2026-12-12
+- **Released:** 2026-12-11 (https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes))
+- **End of life:** early December 2030 (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
+- **Updates from:** 11.5 (https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes): sites must update to Drupal 11.5 or higher before upgrading to Drupal 12; the minimum is no longer 11.3, because the extensions moved to contrib require 11.5)
+- **drupal-rector sets:** `Drupal12SetList::DRUPAL_120` (https://raw.githubusercontent.com/palantirnet/drupal-rector/1.3.1/src/Set/Drupal12SetList.php)
+- **DDEV project type:** `drupal12`
 - **Toolchain cell:** `12`
 - **PHP defaults:** `DRUPILOT_PHP_TARGET` 8.5, PHP_TARGET tab 8.5
-- **Default ranges:** target-only `^12`, keep-previous `^11.3 || ^12`, widest `^11.3 || ^12`
+- **Default ranges:** target-only `^12`, keep-previous `^11.4 || ^12`, widest `^11.4 || ^12`
 
 ### Minors
 
 | Minor | Latest | Released | PHP min | Recommended | PHP supported | PHP not supported | Symfony | Twig | PHPUnit | Coder | PHPStan | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 12.0 | 12.0.0-beta2 |  | 8.5 | 8.5 | 8.5 | 8.1, 8.2, 8.3, 8.4 | 8 | 3 | ^12.5.22 | ^9.0 | ^2.2.14 | yes |
+| 12.0 | 12.0.0 | 2026-12-11 | 8.5 | 8.5 | 8.5 | 8.1, 8.2, 8.3, 8.4 | 8 | 3 | ^12.5.22 | ^9.0 | ^2.3.7 | yes |
 
 Sources:
 
-- 12.0 (checked 2026-10-18): https://git.drupalcode.org/project/drupal/-/raw/12.0.0-beta2/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 12.0 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/12.0.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 
 ### Removed core extensions
 
@@ -216,42 +220,48 @@ Sources:
 | `text_with_summary` | module | 12.0 |  | text_with_summary | dependency | yes |
 | `node_storage_body_field` | module | 12.0 | 11.3.0 |  | hard-break | yes |
 | `block_content_storage_body_field` | module | 12.0 | 11.3.0 |  | hard-break | yes |
-| `search_help` | module | 12.0 |  |  | hard-break | yes |
-| `search_node` | module | 12.0 |  |  | hard-break | yes |
+| `search_help` | module | 12.0 |  | search | dependency | yes |
+| `search_node` | module | 12.0 |  | search | dependency | yes |
 | `navigation_top_bar` | module | 12.0 |  |  | hard-break | yes |
+| `search_user` | module | 12.0 |  | search | dependency | yes |
+| `sdc` | module | 12.0 |  |  | hard-break | yes |
+| `layout_builder_expose_all_field_blocks` | module | 12.0 | 10.3.0 |  | hard-break | yes |
 
 Sources:
 
-- `ban`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `contact`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `field_layout`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) The deprecated-and-obsolete page says 11.4; field_layout.info.yml is lifecycle: experimental at 11.2.14 and deprecated from 11.3.0.
-- `history`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `search`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `settings_tray`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `shortcut`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `telephone`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) The deprecated-and-obsolete page says 11.4.0, but telephone.info.yml has no lifecycle at 11.4.8; the 11.5.x branch marks it deprecated (as search, settings_tray, shortcut, claro and olivero).
-- `toolbar`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `claro`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `olivero`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `stable9`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)
-- `migrate_drupal`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed). Deprecated from 11.4.0 (lifecycle: deprecated at 11.4.0, none at 11.3.18); the page's sentence names Migrate Drupal UI by mistake but gives the same 11.4.0.
-- `migrate_drupal_ui`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed).
-- `text_with_summary`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions): the field type moves to a core module text_with_summary in 11.5.0 and is removed in 12.0 ; core tree: no core/modules/text_with_summary and no TextWithSummaryItem at 12.0.0-beta1 (TextWithSummaryItem is in core/modules/text at 11.4.8) ; https://updates.drupal.org/release-history/text_with_summary/current: 1.0.0, core_compatibility ^11.5 || ^12 On 11.4 and earlier the field type lives in the text module; the core module text_with_summary exists only from 11.5.0.
-- `node_storage_body_field`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden), absent at 12.0.0-beta1 A configuration placeholder (the node body field storage) added in 11.3.0 as deprecated; sites copy its field.storage.node.body.yml instead.
-- `block_content_storage_body_field`: core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden; its lifecycle_link points at https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions)), absent at 12.0.0-beta1 A configuration placeholder (the block_content body field storage), the twin of node_storage_body_field.
-- `search_help`: core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) A submodule of search, added in 11.4.0. Whether the contributed Search project carries it on is not verified.
-- `search_node`: core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) A submodule of search, added in 11.4.0. Whether the contributed Search project carries it on is not verified.
-- `navigation_top_bar`: https://www.drupal.org/api-d7/node.json?nid=3630974 (drupal 12.0.0-beta2 release notes: the obsolete Navigation Top Bar module has been removed from core) ; core tree: present at 10.3.0 (lifecycle: experimental) and from 11.2.0 lifecycle: obsolete, present at 11.4.10 and 12.0.0-beta1, absent at 12.0.0-beta2 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta2/core) A submodule of navigation, obsolete since 11.2.0 (its functionality moved into the navigation module). Removed in 12.0.0-beta2 (#3627057), after beta1: sites uninstall it before updating.
+- `ban`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `contact`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `field_layout`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0 The deprecated-and-obsolete page says 11.4; field_layout.info.yml is lifecycle: experimental at 11.2.14 and deprecated from 11.3.0.
+- `history`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `search`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `settings_tray`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `shortcut`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `telephone`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0 The deprecated-and-obsolete page says 11.4.0, but telephone.info.yml has no lifecycle at 11.4.8; the 11.5.x branch marks it deprecated (as search, settings_tray, shortcut, claro and olivero).
+- `toolbar`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `claro`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `olivero`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `stable9`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0
+- `migrate_drupal`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 ; core tree: lifecycle: obsolete at 12.0.0 Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed). Deprecated from 11.4.0 (lifecycle: deprecated at 11.4.0, none at 11.3.18); the page's sentence names Migrate Drupal UI by mistake but gives the same 11.4.0.
+- `migrate_drupal_ui`: https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 ; core tree: lifecycle: obsolete at 12.0.0 Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed).
+- `text_with_summary`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions): the field type moves to a core module text_with_summary in 11.5.0 and is removed in 12.0 ; core tree: no core/modules/text_with_summary and no TextWithSummaryItem at 12.0.0-beta1 (TextWithSummaryItem is in core/modules/text at 11.4.8) ; https://updates.drupal.org/release-history/text_with_summary/current: 1.0.0, core_compatibility ^11.5 || ^12 ; core tree: present at 11.5.0, absent at 12.0.0 On 11.4 and earlier the field type lives in the text module; the core module text_with_summary exists only from 11.5.0.
+- `node_storage_body_field`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden), absent at 12.0.0-beta1 ; core tree: present at 11.5.0, absent at 12.0.0 A configuration placeholder (the node body field storage) added in 11.3.0 as deprecated; sites copy its field.storage.node.body.yml instead.
+- `block_content_storage_body_field`: core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden; its lifecycle_link points at https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions)), absent at 12.0.0-beta1 ; core tree: present at 11.5.0, absent at 12.0.0 A configuration placeholder (the block_content body field storage), the twin of node_storage_body_field.
+- `search_help`: core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) ; core tree: present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules A submodule of search, added in 11.4.0. The contributed Search project carries it on (modules/search_help at 1.0.0).
+- `search_node`: core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) ; core tree: present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules A submodule of search, added in 11.4.0. The contributed Search project carries it on (modules/search_node at 1.0.0).
+- `navigation_top_bar`: https://www.drupal.org/api-d7/node.json?nid=3630974 (drupal 12.0.0-beta2 release notes: the obsolete Navigation Top Bar module has been removed from core) ; core tree: present at 10.3.0 (lifecycle: experimental) and from 11.2.0 lifecycle: obsolete, present at 11.4.10 and 12.0.0-beta1, absent at 12.0.0-beta2 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta2/core) ; core tree: present at 11.5.0, absent at 12.0.0 A submodule of navigation, obsolete since 11.2.0 (its functionality moved into the navigation module). Removed in 12.0.0-beta2 (#3627057), after beta1: sites uninstall it before updating.
+- `search_user`: core tree: absent at 11.4.14, present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules A submodule of search, added in 11.5.0. The contributed Search project carries it on (modules/search_user at 1.0.0).
+- `sdc`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: lifecycle: obsolete at 11.5.0, absent at 12.0.0 Single-Directory Components: obsolete since 10.3, when its functionality moved into core; a dependency on it is dropped, with no replacement.
+- `layout_builder_expose_all_field_blocks`: https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: lifecycle: deprecated at 11.5.0, obsolete at 12.0.0 Still in the 12.0.0 tree as lifecycle: obsolete (cannot be installed). A feature flag module of Layout Builder: a dependency on it is dropped.
 
 ### Removed core libraries
 
-- `core/internal.backbone`, removed in 12.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) Internal since 10.0 (the public core/backbone was removed in 10.0).
-- `core/internal.underscore`, removed in 12.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) Internal since 10.0 (the public core/underscore was removed in 10.0).
-- `core/js-cookie`, removed in 12.0, deprecated in 10.1.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 Its deprecation message announced removal in 11.0.0; it was removed in 12.0.
+- `core/internal.backbone`, removed in 12.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; present at 11.5.0, absent at 12.0.0 Internal since 10.0 (the public core/backbone was removed in 10.0).
+- `core/internal.underscore`, removed in 12.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; present at 11.5.0, absent at 12.0.0 Internal since 10.0 (the public core/underscore was removed in 10.0).
+- `core/js-cookie`, removed in 12.0, deprecated in 10.1.0: core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; present at 11.5.0, absent at 12.0.0 Its deprecation message announced removal in 11.0.0; it was removed in 12.0.
 
 ## PHP
 
-As of 2026-10-04. The Drupal core floor is the oldest core minor that supports the version, when the PHP requirements table makes it certain.
+As of 2026-12-13. The Drupal core floor is the oldest core minor that supports the version, when the PHP requirements table makes it certain.
 
 | PHP | Released | Active support until | Security support until | Rector level | Drupal core floor | Verified |
 |---|---|---|---|---|---|---|
@@ -262,7 +272,7 @@ As of 2026-10-04. The Drupal core floor is the oldest core minor that supports t
 | 8.3 | 2023-11-23 | 2025-12-31 | 2027-12-31 | `PHP_83` |  | yes |
 | 8.4 | 2024-11-21 | 2026-12-31 | 2028-12-31 | `PHP_84` |  | yes |
 | 8.5 | 2025-11-20 | 2027-12-31 | 2029-12-31 | `PHP_85` | 11.3 | yes |
-| 8.6 | planned 2026-11-19 |  |  | `PHP_86` |  | yes |
+| 8.6 | 2026-11-19 | 2028-12-31 | 2030-12-31 | `PHP_86` |  | yes |
 
 Sources:
 
@@ -273,7 +283,7 @@ Sources:
 - 8.3: https://www.php.net/supported-versions.php ; https://www.php.net/eol.php ; https://www.php.net/releases/index.php?json&version=8.3.0 ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php
 - 8.4: https://www.php.net/supported-versions.php ; https://www.php.net/eol.php ; https://www.php.net/releases/index.php?json&version=8.4.1 ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php PHP 8.4.0 was never published; 8.4.1 (2024-11-21) was the first release.
 - 8.5: https://www.php.net/supported-versions.php ; https://www.php.net/eol.php ; https://www.php.net/releases/index.php?json&version=8.5.0 ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php ; drupal_core_floor: https://www.drupal.org/api-d7/node.json?nid=2891690 (No on every listed minor below 11.3) rector_set null: drupilot assumes no Rector php85 set yet (rector_php_set_arg falls back to php84).
-- 8.6: https://wiki.php.net/todo/php86 (GA Nov 19 2026) ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php Unreleased: drupal.org marks it No on 10.4 to 11.3 and Follow issue #3608511 on 11.4 and 12.0.
+- 8.6: https://www.php.net/releases/states.php ; https://www.php.net/releases/index.php?json&version=8.6.0 ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php No Drupal core supports it yet: drupal.org marks it No on 10.4 to 11.3 and Follow issue #3608511 on 11.4 and 12.0; core runs its 11.5.0 and 12.0.0 tests on it as the next major only (NEXT_PHP_MAJOR). Whether DDEV 1.25.4 provides it is not verified.
 
 ## PHP rules
 
@@ -305,6 +315,7 @@ As of 2026-10-27; rule classes read in rector-src 2.5.2. compat: a deprecation f
 | `deny-wakeup-to-unserialize` | deny | `WakeupToUnserializeRector` | 8.5 |  | 7.4 | false | yes |
 | `deny-override-on-properties` | deny | `AddOverrideAttributeToOverriddenPropertiesRector` |  |  | 8.5 | false | yes |
 | `deny-deprecated-attribute` | deny | `DeprecatedAnnotationToDeprecatedAttributeRector` |  |  | 8.4 | false | yes |
+| `deny-default-theme-property` | deny | `FunctionalTestDefaultThemePropertyRector` |  |  |  | false | yes |
 | `p85-cast-names` | report-only |  | 8.5 |  |  | true | yes |
 | `p85-noop-close` | report-only |  | 8.5 |  |  | true | yes |
 | `p85-pdo-mysql-constants` | report-only |  | 8.5 |  | 8.4 | true | no |
@@ -345,6 +356,7 @@ Sources:
 - `deny-wakeup-to-unserialize`: https://www.php.net/manual/en/migration85.deprecated.php See deny-sleep-to-serialize.
 - `deny-override-on-properties`: https://github.com/rectorphp/rector-src/blob/2.5.2/config/set/php85.php (in the php85 level set) Adds #[\Override] to properties, valid only on PHP 8.5; it collides with the override-attribute port-safety check while the core range spans an older PHP.
 - `deny-deprecated-attribute`: https://www.php.net/manual/en/class.deprecated.php Turns an @deprecated docblock on a function, a method or a class constant into #[\Deprecated]: from PHP 8.4 every use of it then emits a native E_USER_DEPRECATED (php.net), next to the @trigger_error() Drupal's deprecation policy already calls, and Drupal core uses no #[\Deprecated] (11.4.8: none). It is in the php84 level set and in PHP_POLYFILLS (polyfill-php84), which the plan's polyfills open from ^11.2 (ADR 0030).
+- `deny-default-theme-property`: https://www.drupal.org/node/3083055 In the Drupal 8.8 set. It throws "Functional test class X should have had a defaultTheme property" on ordinary classes (an entity, a form element, a settings form) and stops the whole pass: seen with drupal-rector 1.3.1 on Drupal 12.0.0 with drupilot's rector.php (ADR 0034). A browser test without $defaultTheme fails with a clear message, and the test stage adds it.
 - `p85-cast-names`: https://www.php.net/manual/en/migration85.deprecated.php Rector fixes it only through a configured RenameCastRector (php85 set), so it is not in the compat pass.
 - `p85-noop-close`: https://www.php.net/manual/en/migration85.deprecated.php Rector fixes it only through a configured RemoveFuncCallRector (php85 set). Only curl_close() was read on php.net; the other functions of 02-F9 are unverified.
 - `p85-pdo-mysql-constants`: https://www.php.net/manual/en/migration85.deprecated.php ; output_min_php: https://www.php.net/manual/en/class.pdo-mysql.php output_min_php 8.4: the Pdo\Mysql class and its ATTR_* constants are PHP 8 &gt;= 8.4.0 (php.net, read 2026-10-12).

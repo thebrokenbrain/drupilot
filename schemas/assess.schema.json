@@ -89,6 +89,32 @@
       "description": "The hard breaks found: the ids of the config/catalog/hard-breaks.json categories present (Twig 3, CKEditor 5, jQuery UI, Symfony 7), then those of the core removals a person must resolve (base-theme-removed, dependency-removed, library-removed, migrate-drupal-usage: scan-removals.sh, ADR 0031), sorted.",
       "type": "array"
     },
+    "next_major": {
+      "description": "What the code takes from Drupal core that the major after the target removes (next_major_removals): informative, never in the verdict. Absent when there is nothing, or from an assess.json written before 1.1.",
+      "type": "object",
+      "required": ["major", "removals"],
+      "additionalProperties": false,
+      "properties": {
+        "major": {"type": "integer", "minimum": 1},
+        "removals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "removed_in", "replacement_project", "core_alternative", "files"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"enum": ["module", "theme", "library"]},
+              "removed_in": {"type": "string"},
+              "replacement_project": {"type": ["string", "null"]},
+              "core_alternative": {"type": ["string", "null"]},
+              "files": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
     "core_removals": {
       "description": "The core removals of the assessment's findings (class removal, ADR 0031): one entry per detector and removed name, with the scanner's action (rewrite, blocked, verify, composer-required, decision, hard-break, test-update, note) and the files. Absent from an assess.json written before 1.0.0-alpha.6.",
       "type": "array",

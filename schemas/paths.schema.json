@@ -15,6 +15,23 @@
       "additionalProperties": {"$ref": "#/$defs/era"}
     },
     "edges": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/edge"}},
+    "set_families": {
+      "description": "The drupal-rector set families, in major order. A plan that starts at Drupal 8 or later runs every family below its target, whatever its source: a major still removes APIs deprecated long before (REQUEST_TIME, deprecated in 8.3, went in 11.0; 63 APIs deprecated in 10.3 went in 12.0).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["family", "major", "sets", "src", "verified"],
+        "additionalProperties": false,
+        "properties": {
+          "family": {"type": "string", "pattern": "^Drupal[0-9]+SetList$"},
+          "major": {"type": "integer", "minimum": 8},
+          "sets": {"description": "The per-minor constants, used only when no test-bed can be read; null: config/targets/<major>.json rector_sets has them.", "type": ["array", "null"], "items": {"type": "string", "pattern": "^DRUPAL_[0-9]+$"}},
+          "src": {"type": "string", "minLength": 1},
+          "verified": {"type": "boolean"}
+        }
+      }
+    },
     "forbidden": {"type": "array", "items": {"$ref": "#/$defs/forbidden"}}
   },
   "$defs": {

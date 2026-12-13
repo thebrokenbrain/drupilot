@@ -61,11 +61,12 @@ SUBJECT_TYPE="$(subject_type "$CWD" 2>/dev/null || true)"
 [[ -z "$SUBJECT" ]] && SUBJECT="this extension"
 [[ -z "$SUBJECT_TYPE" ]] && SUBJECT_TYPE="extension"
 
-TARGET="$(resolve_php_target 2>/dev/null || true)"
-[[ -z "$TARGET" ]] && TARGET="8.3"
+# The PHP target a developer set, else what the preflight below resolves (the
+# frozen plan's, or the target major's own default).
+TARGET="$(config_get_explicit DRUPILOT_PHP_TARGET 2>/dev/null || true)"
 
 PHP_NOTE=""
-if php_target_unconfirmed "$TARGET" 2>/dev/null; then
+if [[ -n "$TARGET" ]] && php_target_unconfirmed "$TARGET" 2>/dev/null; then
   PHP_NOTE=" (PHP 8.5 needs Drupal 11.3 or later; no Rector php85 set is assumed)"
 fi
 
@@ -85,6 +86,7 @@ if [[ -n "$PRE_JSON" ]]; then
   PT="$(printf '%s' "$PRE_JSON" | jq -r '.php_target // empty' 2>/dev/null || true)"
   [[ -n "$PT" ]] && TARGET="$PT"
 fi
+[[ -n "$TARGET" ]] || TARGET="unknown"
 
 badge() { case "$1" in true) printf 'ready';; false) printf 'not ready';; *) printf 'unknown';; esac; }
 

@@ -6,6 +6,7 @@
 # byte for byte as they were. Outside auto the D7 subject gets its plan.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
+export DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports (the default is 12, ADR 0034)
 MSG="D7 source detected: the d7-assisted track is experimental and never runs in auto. Run '/drupilot full' with DRUPILOT_EXPERIMENTAL_D7=on, or '/drupilot-assess' for a viability verdict."
 cp -R "$T_REPO/tests/fixtures/d7_minimal" "$T_TMP/d7_minimal"
 mkdir -p "$HOME/.local/share/drupilot"

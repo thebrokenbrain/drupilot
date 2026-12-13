@@ -4,6 +4,8 @@ A full walkthrough of a port with **drupilot**: which **tool** runs at each step
 
 *Read this in Spanish: [FLOW_es.md](FLOW_es.md).*
 
+> The example is a port to **Drupal 11**. A port to Drupal 12 or 10 follows the same steps with its own test-bed, core range and Rector sets: see [Upgrade paths](docs/concepts/upgrade-paths.md).
+
 ## Viewing it
 
 This document uses **Mermaid**. To see it rendered:

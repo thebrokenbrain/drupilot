@@ -296,6 +296,21 @@ assert_eq "a truncated line in actions.jsonl: the other records still count" "$T
 t_run "$T_SH" "$CL" --findings "$T_TMP/ft.json" --json
 assert_eq "mytests/ is not a tests directory: ai-free" "$(jq -c '[.items[].lane]' "$T_OUT")" '["ai-free"]'
 
+# Advisory PHPStan rules ask for a change no Drupal version requires (the 1.1
+# site test: a Rector-written \\Drupal::service() and an @internal parent
+# blocked a green port); a real error beside one still blocks.
+{ fnd F-0000000000b1 phpstan globalDrupalDependencyInjection.useDependencyInjection src/A.php 3 error current analysis
+  fnd F-0000000000b2 phpstan classExtendsInternalClass.classExtendsInternalClass src/B.php 3 error current analysis
+  fnd F-0000000000b3 phpstan parameter.notFound src/C.php 3 error current analysis
+  fnd F-0000000000b4 phpstan new.static src/D.php 3 error current analysis
+  fnd F-0000000000b5 phpstan method.notFound src/E.php 3 error current analysis
+  fnd F-0000000000b6 phpstan new.static src/E.php 3 error current analysis
+} | jq -s . | mkf "$T_TMP/fadv.json"
+t_run "$T_SH" "$CL" --findings "$T_TMP/fadv.json" --json
+assert_eq "advisory PHPStan rules never block, a real error does" \
+  "$(jq -c '[.items[] | select(.blocking) | .file] | unique' "$T_OUT")" '["src/E.php"]'
+assert_eq "  they stay listed" "$(jq '[.items[].finding_ids[]] | length' "$T_OUT")" "6"
+
 # Usage errors.
 t_run "$T_SH" "$CL" --findings "$T_TMP/nope.json"
 assert_eq "classify: no findings.json: exit 1" "$T_RC" "1"

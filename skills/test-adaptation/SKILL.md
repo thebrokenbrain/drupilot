@@ -1,25 +1,32 @@
 ---
 name: test-adaptation
 description: >-
-  Adapt and run a Drupal module/theme's automated test suite on Drupal 11 with
-  PHPUnit 10/11, and iterate until green. USE THIS for the /drupilot-test flow
+  Adapt and run a Drupal module/theme's automated test suite on the target Drupal (10, 11 or 12)
+  with its PHPUnit, and iterate until green. USE THIS for the /drupilot-test flow
   and the drupal-test-engineer agent, when the user asks to "run the tests / fix
   the failing tests / get the suite green / add missing tests / report coverage",
   or after a port/refactor when tests must be validated. Discovers and classifies
   Unit/Kernel/Functional/FunctionalJavascript tests, modernizes deprecated test
-  APIs (namespaces, traits, PHPUnit 10/11 changes), runs every suite inside DDEV
+  APIs (namespaces, traits, PHPUnit 9.6 to 12 changes), runs every suite inside DDEV
   (with Selenium for JS tests), iterates to all-green, adds missing tests in
   Phase 2 for maximum coverage and reports coverage, and NEVER silences failures
-  — external blockers (e.g. a contrib dependency without D11 support) are
+  — external blockers (e.g. a contrib dependency without support for the target) are
   documented explicitly instead of skipped.
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob
 user-invocable: true
 ---
 
-# Test adaptation and execution (Drupal 11 / PHPUnit 10/11)
+# Test adaptation and execution (Drupal 10 to 12, PHPUnit 9.6 to 12)
 
-This skill takes a module/theme's existing tests, adapts them to Drupal 11 and
-PHPUnit 10/11, runs the full applicable suite inside DDEV, and iterates until
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+This skill takes a module/theme's existing tests, adapts them to the target Drupal and
+its PHPUnit, runs the full applicable suite inside DDEV, and iterates until
 everything that *can* pass is green. The declared goal (PROMPT 5.6) is **complete
 coverage and a green suite**. Failures are never silenced: anything that cannot
 pass for an external reason is documented, not hidden.
@@ -27,8 +34,8 @@ pass for an external reason is documented, not hidden.
 ## 0. Conventions and source of truth
 
 - All output is **English**.
-- Verified facts (PROMPT 1.x): Drupal core 11.3, **PHPUnit 10/11**, **Guzzle 7**,
-  **Drush 13**, Selenium **v2** add-on for D11 JS tests. Treat as ground truth.
+- PHPUnit of each target: **9.6** on Drupal 10, **11.5** on Drupal 11, **12.5** on
+  Drupal 12; **Guzzle 7**, Selenium **v2** add-on for JS tests. Treat as ground truth.
 - Tests run inside DDEV via the runner from common.sh: `RUNNER=$(drupal_runner)`
   resolves to `ddev exec` when the environment is up. Always `cd` to the Drupal
   root first so relative paths resolve identically in the container and on host.
@@ -99,9 +106,9 @@ which the static analysis may not see). It is install evidence, not a test of
 the subject's behaviour: the verdict stays `not-verified-no-tests`, and the
 port report shows the smoke next to it.
 
-## 3. Adapt the tests to Drupal 11 / PHPUnit 10/11
+## 3. Adapt the tests to the target Drupal and its PHPUnit
 
-Before running, modernize the test code. Common D9/10 -> D11 + PHPUnit 10/11
+Before running, modernize the test code. Common
 changes to look for (Grep + Edit, minimal and explained):
 
 - **Namespaces / discovery**: tests must live under
@@ -139,6 +146,14 @@ changes to look for (Grep + Edit, minimal and explained):
   have no twin: `Covers*`/`Uses*` attributes go on the class, and PHPUnit
   aborts the run when one sits on a method. The check `test-phpunit-metadata`
   finds what is left (below).
+- **Drupal 10 target (PHPUnit 9.6)**: keep the annotations, they are the only
+  metadata it reads, and add no PHPUnit attribute or PHPUnit 10+ API
+  (`numberOfInvocations()`, `createStubForIntersectionOfInterfaces()`).
+- **Drupal 12 target (PHPUnit 12)**: annotations are no longer read at all. The
+  port's tests pass converts them (ADR 0032); a `@backupGlobals`, `@uses` or
+  `@testDox` left is converted by hand where the test needs it. A mock with no
+  expectation is a notice that fails the group: use `createStub()`, or
+  `#[AllowMockObjectsWithoutExpectations]` on the class.
 - **Deprecated test traits / helpers**: e.g. removed `getMock`, deprecated
   `AssertLegacyTrait` methods, `drupalPostForm` -> `submitForm`,
   `assertResponse`/`assertText` -> `assertSession()->...`.
@@ -195,7 +210,8 @@ FunctionalJavascript tests need the Selenium add-on (v2), which supplies
 `MINK_DRIVER_ARGS_WEBDRIVER` (with `"w3c":true`) itself; ddev-drupal-contrib
 supplies `SIMPLETEST_BASE_URL=http://web` and the DB/browsertest vars, and
 drupilot's separate `.ddev/config.testing.yaml` adds only
-`SYMFONY_DEPRECATIONS_HELPER`. Do not override the MINK value there: Drupal
+`SYMFONY_DEPRECATIONS_HELPER` (cores up to 11.4) and
+`DRUPAL_DEPRECATION_FILTER_CONFIG` (11.5 and later). Do not override the MINK value there: Drupal
 11.4 forces `w3c` to false when it is missing and every JS session then fails
 with "No nodes support the capabilities in the request". If JS tests exist:
 

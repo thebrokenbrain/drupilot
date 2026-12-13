@@ -55,6 +55,15 @@ wl open true base-theme-removed
 t_run "$T_SH" "$T_REPO/scripts/contrib/make-issue.sh" --project rm --subject "$S" --output "$T_TMP/issue" --json
 assert_eq "make-issue.sh: a remaining task per open core-removal item" \
   "$T_RC|$(jq -r '.summary' "$T_OUT" | grep -c 'Resolve `rm.info.yml`: what the target removes from core (base-theme-removed): the theme claro was removed' || true)" "0|1"
+# The issue texts name the target (a port to Drupal 12 was titled and announced
+# as one to Drupal 11); DRUPILOT_ISSUE_TITLE still wins.
+for t in 11 12; do
+  DRUPILOT_TARGET_MAJOR=$t t_run "$T_SH" "$T_REPO/scripts/contrib/make-issue.sh" --project x --output "$T_TMP/issue$t" --json
+  assert_eq "make-issue.sh, Drupal $t: the title and the comment" \
+    "$(jq -r '[(.title // .fields.title), (.comment | split("\n")[0])] | join("|")' "$T_OUT")" "Drupal $t compatibility|This merge request ports **x** to Drupal $t."
+done
+DRUPILOT_ISSUE_TITLE="My title" t_run "$T_SH" "$T_REPO/scripts/contrib/make-issue.sh" --project x --output "$T_TMP/issue" --json
+assert_eq "  a title of one's own" "$(jq -r '.title // .fields.title' "$T_OUT")" "My title"
 printf '<?php\n' > "$S/rm.theme"
 ps --strict
 assert_eq "another file changed, the item without file_hash: stale, not blocked" "$T_RC|$(st)" "0|ported"

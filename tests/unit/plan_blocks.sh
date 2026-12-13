@@ -78,7 +78,11 @@ assert_eq "11-12 on a 11.2 bed: the sets stop at 11.2, DRUPAL_120 still in" \
 assert_json_eq "8-9 9-10 10-11 with no bed: Drupal8/9 have no data" "$(rector_sets_for_plan '8-9 9-10 10-11' 10.0 11.4.8)" \
   "{\"drupal_sets\":[$D10],\"breaking_sets\":[],\"sets_skipped\":[{\"hop\":\"8-9\",\"family\":\"Drupal8SetList\",\"set\":null,\"reason\":\"no-fallback-data\"},{\"hop\":\"9-10\",\"family\":\"Drupal9SetList\",\"set\":null,\"reason\":\"no-fallback-data\"}]}"
 assert_json_eq "the D7 rewrite has no set" "$(rector_sets_for_plan 7-11 10.0 11.4.8)" '{"drupal_sets":[],"breaking_sets":[],"sets_skipped":[]}'
-assert_json_eq "no hop" "$(rector_sets_for_plan '' 11.0 11.4.8)" '{"drupal_sets":[],"breaking_sets":[],"sets_skipped":[]}'
+# S = T, the update to the newest minor: T's own sets up to the floor's minor.
+# The older families come from graph.json set_families, which this snapshot
+# does not have yet (tests/golden/target-matrix/11-11.json covers them).
+assert_json_eq "no hop, floor 11.0" "$(rector_sets_for_plan '' 11.0 11.4.8 | jq -c '[.drupal_sets, .breaking_sets]')" "[[\"Drupal11SetList::DRUPAL_110\"],[]]"
+assert_json_eq "no hop, floor 11.4: every set of the bed" "$(rector_sets_for_plan '' 11.4 11.4.8 | jq -c '[.drupal_sets, .breaking_sets]')" "[[$D11],[]]"
 assert_exit "no bed core: a usage error" 1 rector_sets_for_plan 10-11 10.0 ''
 
 # --- rector_sets_for_plan by reflection on a bed's drupal-rector --------------

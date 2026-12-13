@@ -224,6 +224,14 @@ info_yml_value() {
   return 0
 }
 
+# subject_has_php <dir> -> 0 when the extension has a PHP file of its own; 1
+# for a theme of templates, CSS and JavaScript alone, which PHPStan refuses to
+# analyse ("No files found to analyse", exit 1).
+subject_has_php() {
+  [[ -n "$(find "$1" -type f \( -name '*.php' -o -name '*.module' -o -name '*.inc' -o -name '*.install' -o -name '*.theme' -o -name '*.profile' -o -name '*.engine' \) \
+      -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | sed -n '1p')" ]]
+}
+
 # info_yml_dependencies <info_file> -> the `dependencies:` entries of an
 # *.info.yml, one per line, normalized: quotes, a `(>=x)` version constraint and
 # comments stripped, the `project:module` form kept as written (`drupal:node`,
@@ -399,8 +407,8 @@ subject_digest_algo() {
 # subject; for a LOOSE checkout (copy/symlink origin, or not placed yet) the
 # test-bed resolve-workspace.sh targets; for a path that no longer exists (a
 # 'move' placement relocated it) the pinned DRUPILOT_WORKSPACE_DIR or the
-# '<name>-d<T>' (or 0.9's '<name>-d11') sibling that now holds it. Prints nothing (still 0) when none is
-# found. Read-only: it never creates the test-bed.
+# '<name>-d<major>' sibling that now holds it (testbed_suffixes). Prints
+# nothing (still 0) when none is found. Read-only: it never creates the test-bed.
 subject_project_root() {
   local s="${1:-$PWD}" r="" base parent c
   if [[ -d "$s" ]]; then
@@ -414,13 +422,14 @@ subject_project_root() {
     base="$(basename "$s")"
     parent="$(cd "$(dirname "$s")" 2>/dev/null && pwd || true)"
     if [[ -n "$parent" && -n "$base" ]]; then
-      for c in "$(config_get DRUPILOT_WORKSPACE_DIR "")" "$parent/${base}$(target_workspace_suffix)"; do
+      while IFS= read -r c; do
         [[ -n "$c" ]] || continue
         if [[ -d "$c/web/modules/custom/$base" || -d "$c/web/themes/custom/$base" \
               || -d "$c/web/profiles/custom/$base" ]]; then
           r="$(cd "$c" && pwd)"; break
         fi
-      done
+      done <<< "$(config_get DRUPILOT_WORKSPACE_DIR "")
+$(testbed_suffixes | awk -v b="$parent/$base" '{ print b $0 }')"
     fi
   fi
   [[ -n "$r" ]] && printf '%s' "$r"

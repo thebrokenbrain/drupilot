@@ -63,6 +63,7 @@
 # plan_freeze writes it to the root's lock (upgrade-path.sh --freeze only),
 # plan_frozen and plan_get read it back without creating anything;
 # plan_for_subject / plan_render_fallback give the configs their plan.
+# next_major_removals / next_major_section: what the major after T removes.
 # =============================================================================
 
 version_data_dir() {
@@ -246,6 +247,69 @@ target_minors() {
 target_released_minor() { target_minors "${1:-}" released | tail -n 1; return 0; }
 target_prerelease_minor() { target_minors "${1:-}" prerelease | tail -n 1; return 0; }
 
+# target_toolchain_cell CORE -> the toolchain cell (config/toolchain-reference.json)
+# of a test-bed on core CORE (11, 11.5 or 11.5.0): the toolchain_cell of its
+# minor in targets/<major>.json, else that of the nearest lower minor that
+# names one, else the major's. A bare major answers the major's. Nothing
+# when the major has no data file or no cell.
+target_toolchain_cell() {
+  local maj mn
+  maj="$(printf '%s' "${1:-}" | sed -n 's/^v\{0,1\}\([0-9][0-9]*\).*/\1/p')"
+  mn="$(printf '%s' "${1:-}" | sed -n 's/^v\{0,1\}[0-9][0-9]*\.\([0-9][0-9]*\).*/\1/p')"
+  [[ -n "$maj" ]] || return 0
+  target_get "$maj" "([(.minors // {}) | to_entries[] | select(.value.toolchain_cell != null)
+      | {m: (.key | split(\".\")[1] | tonumber), c: .value.toolchain_cell} | select(.m <= ${mn:--1})]
+      | max_by(.m) | .c) // .toolchain_cell"
+  return 0
+}
+
+# subject_target_major [SUBJECT] -> the Drupal major the subject (default the
+# working directory) is ported to: the one the configuration of its Drupal
+# root sets (DRUPILOT_TARGET_MAJOR or DRUPILOT_DRUPAL_TARGET, the environment
+# included), else the one of the root's frozen plan, else
+# default_target_major's answer for that root. A loose subject whose own
+# .drupilot.json pins its test-bed (a copy or symlink placement) has that
+# test-bed as its root. Always a number.
+subject_target_major() {
+  local r t=""
+  r="$(find_drupal_root "${1:-$PWD}" 2> /dev/null || true)"
+  if [[ -z "$r" && -r "${1:-$PWD}/.drupilot.json" ]] && have_cmd jq; then
+    r="$(jq -r '.DRUPILOT_WORKSPACE_DIR // empty' "${1:-$PWD}/.drupilot.json" 2> /dev/null || true)"
+    [[ -d "$r" ]] || r=""
+  fi
+  [[ -n "$r" ]] || r="${DRUPILOT_PROJECT_DIR:-${1:-$PWD}}"
+  if [[ -z "$(DRUPILOT_PROJECT_DIR="$r" config_get_explicit DRUPILOT_TARGET_MAJOR)$(DRUPILOT_PROJECT_DIR="$r" config_get_explicit DRUPILOT_DRUPAL_TARGET)" ]]; then
+    t="$(plan_get .target.major "$r" 2> /dev/null || true)"
+  fi
+  [[ "$t" =~ ^[1-9][0-9]*$ ]] || t="$(DRUPILOT_PROJECT_DIR="$r" resolve_target_major 2> /dev/null || true)"
+  [[ "$t" =~ ^[1-9][0-9]*$ ]] || t="$(default_target_major "$r")"
+  printf '%s' "$t"
+}
+
+# suggest_target_major [SUBJECT] -> the target major to recommend when nothing
+# sets one: default_target_major's answer for the subject's root, or the next
+# major when the subject's core_version_requirement already admits that one
+# and config/targets has the next as supported (in a Drupal 11 site, a module
+# that admits 11 goes to 12, and any other goes to 11).
+suggest_target_major() {
+  local d req
+  d="$(default_target_major "$(find_drupal_root "${1:-$PWD}" 2> /dev/null || printf '%s' "${1:-$PWD}")")"
+  req="$(subject_core_requirement "${1:-$PWD}" 2> /dev/null || true)"
+  if [[ -n "$req" ]] && constraint_admits_major "$req" "$d" && [[ "$(target_get "$((d + 1))" .status)" == "supported" ]]; then d=$((d + 1)); fi
+  printf '%s' "$d"
+}
+
+# target_statuses -> every major config/targets holds with its status, in
+# order, on one line ("10:eol 11:supported 12:supported").
+target_statuses() {
+  local f out=""
+  for f in "$(version_data_dir)"/targets/*.json; do
+    [[ -r "$f" ]] || continue
+    out="$out$(jq -r '"\(.major):\(.status)"' "$f" 2> /dev/null) "
+  done
+  printf '%s' "${out% }"
+}
+
 # core_range_minors CONSTRAINT MAXMAJOR [all|released] -> the verified minors
 # of every targets/<N>.json with N <= MAXMAJOR that CONSTRAINT admits,
 # ascending (core_requirement_minors). A major with no data file is unknown,
@@ -337,7 +401,7 @@ plan_target_block() {
     _plan_issue invalid-target "'$t' is not a Drupal major version"; return 2
   fi
   f="$(version_data_dir)/targets/$t.json"
-  cell="$(target_get "$t" '.toolchain_cell')"
+  cell="$(target_toolchain_cell "$t")"
   if [[ ! -r "$f" || -z "$cell" ]]; then
     _plan_issue invalid-target "Drupal $t is not a port target drupilot has data for (no toolchain cell in targets/$t.json)"; return 2
   fi
@@ -363,6 +427,8 @@ plan_target_block() {
   if [[ -z "$bed" ]]; then
     _plan_issue invalid-target "targets/$t.json has no latest release for Drupal $m"; return 2
   fi
+  # The cell of the test-bed's own minor (11.5 and later: cell 11.5).
+  cell="$(target_toolchain_cell "$bed")"
   jq -n -c --argjson t "$t" --arg s "$status" --argjson p "$preview" --arg b "$bed" --arg d "$ddev" \
     --arg m "$m" --arg c "$cell" \
     '{major: $t, status: $s, preview: $p, bed_core: $b, ddev_type: (if $d == "" then null else $d end), m: $m, toolchain_cell: $c}'
@@ -429,6 +495,12 @@ _plan_set_consts() {
       | select(startswith($fam + "::")) | ltrimstr($fam + "::")]}' "$f"
     return 0
   fi
+  f="$(version_data_dir)/paths/graph.json"
+  if [[ -r "$f" ]]; then
+    jq -c --arg fam "$fam" '([(.set_families // [])[] | select(.family == $fam and .verified == true) | .sets | select(. != null)] | first) as $s
+      | {source: (if $s == null then null else "data" end), consts: ($s // [])}' "$f"
+    return 0
+  fi
   printf '{"source":null,"consts":[]}'
   return 0
 }
@@ -441,18 +513,33 @@ _plan_set_consts() {
 # BED's (12.0.0-beta1 counts as 12.0); its DRUPAL_<N><m>_BREAKING sets only
 # when the edge declares breaking_sets, for m <= F's minor when F's major is
 # N and all of them when F's major is above N; its always_sets whatever BED.
+# Before the hops' own families come those of the older majors
+# (paths/graph.json set_families, Drupal 8 on; not on a path with the Drupal 7
+# rewrite): a target still removes APIs deprecated long before its source.
+# No hop at all (S = T: a module brought up to the newest minor of the major it
+# is on, 11.4 to 11.5): the families older than BED's major, then that major's
+# own sets up to F's minor (cap), whose replacements every declared core has; a
+# deprecation of a later minor still works on all of T and is reported as soft.
 # Constants come from _plan_set_consts. sets_skipped lists {hop, family, set,
-# reason} for a family with no source (no-fallback-data: Drupal8/9SetList
-# without a bed), a family the installed drupal-rector lacks (missing-family)
+# reason} for a family with no source (no-fallback-data: no bed and no list
+# in the data), a family the installed drupal-rector lacks (missing-family)
 # and an always_set it does not declare (missing-constant).
 rector_sets_for_plan() {
   local hops="${1:-}" floor="${2:-}" bed="${3:-}" root="${4:-}" graph edges fam fams="{}" c
   [[ -n "$bed" ]] && have_cmd jq || return 1
   graph="$(version_data_dir)/paths/graph.json"
   [[ -r "$graph" ]] || return 1
-  edges="$(jq -c --arg h "$hops" '($h | split(" ") | map(select(length > 0))) as $hs
-    | [$hs[] as $id | .edges[] | select(.id == $id)
-       | {hop: .id, family: (.set_family // null), breaking: has("breaking_sets"), always: (.always_sets // [])}]' "$graph")" || return 1
+  edges="$(jq -c --arg h "$hops" --arg bed "$bed" '($h | split(" ") | map(select(length > 0))) as $hs
+    | [$hs[] as $id | .edges[] | select(.id == $id)] as $es
+    | [$es[] | {hop: .id, family: (.set_family // null), breaking: has("breaking_sets"), always: (.always_sets // [])}] as $own
+    | ($bed | sub("^v"; "") | split(".")[0] | tonumber) as $bm
+    | if ($hs | length) == 0 then
+        [(.set_families // [])[] | select(.major < $bm) | {hop: "same-major", family: .family, breaking: false, always: []}]
+        + [{hop: "same-major", family: "Drupal\($bm)SetList", breaking: false, always: [], cap: true}]
+      else
+      (if ($es | length) == 0 or any($es[]; .kind != "rector") then []
+       else [(.set_families // [])[] | select(.major < $es[0].from) | .family as $f
+             | {hop: ([$es[0].id] | first), family: $f, breaking: false, always: []}] end) + $own end' "$graph")" || return 1
   for fam in $(printf '%s' "$edges" | jq -r '[.[] | (.family // empty), (.always[] | split("::")[0])] | unique | .[]'); do
     c="$(_plan_set_consts "$fam" "$root")"
     fams="$(jq -n -c --argjson a "$fams" --arg k "$fam" --argjson v "$c" '$a + {($k): $v}')"
@@ -473,7 +560,8 @@ rector_sets_for_plan() {
            | if $src.source == null then .sets_skipped += [{hop: $e.hop, family: $e.family, set: null, reason: "no-fallback-data"}]
              elif ($src.consts | length) == 0 then .sets_skipped += [{hop: $e.hop, family: $e.family, set: null, reason: "missing-family"}]
              else ([$src.consts[] | minor($n) | select(le([$n, .minor]; $b))] | sort_by(.minor)) as $ms
-               | .drupal_sets += [$ms[] | select(.breaking | not) | "\($e.family)::\(.name)"]
+               | .drupal_sets += [$ms[] | select(.breaking | not)
+                   | select(($e.cap // false) == false or ($fl != null and le([$n, .minor]; $fl))) | "\($e.family)::\(.name)"]
                | .breaking_sets += (if $e.breaking and $fl != null
                    then [$ms[] | select(.breaking and ($fl[0] > $n or ($fl[0] == $n and .minor <= $fl[1]))) | "\($e.family)::\(.name)"]
                    else [] end)
@@ -1011,14 +1099,15 @@ plan_render_fallback() {
 # ID-port-to-drupal-11), the test-bed suffix -d11, the DDEV type drupal11. T is
 # the target major of the plan frozen for the root DRUPILOT_PROJECT_DIR points
 # to (else $PWD), else resolve_target_major (DRUPILOT_TARGET_MAJOR, else
-# DRUPAL_TARGET's major, else 11); anything but an integer is 11.
+# DRUPAL_TARGET's major, else default_target_major), which also replaces
+# anything but an integer.
 
-# target_names_major [T] -> T, validated (11 when it is not an integer).
+# target_names_major [T] -> T, validated.
 target_names_major() {
   local t="${1:-}"
   [[ -n "$t" ]] || t="$(plan_get .target.major "${DRUPILOT_PROJECT_DIR:-$PWD}" 2> /dev/null || true)"
   [[ -n "$t" ]] || t="$(resolve_target_major)"
-  [[ "$t" =~ ^[1-9][0-9]*$ ]] || t=11
+  [[ "$t" =~ ^[1-9][0-9]*$ ]] || t="$(default_target_major)"
   printf '%s\n' "$t"
 }
 
@@ -1036,6 +1125,17 @@ target_workspace_suffixes() {
   printf -- '-d%s\n' "$(target_names_major "${1:-}")"
 }
 
+# testbed_suffixes -> every suffix a test-bed may carry, one per line: the
+# target's first, then the other majors of config/targets, the newest first.
+# Finds the bed that already holds a module whatever target it was built for (a
+# bed of drupilot 1.0 is -d11 while the default target is 12).
+testbed_suffixes() {
+  local t
+  t="$(target_names_major)"
+  printf -- '-d%s\n' "$t"
+  target_statuses | tr ' ' '\n' | sed -n 's/:.*//p' | LC_ALL=C sort -rn | awk -v t="$t" '$0 != t { print "-d" $0 }'
+}
+
 # target_ddev_type [T] -> the DDEV project type of the test-bed: the target's
 # .ddev_type (config/targets/<T>.json), else drupal<T>.
 target_ddev_type() {
@@ -1051,4 +1151,44 @@ target_ddev_type() {
 # new one (09-R10).
 target_patch_globs() {
   printf '%s\n' '*-port-to-drupal-11.patch' '*-port-to-drupal-11-*.patch' '*-port-to-drupal-*.patch'
+}
+
+# next_major_removals SUBJECT [T] -> what the code takes from core that the
+# major after T removes, {major, removals[{name, kind, removed_in,
+# replacement_project, core_alternative, files}]}: a module updated to 11.5
+# that declares drupal:toolbar stops installing on Drupal 12. Nothing when
+# there is none, no data for that major (config/targets/<T+1>.json), or no
+# scan. Offline, informative: it never counts in a verdict nor blocks.
+next_major_removals() {
+  local s="${1:-}" t n
+  t="$(target_names_major "${2:-}")"
+  [[ -d "$s" && "$t" =~ ^[0-9]+$ ]] && have_cmd jq || return 0
+  n=$((t + 1))
+  [[ -n "$(target_get "$n" '.major')" ]] || return 0
+  "$BASH" "$(plugin_root)/scripts/analysis/scan-removals.sh" --subject "$s" --target "$n" --source "$t" --offline --json \
+    2> /dev/null < /dev/null | jq -c --argjson n "$n" '
+      # A theme composer.json already requires from contrib needs nothing.
+      [.core_removals[] | select((.kind == "theme" and .action == "composer-required") | not)]
+      | group_by([.kind, .name])
+      | map({name: .[0].name, kind: .[0].kind, removed_in: .[0].removed_in, replacement_project: .[0].replacement_project,
+             core_alternative: .[0].core_alternative, files: ([.[].files[]] | unique)})
+      | select(length > 0) | {major: $n, removals: .}' 2> /dev/null || true
+  return 0
+}
+
+# next_major_section JSON -> next_major_removals' answer as a Markdown section
+# (the viability and port reports); nothing for an empty one.
+next_major_section() {
+  [[ -n "${1:-}" ]] || return 0
+  printf '%s' "$1" | jq -r '
+    def cell: tostring | gsub("\\|"; "\\|");
+    "## What Drupal \(.major) will remove\n",
+    "Nothing to do for this port: all of it still works on Drupal \(.major - 1). It has to change before this code can run on Drupal \(.major).\n",
+    "| Removed | In | Then | Where |", "|---|---|---|---|",
+    (.removals[] | "| \(.kind) `\(.name | cell)` | \(.removed_in) | "
+      + ([(if .core_alternative then "core has `\(.core_alternative)`" else empty end),
+          (if .replacement_project then "the drupal.org project `\(.replacement_project)` carries it on" else empty end)]
+         | if length == 0 then "no replacement known: the code must change" else join("; ") end)
+      + " | \(.files | map("`" + cell + "`") | join(", ")) |")' 2> /dev/null || true
+  return 0
 }

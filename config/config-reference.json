@@ -15,7 +15,7 @@
       "enum": null,
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_DRUPAL_TARGET",
-      "description": "Target core range.",
+      "description": "Target core range. The shipped default applies only when nothing else names the target (see DRUPILOT_TARGET_MAJOR).",
       "see": "concepts/php-and-core-target.md"
     },
     "DRUPILOT_TARGET_MAJOR": {
@@ -23,7 +23,7 @@
       "enum": null,
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_TARGET_MAJOR",
-      "description": "The Drupal major the port targets (T): 11 for all of 1.0.x. The upgrade plan (scripts/analysis/upgrade-path.sh) reads it; a pre-release major also needs DRUPILOT_ALLOW_PRERELEASE.",
+      "description": "The Drupal major the port targets (T): 10, 11 or 12, from any older major or from the same one (the update to its newest minor). Not set: 12, or the major a module's site already runs while that one is supported (a Drupal 11 site is never upgraded). The upgrade plan (scripts/analysis/upgrade-path.sh) reads it; `/drupilot --target N` or the setup's Target major tab sets it. A pre-release major also needs DRUPILOT_ALLOW_PRERELEASE.",
       "see": "concepts/php-and-core-target.md"
     },
     "DRUPILOT_ALLOW_PRERELEASE": {
@@ -31,7 +31,7 @@
       "enum": null,
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_ALLOW_PRERELEASE",
-      "description": "Allow a target major that has no stable release yet (Drupal 12 before its 12.0.0): the plan then targets its newest pre-release (preview). Without it the plan refuses such a target and offers this key as a choice.",
+      "description": "Allow a target major that has no stable release yet (none today: Drupal 12.0.0 is out): the plan then targets its newest pre-release (preview). Without it the plan refuses such a target and offers this key as a choice.",
       "see": "concepts/php-and-core-target.md"
     },
     "DRUPILOT_CORE_TARGET_STRATEGY": {
@@ -46,7 +46,7 @@
       ],
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_CORE_TARGET_STRATEGY",
-      "description": "Core compatibility decision: `auto` (keep `^10 || ^11` while backwards-compatible, switch to `^11` on a BC break / refactor), `d11-only`, or `keep-d10`. The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.",
+      "description": "Core compatibility decision: `auto` (keeps the previous major while it is supported and the port is backwards-compatible: `^11` for Drupal 11, `^11.4 || ^12` for Drupal 12), `d11-only`, or `keep-d10`. For another target the names are `target-only` (`^T`) and `keep-previous` (the major before T as well: `^11.4 || ^12`, `^9.5 || ^10`). The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.",
       "see": "concepts/php-and-core-target.md"
     },
     "DRUPILOT_REQUIRE_PHP_FLOOR": {
@@ -137,7 +137,7 @@
       "enum": null,
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_ISSUE_TITLE",
-      "description": "Default title for the generated Drupal.org issue.",
+      "description": "Default title for the generated Drupal.org issue. Empty means `Drupal <target> compatibility`.",
       "see": "guides/contribute.md"
     },
     "DRUPILOT_ISSUE_CATEGORY": {
@@ -319,7 +319,7 @@
       "enum": null,
       "tier": "public",
       "default_ref": "defaults.json#/DRUPILOT_WORKSPACE_DIR",
-      "description": "Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d11`, or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d11` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not.",
+      "description": "Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d<T>` (`-d12` for Drupal 12), or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d<T>` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not.",
       "see": "getting-started/loose-checkout.md"
     },
     "DRUPILOT_ARTIFACTS_DIR": {

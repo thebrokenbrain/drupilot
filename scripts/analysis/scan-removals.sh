@@ -29,7 +29,7 @@
 #                         or a key) or quoted in a PHP or Twig file
 #   namespace-move        a class of a namespace_moves entry of a major from S
 #                         to T used in its old namespace, whose module stays
-#                         in core (an announced note: never a hard break)
+#                         in core (a note: never a hard break)
 #
 # Each finding has an action:
 #   rewrite            the module moved to a contrib project and a published
@@ -45,7 +45,7 @@
 #                      core still ships ('stark' unless it needs a theme's
 #                      markup), a test adaptation, never a hard break
 #   hard-break         removed with no replacement path
-#   note               an announced namespace move
+#   note               a namespace move
 # A finding is a hard break when its action is decision or hard-break.
 #
 # A release covers C when it is published, is not a -dev branch, is stable
@@ -67,7 +67,8 @@
 # Options:
 #   --subject DIR  The module/theme directory (default: the current one).
 #   --target N     T (default: the subject's frozen plan, else
-#                  DRUPILOT_TARGET_MAJOR, else 11).
+#                  DRUPILOT_TARGET_MAJOR, else
+#                  default_target_major).
 #   --source S     S, the source era: the majors in (S, T] are scanned
 #                  (default: the subject's frozen plan, else T - 1).
 #   --range C      The declared range a replacement release must cover
@@ -317,7 +318,7 @@ jq -c --slurpfile ext "$TMP/ext.json" --slurpfile lib "$TMP/lib.json" --slurpfil
           file: $r.file, line: $r.line, evidence: $r.evidence, via: "namespace"}
      elif .k == "move" then $mvc[.v] // empty
        # A class whose module a major of (S, T] removes is gone from core:
-       # the code that names it must change. Otherwise an announced note.
+       # the code that names it must change. Otherwise a note.
        | if $mods[.name] != null then
            . as $m | $mods[.name]
            | {detector: "dependency-removed", name, kind, removed_in, rewrite, replacement_project, core_alternative,
@@ -396,7 +397,7 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
     def msg:
       (if .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what
       | if .action == "note" then
-          "\(.name) moves from \(.from_ns) to \(.to_ns) in \(.introduced_in) (announced): refer to the plugin by its ID, not its class"
+          "\(.name) moves from \(.from_ns) to \(.to_ns) in \(.introduced_in): refer to the plugin by its ID, not its class"
         elif .action == "test-update" then
           "\($what) was removed from Drupal core in \(.removed_in): a test that runs on it (its $defaultTheme) no longer starts; name a theme core still ships, stark unless the test needs the markup of a theme"
           + (if .core_alternative then " (core has \(.core_alternative))" else "" end)

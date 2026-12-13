@@ -1,7 +1,7 @@
 ---
 name: minimal-port
 description: >-
-  Use this skill for Phase 1 — minimal Drupal 9/10 → Drupal 11 compatibility — i.e.
+  Use this skill for Phase 1 — minimal compatibility with a newer Drupal (9 → 10, 11 or 12; 10 → 11 or 12; 11 → 12) — i.e.
   when running /drupilot-port or when the user asks to "port", "make it work on
   Drupal 11", "fix deprecations", or "apply rector". It performs the three Rector
   passes (official palantirnet/drupal-rector, then the optional AI-generated
@@ -10,16 +10,16 @@ description: >-
   (core_version_requirement, mechanical Twig/CKEditor/jQuery fixes), and runs the
   validate loop (phpcbf → phpcs → phpstan) until the module compiles with no
   blocking deprecations. It preserves the original functionality and does NOT
-  refactor or collide with Drupal 11 native APIs. Do NOT use it for the
+  refactor or collide with native core APIs. Do NOT use it for the
   "Drupal 11 way" rewrite — that is the full-refactor skill (Phase 2).
 allowed-tools: Bash, Read, Edit, Write
 ---
 
 # Phase 1 — minimal port
 
-Goal: make the module/theme run on Drupal 11 with **identical functionality**,
+Goal: make the module/theme run on the target Drupal with **identical functionality**,
 the smallest set of changes, and **no architectural rewrite**. Do not collide
-with APIs Drupal 11 now provides natively. Anything bigger is deferred to Phase 2
+with APIs the target now provides natively. Anything bigger is deferred to Phase 2
 (`full-refactor`). Everything is driven through the leaf scripts under
 `${CLAUDE_PLUGIN_ROOT}/scripts/analysis/`.
 
@@ -31,6 +31,12 @@ names no module, or a module other than the subject, run `plan show --subject <s
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 ## 0. Golden rules
 
@@ -197,7 +203,7 @@ list`), which §8 extends.
 
 ## 2. Pass 1 — official Rector (palantirnet/drupal-rector)
 
-The stable, community-maintained pass. Covers deprecations D10.0 → D11.4. Always
+The stable, community-maintained pass. Covers the deprecations of every major below the target, from Drupal 8 on. Always
 runs first.
 
 ```bash
@@ -281,7 +287,8 @@ always applies the same digests rules.
 **Verdicts are recorded and replayed.** The `--json` dry-run's `digests_review`
 gives each rule's verdict (`accept`, `reject`, `pending`). Review only the
 pending ones; record every answer with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...>`.
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...> --reason "<why>"`
+(the report shows the reason of a rejection).
 A later port of the same module with the same digests SHA has no pending rule
 and asks nothing; `digests-decisions.sh --clear` (or `/drupilot-clean`)
 forgets the verdicts. An autonomous run's recorded defaults are replayed only
@@ -369,9 +376,8 @@ Apply only the mechanical, behavior-preserving fixes:
   is the plan's, read with
   `plan_get .range.constraint "<drupal_root>"` (and `plan_get .php.require_php`
   for composer's `require.php`): core-strategy shows each option's consequences,
-  the plan decides. For a Drupal 12 preview (the plan's `target.major` is not
-  11) core-strategy does not apply: the range is the plan's alone (`^11.3 || ^12`
-  by default). For Drupal 11 that range is core-strategy's
+  the plan decides. For Drupal 12
+  it is `^11.4 || ^12` while the code allows it, for Drupal 10 `^10`. For Drupal 11 that range is core-strategy's
   `recommended_core_version_requirement` for the same strategy (`auto` → `^10 || ^11` for a
   BC-preserving port — `^10.N || ^11` when a minor floor was declared (`^10.3`
   stays `^10.3 || ^11`), the code uses a plugin attribute class that exists only
@@ -437,8 +443,12 @@ Apply only the mechanical, behavior-preserving fixes:
   summary. Do not silently overwrite a `core_version_requirement` the user already
   hand-tuned — if it differs from the recommendation, say so and confirm.
 - **Twig 3:** removed filters/functions; the `{% spaceless %}` tag is gone (use
-  whitespace control, `{%- -%}` / `{{- -}}`; never the `spaceless` filter, which
-  is deprecated since Twig 3.12) — only when mechanical.
+  whitespace control, `{%- -%}` / `{{- -}}`; never the `spaceless` filter,
+  deprecated since Twig 3.12) — only when mechanical. Leave an existing
+  `{% apply spaceless %}` alone: it works on Drupal 11 and 12, and whitespace
+  control does not give the same HTML. Mention it in the report.
+  After a Twig edit rebuild the caches (`drush cache:rebuild`) before comparing
+  a rendered page: the old compiled template is served until then.
 - **CKEditor 5:** CKEditor 4 was removed in D10; migrate config/text-format
   references mechanically where possible.
 - **jQuery / jQuery UI:** `core/jquery.ui.*` libraries were removed/externalized;

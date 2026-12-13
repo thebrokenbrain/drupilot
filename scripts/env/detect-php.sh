@@ -7,7 +7,7 @@
 # needs Drupal 11.3 or later, and no Rector php85 set is assumed).
 #
 # The effective target comes from resolve_php_target (DRUPILOT_PHP_TARGET >
-# defaults.json, default 8.3). The host PHP and the DDEV php_version are
+# the frozen plan, the target major's own). The host PHP and the DDEV php_version are
 # reported as context (e.g. so the caller can warn about a mismatch); they do
 # NOT override the configured target — that decision belongs to the user.
 #
@@ -73,12 +73,15 @@ fi
 # ---------------------------------------------------------------------------
 # Effective target + support classification (derived at runtime)
 # ---------------------------------------------------------------------------
-TARGET="$(resolve_php_target)"
+TARGET="$(resolve_php_target "${SUBJECT:-$PWD}")"
+TMAJ="$(subject_target_major "${SUBJECT:-$PWD}")"
 
 SUPPORTED="false"
 UNCONFIRMED="false"
 php_target_supported "$TARGET"   && SUPPORTED="true"
 php_target_unconfirmed "$TARGET" && UNCONFIRMED="true"
+# The PHP the target major itself defaults to (8.5 for Drupal 12) is supported.
+if [[ "$(target_get "$TMAJ" .php_defaults.env)" == "$TARGET" ]]; then SUPPORTED="true"; UNCONFIRMED="false"; fi
 
 # ---------------------------------------------------------------------------
 # Output
@@ -109,10 +112,10 @@ if [[ "$QUIET" != "1" ]]; then
   fi
   printf '  Effective target: %s%s%s\n' "$_C_BOLD" "$TARGET" "$_C_RESET"
   if [[ "$SUPPORTED" == "true" ]]; then
-    printf '  Status          : %s✅ supported%s for Drupal 11\n' "$_C_GREEN" "$_C_RESET"
+    printf '  Status          : %s✅ supported%s for Drupal %s\n' "$_C_GREEN" "$_C_RESET" "$TMAJ"
   elif [[ "$UNCONFIRMED" == "true" ]]; then
     printf '  Status          : %s⚠️  needs Drupal 11.3 or later%s — PHP %s does not run on Drupal 11.2 or\n' "$_C_YELLOW" "$_C_RESET" "$TARGET"
-    printf '                    earlier, and no Rector php85 set is assumed. Consider 8.3 (default) or 8.4.\n'
+    printf '                    earlier, and no Rector php85 set is assumed. Consider 8.3 or 8.4.\n'
   else
     printf '  Status          : %s⚠️  not in the known-supported list%s — verify before relying on it.\n' "$_C_YELLOW" "$_C_RESET"
   fi

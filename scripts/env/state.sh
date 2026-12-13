@@ -192,7 +192,7 @@ human_record() {
     "Git:          \(if .git then "\(.git.branch) @ \((.git.commit // "-")[0:12])\(if .git.dirty then " (uncommitted changes)" else "" end)" else "-" end)",
     "Toolchain:    \(if .toolchain then "Drupal \(.toolchain.drupal_core | v), PHP target \(.toolchain.php_target | v), rector \(.toolchain.packages["rector/rector"] | v), drupal-rector \(.toolchain.packages["palantirnet/drupal-rector"] | v), phpstan \(.toolchain.packages["phpstan/phpstan"] | v)" else "-" end)",
     "Tests:        \(if .tests then "\(.tests.status | v), preservation \(.tests.preservation | v), \(.tests.executed | v) executed, \(.tests.tests_failed | v) failing (\(.tests.recorded_at | v))\(if .tests.fresh == false then " — STALE: sources changed since" else "" end)" else "not run" end)",
-    "Core matrix:  \(if .core_matrix then "\(.core_matrix.verdict | v), Drupal 10 \(.core_matrix.d10_support | v) (\(.core_matrix.generated_at | v))\(if .core_matrix.fresh == false then " — STALE" else "" end)" else "not run" end)",
+    "Core matrix:  \(if .core_matrix then "\(.core_matrix.verdict | v), Drupal \(.core_matrix.prev_major // 10) \(.core_matrix.d10_support | v) (\(.core_matrix.generated_at | v))\(if .core_matrix.fresh == false then " — STALE" else "" end)" else "not run" end)",
     "Patch:        \(if .patch then "\(.patch.path) [\(.patch.kind | v)]\(if .patch.exists == false then " — MISSING" else "" end)" else "-" end)",
     "Updated:      \(.updated | v)\(if .recorded | not then " (no state.json yet: derived from the older records)" else "" end)",
     (if .next then "Next:         \(.next.command // "(nothing required)") — \(.next.reason | v)" else empty end)' >&2

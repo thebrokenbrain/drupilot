@@ -216,4 +216,21 @@ printf '{"require": {"drupal/forum": "^1"}}\n' > "$N/composer.json"
 t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
 assert_eq "  composer.json requires the project: composer-required" "$(jq -c '[.findings[] | .action]' "$T_OUT")" '["composer-required"]'
 
+# next_major_removals: what the major after the target removes (the 1.1 site
+# test: nothing said that toolbar, declared for 11.5, is gone in Drupal 12).
+X="$T_TMP/nextmajor"; mkdir -p "$X"
+printf 'name: X\ntype: module\ncore_version_requirement: ^11.5\ndependencies:\n  - drupal:toolbar\n  - drupal:node\n' > "$X/x.info.yml"
+R="$(next_major_removals "$X" 11)"
+assert_eq "next major: toolbar, gone in 12, on a Drupal 11 target" \
+  "$(printf '%s' "$R" | jq -c '[.major, [.removals[] | [.name, .kind, .replacement_project, .files]]]')" '[12,[["toolbar","module","toolbar",["x.info.yml"]]]]'
+assert_match "  as a report section" "$(next_major_section "$R")" '## What Drupal 12 will remove'
+assert_match "  with its row" "$(next_major_section "$R")" '\| module `toolbar` \| 12\.0 \| .*project `toolbar`.* \| `x\.info\.yml` \|'
+assert_eq "  the target that removes it: not the next major's" "$(next_major_removals "$X" 12)" ""
+printf 'name: X\ntype: module\ncore_version_requirement: ^11.5\n' > "$X/x.info.yml"
+assert_eq "  nothing removed: nothing, and no section" "$(next_major_removals "$X" 11)|$(next_major_section "")" "|"
+printf 'name: X\ntype: theme\nbase theme: stable9\ncore_version_requirement: ^11.5\n' > "$X/x.info.yml"
+assert_eq "  a removed base theme" "$(next_major_removals "$X" 11 | jq -c '[.removals[] | [.kind, .name]]')" '[["theme","stable9"]]'
+printf '{"require": {"drupal/stable9": "^1"}}\n' > "$X/composer.json"
+assert_eq "  composer.json already requires the contrib theme: nothing" "$(next_major_removals "$X" 11)" ""
+
 t_done

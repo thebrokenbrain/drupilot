@@ -5,7 +5,7 @@ description: >-
   deciding or changing DRUPILOT_PHP_TARGET, and translating it into the
   PHPStan level/expectations, the PHPCS sniffs, the DDEV php_version and the
   ceiling of Rector's PHP floor. It is the single source of truth for how one variable
-  (DRUPILOT_PHP_TARGET, default 8.3) flows through the whole toolchain, and for
+  (DRUPILOT_PHP_TARGET, by default the target major's own: 8.3 for Drupal 11, 8.5 for 12) flows through the whole toolchain, and for
   the PHP 8.5 caveat (8.5 needs Drupal 11.3 or later, and no Rector php85 set is
   assumed — check the core minor, never hardcode). Invoke it from /drupilot-setup,
   /drupilot-assess, /drupilot-port and /drupilot-refactor before configuring any
@@ -30,6 +30,12 @@ names no module, or a module other than the subject, run `plan show --subject <s
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 ## 1. Read the window from the plan
 
@@ -57,8 +63,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/detect-php.sh" --json
 
 The shell helpers (from `scripts/lib/common.sh`) answer the rest:
 
-- `resolve_php_target`: P (the environment wins over `.drupilot.json` and the
-  defaults); `resolve_php_target_for T`: the default of target major T
+- `resolve_php_target [SUBJECT]`: P (the environment, `.drupilot.json`, the frozen
+  plan's `php.final`, the target's default); `resolve_php_target_for T`: the default of target major T
   (`php_defaults` in `config/targets/<T>.json`).
 - `php_supported_for MINOR VER`: `yes`, `no` or `unknown` for a core minor,
   from drupal.org's PHP requirements as the version data records them. An

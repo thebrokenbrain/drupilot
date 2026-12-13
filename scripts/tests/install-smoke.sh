@@ -109,13 +109,12 @@ ddev_ensure_running "$DRUPAL_ROOT" && ddev_running "$DRUPAL_ROOT" \
 
 # shellcheck disable=SC2206,SC2207  # intentional word-split: runner is a command prefix.
 RUNNER=( $(drupal_runner "$DRUPAL_ROOT") )
-# A Functional test from the web container: the add-ons' http://web base URL
-# is for Selenium; this one reaches the site at http://localhost (as
-# run-phpunit.sh's non-JavaScript groups).
+# A Functional test from the web container, with the environment of
+# run-phpunit.sh's non-JavaScript groups.
 ENVV=()
 if [[ ${#RUNNER[@]} -gt 0 ]]; then
-  _sbu="$("${RUNNER[@]}" printenv SIMPLETEST_BASE_URL < /dev/null 2> /dev/null | tr -d '\r' | sed -n '1p' || true)"
-  [[ "$_sbu" == "http://web" ]] && ENVV=(env SIMPLETEST_BASE_URL=http://localhost)
+  while IFS= read -r _l; do [[ -n "$_l" ]] && ENVV+=("$_l"); done < <(ddev_test_env "$DRUPAL_ROOT" web)
+  [[ ${#ENVV[@]} -eq 0 ]] || ENVV=(env "${ENVV[@]}")
 fi
 
 LOG="$DRUPAL_ROOT/.drupilot/smoke/$MN/phpunit.log"

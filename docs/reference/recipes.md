@@ -34,6 +34,8 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `dep.user-load-by-name` | ai-templated | template | a message pattern (below), or symbol `user_load_by_name`, `user_load_by_mail` | — |
 | `dep.user-roles` | ai-templated | template | a message pattern (below), or symbol `user_roles`, `user_role_names` | — |
 | `life.entitybase-original` | ai-templated | template | symbol `EntityBase::$original` | — |
+| `life.plugin-annotation` | ai-templated | template | symbol `plugin annotation` | — |
+| `life.theme-file` | ai-templated | template | symbol `.theme file` | — |
 | `life.watchdog-exception` | ai-templated | template | symbol `watchdog_exception` | — |
 | `meta.config-schema` | human | template | rule `metadata:config-schema` | — |
 | `meta.configure-route` | human | template | rule `metadata:configure-route` | — |
@@ -46,6 +48,7 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `safety.config-schema-sequence` | ai-templated | template | rule `port-safety:config-schema-sequence` | — |
 | `safety.event-dispatch-order` | ai-templated | template | rule `port-safety:event-dispatch-order` | — |
 | `safety.fapi-callable` | ai-templated | template | rule `port-safety:fapi-callable` | — |
+| `safety.hook-not-collected` | ai-templated | template | rule `port-safety:hook-not-collected` | — |
 | `safety.migrate-dependencies-expand` | ai-templated | template | rule `port-safety:migrate-dependencies-expand` | — |
 | `safety.override-attribute` | ai-templated | template | rule `port-safety:override-attribute` | — |
 | `safety.plugin-di` | ai-templated | template | rule `port-safety:plugin-di` | — |

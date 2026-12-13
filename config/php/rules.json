@@ -346,6 +346,19 @@
       "reason": "Turns an @deprecated docblock on a function, a method or a class constant into #[\\Deprecated]: from PHP 8.4 every use of it then emits a native E_USER_DEPRECATED (php.net), next to the @trigger_error() Drupal's deprecation policy already calls, and Drupal core uses no #[\\Deprecated] (11.4.8: none). It is in the php84 level set and in PHP_POLYFILLS (polyfill-php84), which the plan's polyfills open from ^11.2 (ADR 0030)."
     },
     {
+      "id": "deny-default-theme-property",
+      "rule": "DrupalRector\\Drupal8\\Rector\\Deprecation\\FunctionalTestDefaultThemePropertyRector",
+      "kind": "deny",
+      "deprecated_in": null,
+      "removed_in": null,
+      "output_min_php": null,
+      "drupal_safe": false,
+      "src": "https://www.drupal.org/node/3083055",
+      "rule_src": "https://github.com/palantirnet/drupal-rector/blob/1.3.1/src/Drupal8/Rector/Deprecation/FunctionalTestDefaultThemePropertyRector.php",
+      "verified": true,
+      "reason": "In the Drupal 8.8 set. It throws \"Functional test class X should have had a defaultTheme property\" on ordinary classes (an entity, a form element, a settings form) and stops the whole pass: seen with drupal-rector 1.3.1 on Drupal 12.0.0 with drupilot's rector.php (ADR 0034). A browser test without $defaultTheme fails with a clear message, and the test stage adds it."
+    },
+    {
       "id": "p85-cast-names",
       "rule": null,
       "detect": "ere-i:\\([[:space:]]*(boolean|integer|double|binary)[[:space:]]*\\)",

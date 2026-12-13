@@ -17,6 +17,7 @@
 #   the cache; lock_show prints the audit as its version and rule count.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
+export DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports (the default is 12, ADR 0034)
 # shellcheck source=../../scripts/lib/common.sh
 . "$T_LIB"
 
@@ -130,4 +131,44 @@ assert_eq "^11.3 || ^12: php84 and php85" \
 assert_eq "the plan's own list wins" \
   "$(rector_polyfills_block '{"range":{"constraint":"^10.3 || ^11"},"rector":{"polyfills":["symfony/polyfill-php84"]}}' | grep -c "'symfony/polyfill-php84',")" "1"
 assert_eq "guarded: a Rector without polyfillPackages() keeps its own" "$(rector_polyfills_block "$PLAN" | grep -c "method_exists(\$rectorConfig, 'polyfillPackages')")" "1"
+
+# The helper on the two shapes of Rector (the 1.1 site test: 2.9 dropped the
+# container's $tags and the SetList::PHP_XX constants, so the audit failed on
+# every bed with 2.9.4 and the compat pass ran without it), with the PHP on
+# PATH.
+PATH="${PATH#"$STUBS:"}"
+if command -v php > /dev/null 2>&1; then
+  mk_rector() {  # mk_rector DIR old|new: a Rector with one rule in php81.php
+    local d="$1/vendor/rector/rector"
+    mkdir -p "$d/config/set" "$d/src/Set/ValueObject"
+    printf '<?php\nreturn static function ($c): void { $c->rule("Fake\\\\R81"); };\n' > "$d/config/set/php81.php"
+    printf '<?php\nreturn static function ($c): void { $c->rule("Fake\\\\R81"); };\n' > "$d/config/set/php-polyfills.php"
+    printf '<?php\nthrow new Exception("not a PHP set");\n' > "$d/config/set/php-version-based.php"
+    { printf '<?php\nnamespace Rector\\Set\\ValueObject;\nfinal class SetList {\n'
+      if [[ "$2" == old ]]; then
+        printf '  public const PHP_81 = __DIR__ . "/../../../config/set/php81.php";\n  public const PHP_POLYFILLS = __DIR__ . "/../../../config/set/php-polyfills.php";\n'
+      else printf '  public const PHP_VERSION_BASED_SET = __DIR__ . "/../../../config/set/php-version-based.php";\n'; fi
+      printf '}\n'; } > "$d/src/Set/ValueObject/SetList.php"
+    { printf '<?php\nnamespace Rector\\Config;\nfinal class RectorConfig {\n  public function import(string $f): void { (require $f)($this); }\n'
+      if [[ "$2" == old ]]; then
+        printf '  private array $tags = [];\n  public function rule(string $r): void { $this->tags["Rector\\\\Contract\\\\Rector\\\\RectorInterface"][] = $r; }\n'
+      else
+        printf '  private array $r = [];\n  public function rule(string $r): void { $this->r[$r] = true; }\n  public function getMainRectorClasses(): array { return array_keys($this->r); }\n'
+      fi
+      printf '}\n'; } > "$d/src/Config.php"
+    printf '<?php\nnamespace Fake { final class R81 { public function provideMinPhpVersion(): int { return 80100; } } }\nnamespace { require __DIR__ . "/rector/rector/src/Config.php"; require __DIR__ . "/rector/rector/src/Set/ValueObject/SetList.php"; }\n' > "$1/vendor/autoload.php"
+  }
+  for shape in old new; do
+    mk_rector "$T_TMP/rector-$shape" "$shape"
+    assert_eq "rule-audit.php on the $shape Rector: the rule, its sets and its PHP" \
+      "$(cd "$T_TMP/rector-$shape" && php "$T_REPO/scripts/php/rule-audit.php" 2> /dev/null | jq -c '[.rules[] | [.rule, .sets, .min_php]]')" \
+      '[["Fake\\R81",["PHP_81","PHP_POLYFILLS"],"8.1"]]'
+  done
+  rm -f "$T_TMP/rector-new/vendor/rector/rector/config/set/"*.php
+  (cd "$T_TMP/rector-new" && php "$T_REPO/scripts/php/rule-audit.php" > /dev/null 2>&1) && rc=0 || rc=$?
+  assert_eq "a Rector with no PHP set: exit 2, never an empty audit" "$rc" "2"
+fi
+PATH="$STUBS:$PATH"; touch "$T_TMP/php-fail"; lockv 2.9.9
+assert_match "rector_audit_ensure says why there is no audit" "$(rector_audit_ensure "$R" 2>&1)" 'No Rector rule audit .*boom'
+rm -f "$T_TMP/php-fail"
 t_done

@@ -6,17 +6,18 @@
     "email": "jossemi@gmail.com"
   },
   "metadata": {
-    "description": "Single-plugin marketplace for drupilot, the Drupal 9/10 → 11 porting assistant."
+    "description": "Single-plugin marketplace for drupilot, the assistant that ports Drupal modules and themes to Drupal 10, 11 or 12."
   },
   "plugins": [
     {
       "name": "drupilot",
       "source": "./",
-      "description": "Port Drupal 9/10 modules and themes to Drupal 11 (assess, minimal port, full refactor, tests in DDEV, Drupal.org contribution).",
+      "description": "Port Drupal modules and themes to Drupal 10, 11 or 12 (assess, minimal port, full refactor, tests in DDEV, Drupal.org contribution).",
       "category": "development",
       "keywords": [
         "drupal",
         "drupal11",
+        "drupal12",
         "migration",
         "rector",
         "ddev",

@@ -1,6 +1,7 @@
 ---
-description: Free disk and Docker resources held by a port's Drupal 11 test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
+description: Free disk and Docker resources held by a port's Drupal test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
 argument-hint: "[subject-path] [--all [dir]] [--level ddev|vendor|workspace] [--core-cache]"
+arguments: [subject]
 allowed-tools: Bash, Read, AskUserQuestion
 disable-model-invocation: true
 ---
@@ -45,7 +46,7 @@ workspace can still be removed without it (`--no-ddev` skips `ddev delete`):
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -55,7 +56,7 @@ If `ready.setup` is false, say that `ddev delete` cannot run now, and offer only
 
 ## Step 2 — Scope
 
-Use `$1` as the subject when it is a directory; with `--all` in `$ARGUMENTS`,
+Use `$subject` as the subject when it is a directory; with `--all` in `$ARGUMENTS`,
 clean every test-bed drupilot has state for (plus, with a directory after
 `--all`, the test-beds one or two levels under it, via `--scan <dir>`). A
 `--level` or `--core-cache` in `$ARGUMENTS` is passed through.

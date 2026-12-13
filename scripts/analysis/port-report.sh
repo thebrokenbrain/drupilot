@@ -146,6 +146,10 @@ have_cmd jq || die "jq is required to render the port report." 1
 [[ -n "$SUBJECT" ]] || SUBJECT="$PWD"
 [[ -d "$SUBJECT" ]] || die "Subject directory not found: $SUBJECT" 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+# The target major, and the one before it (what d10_support is about: Drupal
+# 10 for a port to 11).
+TMAJ="$(subject_target_major "$SUBJECT")"
+PMAJ=$((TMAJ - 1))
 
 NAME="$(subject_machine_name "$SUBJECT" 2>/dev/null || basename "$SUBJECT")"
 STATE_DIR="$(project_state_dir "$SUBJECT")"
@@ -188,10 +192,13 @@ PHASE="$(mget '.phase' 'port')"
 CORE="$(mget '.core_version_requirement' "$(printf '%s' "$ASSESS" | jq -r '.recommended_core_version_requirement // empty' 2>/dev/null)")"
 [[ -n "$CORE" ]] || CORE="n/a"
 REQ_PHP="$(mget '.require_php' 'none')"
-PHP_TARGET="$(mget '.php_target' "$(resolve_php_target)")"
+PHP_TARGET="$(mget '.php_target' "$(resolve_php_target "$SUBJECT")")"
 BUMP="$(mget '.version_bump' 'n/a')"
 RECTOR_FILES="$(mget '.rector_official_files' 'n/a')"
 DEPR="$(mget '.deprecations_remaining' 'n/a')"
+SOFT_DEPR="$(mget '.soft_deprecations | objects | .counts.soft' '')"
+FILES_CHANGED="$(mget '.files_changed | if type == "array" then length else . end' '')"
+REVERTS="$(mget '.decisions | objects | .by_kind["rector-revert"]' '0')"
 D10="$(mget '.d10_support' '')"
 PATCH="$(mget '.patch' '')"
 
@@ -348,7 +355,7 @@ if [[ -n "$V_MATRIX" && "$MATRIX_STALE" == "false" ]]; then
   fi
 fi
 D10_VERSIONS=""; D10_FLOOR=""
-[[ -n "$V_MATRIX" ]] && D10_VERSIONS="$(printf '%s' "$V_MATRIX" | jq -r '[.legs[]? | select(.core | test("^10(\\.|$)")) | (.version // .core)] | join(", ")')"
+[[ -n "$V_MATRIX" ]] && D10_VERSIONS="$(printf '%s' "$V_MATRIX" | jq -r --arg p "$PMAJ" '[.legs[]? | select(.core | test("^\($p)(\\.|$)")) | (.version // .core)] | join(", ")')"
 [[ -n "$V_MATRIX" ]] && D10_FLOOR="$(printf '%s' "$V_MATRIX" | jq -r '.d10_floor // empty')"
 
 # The port record: the manifest's structured fields merged with the decision
@@ -392,22 +399,29 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
     ' 2>/dev/null || true
   fi
   if [[ -n "$D10" ]]; then
-    printf '> Drupal 10 compatibility: **%s**. ' "$D10"
+    printf '> Drupal %s compatibility: **%s**. ' "$PMAJ" "$D10"
     case "$D10" in
-      declared-not-verified) printf 'The `^10` half is declared, not verified — run `verify-core-matrix.sh` (static check on a Drupal 10 core) and install/test on Drupal 10 before relying on it.';;
-      verified-static) printf 'PHPStan + `php -l` are clean on Drupal %s (static verification by `verify-core-matrix.sh`); the runtime (the test suite) was not exercised on Drupal 10.' "${D10_VERSIONS:-10}";;
-      verified-static-above-floor) printf 'PHPStan + `php -l` are clean on Drupal %s only (static verification by `verify-core-matrix.sh`); the declared floor **Drupal %s was not checked**, so an API added after it would still fatal there. Check it with `verify-core-matrix.sh --cores %s` or raise the floor; the runtime (the test suite) was not exercised on Drupal 10.' "${D10_VERSIONS:-10}" "${D10_FLOOR:-10.0}" "${D10_FLOOR:-10.0}";;
-      failed) printf '**The static check on Drupal %s found incompatibilities** — fix them the Drupal 10-safe way, raise the floor, or drop to `^11` (see "Core matrix" below).' "${D10_VERSIONS:-10}";;
+      declared-not-verified) printf 'The `^%s` half is declared, not verified — run `verify-core-matrix.sh` (static check on a Drupal %s core) and install/test on Drupal %s before relying on it.' "$PMAJ" "$PMAJ" "$PMAJ";;
+      verified-static) printf 'PHPStan + `php -l` are clean on Drupal %s (static verification by `verify-core-matrix.sh`); the runtime (the test suite) was not exercised on Drupal %s.' "${D10_VERSIONS:-$PMAJ}" "$PMAJ";;
+      verified-static-above-floor) printf 'PHPStan + `php -l` are clean on Drupal %s only (static verification by `verify-core-matrix.sh`); the declared floor **Drupal %s was not checked**, so an API added after it would still fatal there. Check it with `verify-core-matrix.sh --cores %s` or raise the floor; the runtime (the test suite) was not exercised on Drupal %s.' "${D10_VERSIONS:-$PMAJ}" "${D10_FLOOR:-$PMAJ.0}" "${D10_FLOOR:-$PMAJ.0}" "$PMAJ";;
+      failed) printf '**The static check on Drupal %s found incompatibilities** — fix them the Drupal %s-safe way, raise the floor, or drop to `^%s` (see "Core matrix" below).' "${D10_VERSIONS:-$PMAJ}" "$PMAJ" "$TMAJ";;
     esac
     printf '\n\n'
   fi
 
   printf '## What changed\n\n'
-  printf '### Rector (official pass)\n\n%s file(s) changed.\n\n' "$RECTOR_FILES"
+  # What the pass rewrote, and what the port still changes: a rewrite that was
+  # reverted (or redone by hand) is not part of the port.
+  printf '### Rector (official pass)\n\n%s file(s) rewritten.' "$RECTOR_FILES"
+  [[ -z "$FILES_CHANGED" ]] || printf ' The port as a whole changes %s file(s)%s.' "$FILES_CHANGED" \
+    "$([[ "$REVERTS" == "0" ]] || printf ' (%s Rector change(s) reverted, see the decision log)' "$REVERTS")"
+  printf '\n\n'
 
   printf '### Digests layer (AI-generated, unlicensed)\n\n'
   if [[ "$(printf '%s' "$M" | jq -r '.digests.skipped // false' 2>/dev/null)" == "true" ]]; then
     printf '_Skipped._\n\n'
+  elif [[ "$(printf '%s' "$M" | jq -r '((.digests.applied // []) | length) + ((.digests.rejected // []) | length)' 2>/dev/null)" == "0" && "$(printf '%s' "$M" | jq -r '.digests.skipped' 2>/dev/null)" == "false" ]]; then
+    printf '_It ran and changed nothing._\n\n'
   else
     printf '**Applied rules:**\n\n'; mlist '.digests.applied' | bullets; printf '\n'
     printf '**Rejected rules (with reason):**\n\n'
@@ -446,7 +460,14 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   ' 2>/dev/null || true)"
   [[ -z "$_also" ]] || printf '\n_Also explained:_\n\n%s\n' "$_also"
   printf '\n'
-  printf '### Remaining deprecations\n\n%s\n\n' "$DEPR"
+  printf '### Remaining deprecations\n\n'
+  if [[ "$DEPR" =~ ^[0-9]+$ ]]; then
+    printf '%s to fix for Drupal %s.' "$DEPR" "$TMAJ"
+    [[ ! "$SOFT_DEPR" =~ ^[1-9][0-9]*$ ]] || printf ' %s more still work on every Drupal %s core and are only reported (removed in a later major).' "$SOFT_DEPR" "$TMAJ"
+    printf '\n\n'
+  else
+    printf '%s\n\n' "$DEPR"
+  fi
 
   # A generated manifest (manifest.sh, schema 1): the worklist by lane and
   # status, the codemods in effect, and the rationale the model gave per item.
@@ -655,9 +676,9 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   fi
 
   if [[ "$EXPLAINED_N" -gt 0 ]]; then
-    printf '## Drupal 9/10 → 11 changes, explained\n\n'
+    printf '## Core API changes on the way to Drupal %s, explained\n\n' "$TMAJ"
     printf '_A best-effort teaching aid: each recognized change with what moved, the fix, and a drupal.org change record. Not exhaustive — see the patch for the exact diff._\n\n'
-    printf '%s' "$EXPLAINED" | jq -r '
+    printf '%s' "$EXPLAINED" | jq -r --arg tm "$TMAJ" '
       ({"messenger":"Messenger","routing-url":"Routing & URLs","date":"Date & time formatting",
         "entity-api":"Entity API","database-api":"Database API","time":"Time service",
         "dependency-injection":"Dependency injection","forms":"Forms & controllers","twig":"Twig 3",
@@ -665,7 +686,7 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
         "phpunit":"PHPUnit 10/11","update-hooks":"Update hooks","port-safety":"Port safety",
         "serialization":"Serialization (DependencySerializationTrait)",
         "signature-change":"Core signature changes",
-        "soft-deprecation":"Soft deprecations (still work on Drupal 11)","removed-api":"Removed APIs","other":"Other"}) as $t
+        "soft-deprecation":"Soft deprecations (still work on Drupal \($tm))","removed-api":"Removed APIs","other":"Other"}) as $t
       | group_by(.category)[]
       | "### " + ($t[(.[0].category)] // (.[0].category)) + "\n\n"
         + ( map("- **\(.symbol)** (\(.hits) hit(s)) — \(.why)\n    - Fix: \(.fix)\n    - Learn more: \(.change_record)") | join("\n") )
@@ -673,6 +694,9 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
     ' 2>/dev/null || true
     printf '\n'
   fi
+
+  NEXTM="$(next_major_section "$(next_major_removals "$SUBJECT" "$TMAJ")")"
+  [[ -z "$NEXTM" ]] || printf '%s\n\n' "$NEXTM"
 
   if [[ -n "$HYG" ]]; then
     printf '## Origin hygiene\n\n'
@@ -710,8 +734,8 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
     if [[ "$MATRIX_STALE" == "true" ]]; then
       printf '_Stale: the subject changed after this run (%s); re-run `verify-core-matrix.sh` before relying on it._\n\n' "$(printf '%s' "$V_MATRIX" | jq -r '.generated_at // "unknown time"')"
     fi
-    printf '%s' "$V_MATRIX" | jq -r '
-      "Static verification (PHPStan level \(.level // "?") + `php -l`) on every declared core — verdict **\(.verdict)**, Drupal 10 support **\(.d10_support)**.\n",
+    printf '%s' "$V_MATRIX" | jq -r --arg p "$PMAJ" '
+      "Static verification (PHPStan level \(.level // "?") + `php -l`) on every declared core — verdict **\(.verdict)**, Drupal \($p) support **\(.d10_support)**.\n",
       "| Core | Role | Result | Leg-only PHPStan errors | php -l |",
       "|---|---|---|---|---|",
       ( .legs[]? | "| \(.version // .core) | \(.role) | \(.status)" + (if .reason then " — \(.reason)" else "" end)
@@ -729,7 +753,7 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   printf '## Verification\n\n'
   printf '| Check | Result |\n|---|---|\n'
   if [[ -n "$V_MATRIX" ]]; then
-    printf '| Core matrix | %s (Drupal 10 support: %s)%s |\n' "$(printf '%s' "$V_MATRIX" | jq -r '[.legs[]? | "\(.version // .core): \(.status)"] | join(", ")')" \
+    printf '| Core matrix | %s (Drupal %s support: %s)%s |\n' "$(printf '%s' "$V_MATRIX" | jq -r '[.legs[]? | "\(.version // .core): \(.status)"] | join(", ")')" "$PMAJ" \
       "$(printf '%s' "$V_MATRIX" | jq -r '.d10_support // "n/a"')" "$([[ "$MATRIX_STALE" == "true" ]] && printf ' — stale')"
   else
     printf '| Core matrix | n/a (verify-core-matrix.sh has not run for this subject) |\n'
@@ -786,7 +810,7 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
     printf '\n'
   fi
 
-  printf '## Deferred to Phase 2 (the Drupal 11 way)\n\n'; mlist '.deferred_to_phase2' | bullets; printf '\n'
+  printf '## Deferred to Phase 2 (the Drupal %s way)\n\n' "$TMAJ"; mlist '.deferred_to_phase2' | bullets; printf '\n'
 
   printf '## Artifacts\n\n'
   if [[ -n "$PATCH" ]]; then
@@ -817,5 +841,15 @@ fi
 # a wrapper reads instead of this Markdown). Best effort: never fails the report.
 bash "$(dirname "${BASH_SOURCE[0]}")/port-summary.sh" --subject "$SUBJECT" --output "$OUT_ABS" --json >/dev/null 2>&1 \
   || log_warn "Could not refresh $OUT_ABS/port-summary.json (run port-summary.sh --subject $SUBJECT --write)."
+# The modules and themes of one site share its artifacts directory, where each
+# report overwrites the last one: the module's own copy stays.
+_mn="$(subject_machine_name "$SUBJECT" 2>/dev/null || true)"
+case "$OUT_ABS" in
+  */modules/*) :;;
+  *) if [[ -n "$_mn" && "$OUT_ABS" == "$(project_artifacts_dir "$SUBJECT")" ]]; then
+       { mkdir -p "$OUT_ABS/modules/$_mn" && cp "$REPORT" "$OUT_ABS/modules/$_mn/port-report.md"; } 2>/dev/null \
+         || log_warn "Could not keep $OUT_ABS/modules/$_mn/port-report.md."
+     fi;;
+esac
 printf '%s\n' "$REPORT"
 exit 0

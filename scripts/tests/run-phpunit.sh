@@ -26,6 +26,9 @@
 #                        of last-test.json. Take it before Rector touches the
 #                        code. A red baseline is expected and still exits 0 once
 #                        recorded (2 when the environment blocked the run).
+#                        One of the same code on an older core, taken before a
+#                        site's core update, is kept: what that update broke is
+#                        then a regression, not a pre-existing failure.
 #   --baseline-from-last promote the current last-test.json (it must carry
 #                        per-test results) to the baseline without running
 #                        anything, e.g. the green post-port run before a refactor.
@@ -104,8 +107,8 @@
 #         --baseline / --baseline-from-last: the baseline was recorded, even red.
 #   1  -> usage/internal error.
 #   2  -> a hard 'test' requirement is missing: the preflight gate failed, no
-#         Drupal root was found, DDEV is down, or PHPUnit (drupal/core-dev) is
-#         not installed.
+#         Drupal root was found, DDEV is down, PHPUnit (drupal/core-dev) is
+#         not installed, or the environment gives the tests no database.
 #   3  -> at least one test group failed (also when every failure is
 #         pre-existing: the suite is not green; read `preservation`).
 # =============================================================================
@@ -224,18 +227,33 @@ fi
 # shellcheck disable=SC2206,SC2207  # intentional word-split: runner is a command prefix.
 RUNNER=( $(drupal_runner "$DRUPAL_ROOT") )
 
-# The base URL of the non-JavaScript groups: the add-ons set
+# The root as PHPUnit sees it (the container's path through DDEV), for the
+# files PHPUnit writes: core's test bootstrap changes the working directory to
+# the docroot, and PHPUnit 9 (Drupal 10) resolves a relative output path only
+# after that, so its JUnit log landed under web/ and every test looked not
+# executed (lab v110, custom_tokens on 10.6.23).
+RUN_ROOT="$DRUPAL_ROOT"
+if [[ ${#RUNNER[@]} -gt 0 ]]; then
+  RUN_ROOT="$("${RUNNER[@]}" pwd < /dev/null 2> /dev/null | tr -d '\r' | sed -n '1p' || true)"
+fi
+case "$RUN_ROOT" in /*) RUN_ROOT="$RUN_ROOT/";; *) RUN_ROOT="";; esac
+
+# The environment of each group through DDEV (ddev_test_env). The add-ons set
 # SIMPLETEST_BASE_URL=http://web for the whole container, which Selenium (in
 # another container) needs; a Unit, Kernel or Functional test then reaches the
 # site over the DDEV network, from the web container's own network address. A
 # test that expects the client address 127.0.0.1, as on core's CI
 # (http://localhost), fails there although the module is right (training run
-# module 11, nodeviewcount). Through DDEV, when the value is the add-on's
-# http://web, those groups get http://localhost; FunctionalJavascript keeps it.
-NONJS_ENV=()
+# module 11, nodeviewcount), so those groups get http://localhost;
+# FunctionalJavascript keeps it. A container without SIMPLETEST_DB gets DDEV's
+# database: a baseline taken before the setup had every test fail on it (the
+# 1.1 site test).
+NONJS_ENV=(); JS_ENV=()
 if [[ ${#RUNNER[@]} -gt 0 ]]; then
-  _sbu="$("${RUNNER[@]}" printenv SIMPLETEST_BASE_URL < /dev/null 2> /dev/null | tr -d '\r' | sed -n '1p' || true)"
-  [[ "$_sbu" == "http://web" ]] && NONJS_ENV=(env SIMPLETEST_BASE_URL=http://localhost)
+  while IFS= read -r _l; do [[ -n "$_l" ]] && NONJS_ENV+=("$_l"); done < <(ddev_test_env "$DRUPAL_ROOT" web)
+  while IFS= read -r _l; do [[ -n "$_l" ]] && JS_ENV+=("$_l"); done < <(ddev_test_env "$DRUPAL_ROOT" js)
+  [[ ${#NONJS_ENV[@]} -eq 0 ]] || NONJS_ENV=(env "${NONJS_ENV[@]}")
+  [[ ${#JS_ENV[@]} -eq 0 ]] || JS_ENV=(env "${JS_ENV[@]}")
 fi
 
 # PHPUnit lives in core; use the core configuration explicitly.
@@ -243,6 +261,13 @@ PHPUNIT=( vendor/bin/phpunit -c web/core )
 if [[ ! -f "$DRUPAL_ROOT/web/core/phpunit.xml.dist" && ! -f "$DRUPAL_ROOT/web/core/phpunit.xml" ]]; then
   log_warn "No phpunit.xml(.dist) under web/core — PHPUnit may need configuration; continuing with -c web/core."
 fi
+
+# env_failure_only GROUP -> 0 when every recorded test of GROUP failed because
+# Drupal's test classes found no database or base URL in the environment.
+env_failure_only() {
+  awk -F '\t' -v g="$1" '$1 == g { n++; if ($0 ~ /You must provide a SIMPLETEST_(DB|BASE_URL) environment variable/) m++ }
+    END { exit !(n > 0 && n == m) }' "$TESTS_TSV"
+}
 
 # Subject path relative to the Drupal root: resolves identically on host and in
 # the container, which is what drupal_runner relies on.
@@ -420,7 +445,7 @@ if [[ "$COVERAGE" == "1" && "$COV_DRIVER" != "none" ]]; then
   if [[ ${#RUNNER[@]} -gt 0 ]]; then
     # Inside the container: a path relative to the Drupal root.
     mkdir -p "$DRUPAL_ROOT/$COV_HTML_REL" 2>/dev/null || true
-    COVERAGE_ARGS=(--coverage-text "--coverage-html=$COV_HTML_REL")
+    COVERAGE_ARGS=(--coverage-text "--coverage-html=$RUN_ROOT$COV_HTML_REL")
     log_info "Coverage HTML will be written under: $DRUPAL_ROOT/$COV_HTML_REL"
   else
     # Host run: the absolute artifacts dir (project_artifacts_dir resolves the
@@ -551,7 +576,7 @@ run_group() {
 
   RAN=$((RAN + 1))
   local -a genv=()
-  [[ "$group" != "FunctionalJavascript" ]] && genv=(${NONJS_ENV[@]+"${NONJS_ENV[@]}"})
+  if [[ "$group" == "FunctionalJavascript" ]]; then genv=(${JS_ENV[@]+"${JS_ENV[@]}"}); else genv=(${NONJS_ENV[@]+"${NONJS_ENV[@]}"}); fi
 
   # One PHPUnit run per directory (the subject's, then each submodule's: PHPUnit
   # takes one path); the group's exit code is the first failing run's, an
@@ -564,7 +589,7 @@ run_group() {
     # not redirect or swallow its output. --log-junit only adds the per-test file.
     junit="$JUNIT_REL/junit-$$-$group-$i.xml"
     rm -f "$DRUPAL_ROOT/$junit" 2>/dev/null || true
-    local -a cmd=(${RUNNER[@]+"${RUNNER[@]}"} ${genv[@]+"${genv[@]}"} ${COVERAGE_ENV[@]+"${COVERAGE_ENV[@]}"} "${PHPUNIT[@]}" --log-junit "$junit" ${COVERAGE_ARGS[@]+"${COVERAGE_ARGS[@]}"} ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"} "$path")
+    local -a cmd=(${RUNNER[@]+"${RUNNER[@]}"} ${genv[@]+"${genv[@]}"} ${COVERAGE_ENV[@]+"${COVERAGE_ENV[@]}"} "${PHPUNIT[@]}" --log-junit "$RUN_ROOT$junit" ${COVERAGE_ARGS[@]+"${COVERAGE_ARGS[@]}"} ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"} "$path")
 
     # Temporarily relax errexit around the test run so a failing group does not
     # abort the script before we summarise it. Through DDEV, `ddev exec`'s red
@@ -622,6 +647,18 @@ run_group() {
     RAN=$((RAN - 1)); ENV_BLOCKED=1
     log_err "$group: PHPUnit could not be executed (exit $rc) — environment blocker, not a test failure."
     [[ -n "$BLOCKED_REASON" ]] || BLOCKED_REASON="PHPUnit could not be executed (exit $rc): check vendor/bin/phpunit inside the DDEV web container (drupal/core-dev: $(core_dev_requirement "$DRUPAL_ROOT"))."
+    SKIPPED=$((SKIPPED + 1))
+    SKIPPED_GROUPS+=("$group")
+    gstatus="blocked"
+  elif [[ "$executed" -gt 0 ]] && env_failure_only "$group"; then
+    # Every test stopped at Drupal's own check of the test environment: none
+    # ran, so this says nothing about the module, and a baseline of it would
+    # call every later regression pre-existing.
+    RAN=$((RAN - 1)); ENV_BLOCKED=1; EXECUTED=$((EXECUTED - executed))
+    log_err "$group: no test could start — the environment has no SIMPLETEST_DB or SIMPLETEST_BASE_URL. Not a test failure."
+    [[ -n "$BLOCKED_REASON" ]] || BLOCKED_REASON="The test environment has no SIMPLETEST_DB or SIMPLETEST_BASE_URL: run /drupilot-setup, or set them in web/core/phpunit.xml."
+    awk -F '\t' -v g="$group" '$1 != g' "$TESTS_TSV" > "$TESTS_TSV.keep" && mv "$TESTS_TSV.keep" "$TESTS_TSV"
+    executed=0
     SKIPPED=$((SKIPPED + 1))
     SKIPPED_GROUPS+=("$group")
     gstatus="blocked"
@@ -887,10 +924,19 @@ else
       [[ "$ENV_BLOCKED" == "1" ]] && exit 2
       exit 1
     fi
-    printf '%s' "$RECORD_JSON" | jq '{source:"run", taken_at:.recorded_at, recorded_at, subject_digest, digest_algo, git_head,
+    # A baseline of this same code on an older core (taken before the site's
+    # core update) says what the module did there: a run on the new core would
+    # call what the update broke pre-existing.
+    _bcv="$(drupal_core_version "$DRUPAL_ROOT" 2>/dev/null || true)"
+    _bold="$(jq -r --arg d "$DIGEST" 'select((.subject_digest // "") == $d and $d != "") | .core_version // empty' "$BASELINE_FILE" 2>/dev/null || true)"
+    if [[ -n "$_bold" && -n "$_bcv" && "$_bold" != "$_bcv" ]] && version_ge "$_bcv" "$_bold"; then
+      log_ok "Kept the baseline taken on Drupal $_bold, before the core update to $_bcv: $BASELINE_FILE (delete it to take a new one)."
+      exit 0
+    fi
+    printf '%s' "$RECORD_JSON" | jq --arg cv "$_bcv" '{source:"run", core_version: ($cv | select(. != "") // null), taken_at:.recorded_at, recorded_at, subject_digest, digest_algo, git_head,
         type, filter, status, ran, passed, failed, skipped, executed, group_results, tests}' \
       > "$BASELINE_FILE.tmp" && mv "$BASELINE_FILE.tmp" "$BASELINE_FILE"
-    log_ok "Baseline recorded: $BASELINE_FILE ($EXECUTED test(s); $(printf '%s' "$RECORD_JSON" | jq '[.tests[] | select(.status == "fail" or .status == "error")] | length') failing before the port)."
+    log_ok "Baseline recorded: $BASELINE_FILE ($EXECUTED test(s); $(printf '%s' "$RECORD_JSON" | jq '[.tests[] | select(.status == "fail" or .status == "error")] | length') failing before the port$(printf '%s' "$RECORD_JSON" | jq -r '[.group_results[]? | select(.status == "crashed") | .group] | if length > 0 then "; crashed, with no result per test: " + join(", ") else "" end'))."
     [[ "$SKIPPED" -gt 0 ]] && log_warn "Groups skipped in the baseline (${SKIPPED_GROUPS[*]}): their failures after the port cannot be shown to pre-exist."
     _nb_env="$(printf '%s' "$RECORD_JSON" | jq '[.tests[] | select(.status == "fail" or .status == "error") | select((.message // "") | test("Unable to install (modules|themes)|incompatible with this version of Drupal core|MissingDependencyException|Missing dependency"; "i"))] | length' 2>/dev/null || echo 0)"
     _nb_crash="$(printf '%s' "$RECORD_JSON" | jq -r '[.group_results[] | select(.status == "crashed") | .group] | join(" ")' 2>/dev/null || true)"

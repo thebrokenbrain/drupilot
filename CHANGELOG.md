@@ -13,6 +13,165 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- **Drupal 12 is a full target, and Drupal 10 is one too** (ADR 0034). A
+  module or theme goes from any older major to Drupal 10, 11 or 12 in one
+  port: 8/9 → 10, 8/9 → 11, 8/9 → 12, 10 → 11, 10 → 12 and 11 → 12. Nothing
+  has to be opted into. Name the target in the request ("port this to Drupal
+  12"), with `--target N`, or answer the setup's **Target major** tab, which a
+  guided run now shows when nothing names one.
+- **Updates inside one major**: a module on Drupal 11.4 goes to 11.5 ("update
+  this to 11.5", `--target 11.5`, or `--target 11` for the newest). The plan had
+  no Rector set for it before; it now gets those of the older majors and of
+  every minor up to the module's declared floor. A named minor keeps the port off
+  a site on an older one, and `resolve-workspace.sh --json` has `behind_minor`.
+- Toolchain cells `10`, `11.5` and `12` (12.0.0), each installed and
+  smoke-tested as one set in a lab bed. A cell can now belong to one core minor:
+  a Drupal 11.5 bed gets its own, newer PHPStan and drupal-rector.
+- The port-safety check `hook-not-collected`: from Drupal 12, core reads
+  procedural hooks only from the `.module`, `.profile`, `.install` and
+  `.theme` files. A hook in `<module>.views.inc`, `<module>.tokens.inc` or
+  another include stops running with no error. The check also reports
+  `hook_hook_info()` and `hook_module_implements_alter()`.
+- The soft deprecations list the plugin annotations (`@Block`, removed in
+  Drupal 13) and a theme's `.theme` file (deprecated in 11.5), which PHPStan
+  cannot see: a module with two of them read "0 soft deprecations".
+- The assessment and the port report say what the major after the target
+  removes from core that the code still uses: a module updated to 11.5 that
+  declares `drupal:toolbar` is told that Drupal 12 no longer has it
+  (`next_major` in `assess.json`). It never counts in the verdict.
+- `digests-decisions.sh --reason TEXT`: the port report shows why a digests
+  rule was rejected, not always "rejected by the developer".
+- `docs/guides/site-update.md`: the order of work, and a prompt, to take a
+  whole site from 11.4 to 11.5 with drupilot porting its custom code.
+- `verify-core-matrix.sh --json` has `prev_major`, the major its `d10_*` keys
+  are about; `core-strategy.sh` answers for any target.
+
+### Changed
+
+- **The default target is Drupal 12**, not 11: a run that names none on a loose
+  module builds a `-d12` test-bed at PHP 8.5 and declares `^11.4 || ^12`. A
+  module inside a Drupal 11 site, and a test-bed an earlier drupilot built, keep
+  Drupal 11. `DRUPILOT_TARGET_MAJOR=11` (or "port this to Drupal 11") gives the
+  old default.
+- Without `DRUPILOT_PHP_TARGET`, the PHP target is the frozen plan's, else the
+  target major's own (8.3 for Drupal 11, 8.5 for Drupal 12), in every script.
+- A port to Drupal 12 keeps Drupal 11.4 and later (`^11.4 || ^12`); the 1.0
+  preview declared `^11.3 || ^12`. 11.3 gets no more security fixes.
+- **A port to Drupal 11 now declares `^11` by default**, not `^10 || ^11`:
+  Drupal 10 is end of life. `DRUPILOT_CORE_TARGET_STRATEGY=keep-d10`, or *Keep*
+  in the Core target tab, still keeps it. A plan that is already frozen does
+  not change.
+- Rector runs the drupal-rector sets of every major from Drupal 8 on, not only
+  those of the majors the port crosses, so calls left over from Drupal 8 and 9
+  are rewritten too.
+- Drupal 12 asks for a site on Drupal 11.5 first, as its release notes say; the
+  removals and versions of Drupal 11.5 and 12 were read again on the stable
+  releases.
+- The reports, the issue text, the core matrix and the hard/soft split of
+  deprecations speak of the target and the major before it, instead of Drupal
+  11 and Drupal 10.
+- The documentation page of the Drupal 12 preview is now
+  `docs/guides/drupal-12.md`, and `docs/upgrading/1.0-to-1.1.md` lists the
+  defaults that change.
+- `DRUPILOT_ISSUE_TITLE` is empty by default, which means `Drupal <target>
+  compatibility`; it was the fixed text `Drupal 11 compatibility`.
+
+### Fixed
+
+- One broken upstream rule no longer stops the whole digests pass: a rule whose
+  constructor asks for a class the installed Rector does not ship is left out
+  on its own (`missing-class` in `digests_filter.broken`) and the others run.
+  The `drupal-digests` commit of 2026-12-12 has such a rule, so a fresh port
+  ended its digests pass with exit 4.
+- A module or theme pinned below the core it has to run on (`~11.4.0` on a
+  Drupal 11.5 site) had no upgrade plan (`range-excludes-bed`). With `auto` its
+  range is now widened to admit that core (`^11.4`).
+- The core matrix failed a leg for an API that only a newer core has, although
+  the call was guarded with `DeprecationHelper::backwardsCompatibleCall()`, as
+  drupal-rector writes it: a correct port to Drupal 12 read "failed" on 11.4.
+  Such a finding is now `tolerated`.
+- The viability assessment counts as manual work a class that a module or theme
+  of core no longer has and a call that gives core too few arguments, not only
+  the classes of `Drupal\Core`: a module broken by both read "S, 0 manual".
+- `lint-extension-metadata.sh` (`services-class`) reports a reference to a core
+  module's service that the installed core no longer defines.
+- The port report says that the digests layer ran and changed nothing, and that
+  Rector rewrote 0 files, instead of "Skipped" and "n/a".
+- `run-phpunit.sh --baseline` names the groups that crashed: "0 failing before
+  the port" hid them.
+- Test runs on Drupal 11.5 and 12 set `DRUPAL_DEPRECATION_FILTER_CONFIG`:
+  11.5 deprecates `SYMFONY_DEPRECATIONS_HELPER` and 12 ignores it, so its
+  deprecation handler ran. An untouched `.ddev/config.testing.yaml` is
+  regenerated; it needs a `ddev restart`.
+- `run-phpunit.sh --baseline` keeps a baseline of the same code taken on an
+  older core: after a site's core update, a test the update broke counted as
+  failing before the port.
+- The viability assessment counts only the `{% spaceless %}` tag as a Twig
+  break: the `spaceless` and `convert_encoding` filters still work on Drupal 11
+  and 12. It gives the versions of a soft deprecation its catalog does not have
+  (they were `?`).
+- A worklist item no longer blocks for a PHPStan finding no Drupal version
+  requires a change for: `new static()` in a `create()` method, a `\Drupal::`
+  call or an `@internal` parent class (phpstan-drupal's opinion rules, which run
+  on a site without drupilot's `phpstan.neon`), and wrong PHPDoc tags. They stay
+  in the list.
+- The modules of one site each keep their `viability-report.md`
+  (`.drupilot/modules/<module>/`); each assessment overwrote the last one.
+- `next-step.sh` no longer proposes contributing a module that lives in its
+  site's own repository.
+- Selenium is installed only for a module with FunctionalJavascript tests, and
+  `port-plan.md` is written only for a verdict of M or larger: every port
+  skipped both and logged it as a deviation.
+- `run-phpunit.sh` runs on a DDEV site that never went through the setup: it
+  gives PHPUnit DDEV's database and the site's address when the container has
+  no `SIMPLETEST_DB`. Before, every test failed on it, and `--baseline` recorded
+  them as failing before the port, which hid real regressions. A group whose
+  tests could not start for that reason is now blocked (exit 2).
+- **A command ignored the path it was given.** Claude Code counts arguments
+  from 0, so `$1` in the commands was the second one: with
+  `/drupilot-port <path>` the checks run when the command loads worked on the
+  current directory, and with `<path> --no-confirm` the steps showed
+  `--no-confirm` as the path. The commands use named arguments now, and
+  `check.sh` refuses a `$N` in them.
+- With jq 1.6 (Debian 12), `run-phpstan.sh --json` printed nothing when PHPStan
+  crashed without a report, instead of the JSON that says it crashed: that jq
+  accepts an empty input. The other readers of a tool's output are guarded too.
+- A port to Drupal 12 no longer gets a Drupal.org issue titled "Drupal 11
+  compatibility", a comment that says it ports to Drupal 11, nor a viability
+  report and a port plan headed "Drupal 11".
+- A theme with no PHP file (templates and CSS only) can be ported: PHPStan's "No
+  files found to analyse" stopped its assessment and its port as a crash, and
+  left its core matrix not verified.
+- A theme's base theme is no longer reported as an undeclared dependency.
+- The modules and themes of one site each keep their `port-report.md` too.
+- The Rector rule audit failed with Rector 2.9, so on every current bed (all
+  the toolchain cells but `11`) the compat pass ran on the shipped rule list
+  alone. It reads Rector 2.9's rules now, and a failure says its reason.
+- PHPStan now sees the functions of a core module's include files:
+  `node_mass_update()` (`node.admin.inc`, deprecated in 11.3) read "function
+  not found", and its deprecation was missing from the assessment.
+- `drupilot.sh plan show` says why no plan resolves, instead of only naming the
+  script that does.
+- The port report counted the files Rector rewrote as changed even when every
+  rewrite was reverted, and said "Remaining deprecations 0" with soft ones left.
+  It now tells the rewrites from what the port changes, and says how many
+  deprecations are only reported.
+- `/drupilot-layers` still described its sandbox for a Drupal 11 target only.
+- The port report of a Drupal 12 port said "PHP target 8.3" while the plan's was
+  8.5.
+- On Drupal 10 (PHPUnit 9) `run-phpunit.sh` counted 0 executed tests although
+  they ran: core's test bootstrap changes directory, and PHPUnit 9 then wrote
+  its log under `web/`. The output paths are absolute now, the coverage
+  report's too.
+- `core-strategy.sh` said "Drupal 11 enforces PHP 8.4 itself" when the PHP
+  target was 8.4; Drupal 11 enforces 8.3.
+- A target drupilot has no path to (Drupal 7 to 10) is refused with the target
+  as the choice, instead of an error with no JSON.
+- drupal-rector's `FunctionalTestDefaultThemePropertyRector`, which crashes the
+  official pass on the current Rector, is skipped.
+
 ## [1.0.3] - 2026-10-30
 
 ### Added

@@ -1,0 +1,121 @@
+{
+  "automation_estimate": null,
+  "ci_flags": {
+    "OPT_IN_TEST_MAX_PHP": 0,
+    "OPT_IN_TEST_PREVIOUS_MAJOR": 0
+  },
+  "core_removals": [],
+  "data_hash": "sha256:4931fd931929a4fd08355b416c41ff78edddcb80ee81c5f2a0e85c6ca2db002f",
+  "detectors": [],
+  "hard_breaks": [],
+  "hops": [],
+  "patch_name": "d11_for_d12-port-to-drupal-11.patch",
+  "php": {
+    "final": "8.3",
+    "floor": "8.3",
+    "phpcompat_testversion": "8.3-8.3",
+    "phpstan_phpversion": {
+      "max": 80300,
+      "min": 80300
+    },
+    "require_php": null,
+    "window": [
+      "8.3"
+    ]
+  },
+  "phpstan": {
+    "level": 2,
+    "profile": "compat"
+  },
+  "range": {
+    "constraint": "^11",
+    "floor": "11.0",
+    "resolved_strategy": "keep-current",
+    "spans_majors": false,
+    "strategy": "auto"
+  },
+  "rector": {
+    "bc": {
+      "enabled": true,
+      "min_core": "11.0"
+    },
+    "breaking_sets": [],
+    "compat_rules": [
+      "Rector\\Php84\\Rector\\Param\\ExplicitNullableParamTypeRector",
+      "Rector\\Php84\\Rector\\FuncCall\\AddEscapeArgumentRector",
+      "Rector\\Php85\\Rector\\ShellExec\\ShellExecFunctionCallOverBackticksRector",
+      "Rector\\Php85\\Rector\\Switch_\\ColonAfterSwitchCaseRector",
+      "Rector\\Php81\\Rector\\MethodCall\\RemoveReflectionSetAccessibleCallsRector",
+      "Rector\\Php85\\Rector\\FuncCall\\ArrayKeyExistsNullToEmptyStringRector",
+      "Rector\\Php85\\Rector\\ClassMethod\\NullDebugInfoReturnRector",
+      "Rector\\Php85\\Rector\\FuncCall\\ChrArgModuloRector"
+    ],
+    "drupal_sets": [
+      "Drupal8SetList::DRUPAL_80",
+      "Drupal8SetList::DRUPAL_81",
+      "Drupal8SetList::DRUPAL_82",
+      "Drupal8SetList::DRUPAL_83",
+      "Drupal8SetList::DRUPAL_84",
+      "Drupal8SetList::DRUPAL_85",
+      "Drupal8SetList::DRUPAL_86",
+      "Drupal8SetList::DRUPAL_87",
+      "Drupal8SetList::DRUPAL_88",
+      "Drupal9SetList::DRUPAL_90",
+      "Drupal9SetList::DRUPAL_91",
+      "Drupal9SetList::DRUPAL_92",
+      "Drupal9SetList::DRUPAL_93",
+      "Drupal9SetList::DRUPAL_94",
+      "Drupal10SetList::DRUPAL_100",
+      "Drupal10SetList::DRUPAL_101",
+      "Drupal10SetList::DRUPAL_102",
+      "Drupal10SetList::DRUPAL_103",
+      "Drupal11SetList::DRUPAL_110"
+    ],
+    "php_level": "PHP_83",
+    "polyfills": [],
+    "sets_skipped": [],
+    "skip": [
+      "Rector\\Php83\\Rector\\FuncCall\\RemoveGetClassGetParentClassNoArgsRector",
+      "Rector\\Php85\\Rector\\FuncCall\\OrdSingleByteRector",
+      "Rector\\Php81\\Rector\\Array_\\ArrayToFirstClassCallableRector",
+      "Rector\\Php83\\Rector\\ClassMethod\\AddOverrideAttributeToOverriddenMethodsRector",
+      "Rector\\Php81\\Rector\\Property\\ReadOnlyPropertyRector",
+      "Rector\\Php82\\Rector\\Class_\\ReadOnlyClassRector",
+      "Rector\\Php80\\Rector\\Class_\\ClassPropertyAssignToConstructorPromotionRector",
+      "Rector\\Php81\\Rector\\FuncCall\\NullToStrictStringFuncCallArgRector",
+      "Rector\\Php85\\Rector\\Class_\\SleepToSerializeRector",
+      "Rector\\Php85\\Rector\\Class_\\WakeupToUnserializeRector",
+      "Rector\\Php85\\Rector\\Property\\AddOverrideAttributeToOverriddenPropertiesRector",
+      "Rector\\Php84\\Rector\\Class_\\DeprecatedAnnotationToDeprecatedAttributeRector",
+      "DrupalRector\\Drupal8\\Rector\\Deprecation\\FunctionalTestDefaultThemePropertyRector"
+    ],
+    "tests_pass": null
+  },
+  "schema_version": 1,
+  "source": {
+    "evidence_hash": "sha256:aa9b1f36707199b033ad661d79f1316b39f375f61a1e47a987bba1604b821266",
+    "major": 11,
+    "track": "standard"
+  },
+  "subject": {
+    "machine_name": "d11_for_d12",
+    "type": "module"
+  },
+  "target": {
+    "bed_core": "11.5.0",
+    "ddev_type": "drupal11",
+    "major": 11,
+    "preview": false,
+    "status": "supported"
+  },
+  "test_matrix": [
+    {
+      "core": "11.5.0",
+      "leg": "CURRENT",
+      "mode": "run",
+      "php": "8.3"
+    }
+  ],
+  "toolchain_cell": "11.5",
+  "workspace_suffix": "-d11"
+}

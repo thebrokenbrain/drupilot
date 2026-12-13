@@ -365,12 +365,12 @@ plan_root() {
   # Composer trees go only with --foreign-ok, and never the whole workspace.
   if [[ "$kind" == "legacy" ]]; then
     if [[ "$LEVEL" == "workspace" ]]; then
-      status="refused"; reason="recognized as a test-bed only by its '<name>-d11' name and workspace pin (built before the drupilot_testbed marker, or an existing site chosen with --workspace): never removed as a whole; use --level vendor --foreign-ok, or remove it by hand"
+      status="refused"; reason="recognized as a test-bed only by its '<name>-d<T>' name and workspace pin (built before the drupilot_testbed marker, or an existing site chosen with --workspace): never removed as a whole; use --level vendor --foreign-ok, or remove it by hand"
     elif [[ "$FOREIGN_OK" != "1" ]]; then
       if [[ "$ALL" == "1" ]]; then
         status="skipped"; reason="recognized as a test-bed only by its name (no drupilot_testbed marker): pass --foreign-ok to include it"
       else
-        status="refused"; reason="recognized as a test-bed only by its '<name>-d11' name and workspace pin (no drupilot_testbed marker), which an existing site chosen with --workspace also has: pass --foreign-ok to delete its DDEV project (database) and Composer trees"
+        status="refused"; reason="recognized as a test-bed only by its '<name>-d<T>' name and workspace pin (no drupilot_testbed marker), which an existing site chosen with --workspace also has: pass --foreign-ok to delete its DDEV project (database) and Composer trees"
       fi
     fi
   fi

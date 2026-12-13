@@ -117,6 +117,23 @@ sed_inplace "$M/src/Item.php" -e 's/\$entity->original/$entity->getOriginal()/' 
 t_run env PATH="$STUBS:$PATH" DRUPILOT_DETERMINISTIC=false "$T_SH" "$T_REPO/scripts/analysis/run-phpstan.sh" --subject "$M" --json
 assert_eq "  none left: no runtime_deprecations key" "$(jq -c '.drupilot | has("runtime_deprecations")' "$T_OUT")" "false"
 
+# The scan.detector entries (the 1.1 site test: "0 soft deprecations" on a
+# module with two annotated plugins and a theme with a .theme file).
+mkdir -p "$M/src/Plugin/Block" "$M/src/Entity"
+printf '<?php\nnamespace Drupal\\m\\Plugin\\Block;\n/**\n * A block.\n *\n * @Block(\n *   id = "m_a",\n * )\n */\nclass A {}\n' > "$M/src/Plugin/Block/A.php"
+printf '<?php\nnamespace Drupal\\m\\Plugin\\Block;\n/**\n * @Block(\n *   id = "m_b",\n * )\n */\n#[Block(id: "m_b")]\nclass B {}\n' > "$M/src/Plugin/Block/B.php"
+printf '<?php\nnamespace Drupal\\m\\Entity;\n/**\n * @MyOwnThing(\n *   id = "x",\n * )\n */\nclass C {}\n' > "$M/src/Entity/C.php"
+printf '<?php\n/**\n * Implements hook_preprocess_HOOK().\n */\nfunction m_preprocess_node(&$v) {}\n' > "$M/m.theme"
+printf '<?php\nfunction x() {}\n' > "$M/other.theme"
+t_run env PATH="$STUBS:$PATH" DRUPILOT_DETERMINISTIC=false "$T_SH" "$T_REPO/scripts/analysis/run-phpstan.sh" --subject "$M" --json
+assert_eq "a core plugin annotation without its attribute, and the extension's own .theme file" \
+  "$(jq -c '[.drupilot.runtime_deprecations[] | [(.file | split("/") | last), .line, .id]]' "$T_OUT")" '[["m.theme",5,"theme-file"],["A.php",6,"plugin-annotation"]]'
+jq . "$T_OUT" > "$T_TMP/det.json"
+t_run "$T_SH" "$T_REPO/scripts/analysis/classify-deprecations.sh" --file "$T_TMP/det.json" --core-req '^11.4 || ^12' --target-major 12 --json
+assert_eq "  soft for Drupal 12: reported, never blocking" "$(jq -c '[.blocking, ([.symbols[] | [.symbol, .class, .action, .removed_in]])]' "$T_OUT")" \
+  '[0,[[".theme file","soft","report","13.0.0"],["plugin annotation","soft","report","13.0.0"]]]'
+rm -rf "$M/src/Plugin" "$M/src/Entity" "$M/m.theme" "$M/other.theme"
+
 # classify-deprecations.sh.
 CD="$T_REPO/scripts/analysis/classify-deprecations.sh"
 t_run "$T_SH" "$CD" --file "$T_TMP/stan.json" --core-req '^10 || ^11' --target-major 11 --json

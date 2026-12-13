@@ -1,0 +1,86 @@
+# Drupal 12
+
+!!! note "Summary"
+    Drupal 12.0.0 came out on 2026-12-11, and drupilot 1.1 ports modules and themes to it from any older major:
+    Drupal 8 or 9, 10 or 11. Nothing has to be opted into. This page says what is different about a port to
+    Drupal 12.
+
+## Ask for it
+
+Name the target in the request or as an argument:
+
+- "port this module to Drupal 12", or `/drupilot --target 12`, or `/drupilot-setup --target 12`;
+- `DRUPILOT_TARGET_MAJOR=12`, the way an unattended run takes it.
+
+Drupal 12 is the default target. When nothing names one, a guided setup asks with the **Target major** tab and
+recommends it, and an unattended run takes it. The exception is a module inside a Drupal 11 site: drupilot never
+upgrades a site, so the default there is Drupal 11, unless the module already admits it.
+
+To stay on Drupal 11, ask for it: "port this to Drupal 11", or "update this to 11.5" for a module already on an older
+11.x. See [Updating inside one major](../concepts/upgrade-paths.md#updating-inside-one-major).
+
+## What the plan says
+
+`/drupilot-setup` freezes the [upgrade plan](../concepts/upgrade-paths.md) of the port. For Drupal 12 it gives:
+
+- the declared range `^11.4 || ^12`, so the module keeps Drupal 11.4 and later, the minors with security support. A
+  higher floor the module already declares (`^11.5`) is kept. For `^12` alone, answer *Drupal 12 only* in the **Core target** tab or set
+  `DRUPILOT_CORE_TARGET_STRATEGY=target-only`;
+- the PHP window 8.3..8.5. Drupal 12 needs PHP 8.5, and the floor follows the range;
+- the Rector sets of every major on the way, Drupal 8's and 9's included when the code is that old;
+- the **core removals**: what your code still takes from core that a major on the way removes. For Drupal 12 that is
+  the modules that moved to contrib (Contact, History, Ban, ...), Claro and Olivero, `migrate_drupal`, Backbone and
+  Underscore. See [Core removals](../concepts/upgrade-paths.md#core-removals).
+
+`bash "$CLAUDE_PLUGIN_ROOT/scripts/drupilot.sh" plan show` prints it.
+
+A site updates to Drupal 12 from Drupal 11.5. That is a rule for sites, not for your module: one release of the
+module with `^11.4 || ^12` serves the site before and after its update.
+
+## The Drupal 12 test-bed
+
+`ddev-up.sh` builds the bed from the toolchain cell `12` (`config/toolchain-reference.json`,
+[ADR 0034](../contributing/adr/0034-drupal-12-and-10-targets.md)):
+
+- its own test-bed, `<name>-d12` next to a loose checkout. A site on Drupal 11 is never used in place: drupilot
+  never upgrades a site's core, so set `DRUPILOT_WORKSPACE_DIR` to a new directory for a module that lives in one;
+- a DDEV `drupal12` project on PHP 8.5;
+- **no drush**: no stable drush release installs on Drupal 12 yet. drupilot installs no site on the bed (the kernel
+  and functional tests install their own), and Upgrade Status, which analyses through drush, is skipped;
+- `drupal/core` **from source**. Drupal 12's packaged core leaves out its tests, and PHPStan and PHPUnit need them;
+- the cell's pinned toolchain, with coder 9 (PHPCS 4) and PHPUnit 12 from `drupal/core-dev`.
+
+## What the port changes
+
+- **Hooks in include files.** Drupal 12 reads procedural hooks only from the `.module`, `.profile`, `.install` and
+  `.theme` files. A hook in `<module>.views.inc`, `<module>.tokens.inc` or any other include stops running, with no
+  error. The `hook-not-collected` check of `check-port-safety.sh` reports each one, and the port moves it into the
+  `.module` file, which every core reads. It also reports `hook_hook_info()` and `hook_module_implements_alter()`,
+  which Drupal 12 no longer calls.
+- **PHPUnit attributes.** PHPUnit 12 no longer reads annotations such as `@dataProvider`, `@covers` or `@group`.
+  The plan adds Rector's `PHPUnitSetList::ANNOTATIONS_TO_ATTRIBUTES` ahead of the Drupal sets
+  ([ADR 0032](../contributing/adr/0032-tests-pass-as-a-plan-set.md)). It adds nothing that changes what a test
+  checks. For a range that keeps Drupal 11, `@group` stays next to its attribute.
+- **Symfony 8.** drupal-rector's Drupal 12 set adds the types Symfony 8 requires on a constraint validator's
+  `validate()`. A Twig extension's methods need their return types too: PHPStan reports those, and they are fixed by
+  hand.
+- **Core removals** become worklist items for a person:
+  - a removed base theme is a decision, a new base theme or the contrib theme, and a hard break until it is made;
+  - a removed module with a contrib release that covers your range is a dependency to rewrite: `contact:contact`
+    plus `composer require drupal/contact`;
+  - a removed module that no release covers is a blocked dependency;
+  - a removal with no replacement, such as `migrate_drupal` or a removed library, is a hard break.
+
+  An open hard break or blocked dependency keeps the port `blocked` in `port-summary.sh`.
+
+## What is checked, and what is not
+
+- The test suite runs on Drupal 12.
+- The Drupal 11 half of the range is checked statically on a real Drupal 11 core, PHPStan and `php -l`, the way a
+  port to Drupal 11 checks Drupal 10 (`verify-core-matrix.sh`). The tests do not run there.
+- Contrib dependencies decide more than your own code at first: a module whose dependency has no Drupal 12 release
+  cannot be installed there. `deps-status.sh` lists them in the assessment.
+- `@backupGlobals`, `@backupStaticAttributes`, `@preserveGlobalState`, `@uses` and `@testDox` stay annotations,
+  which PHPUnit 12 ignores. Convert them by hand where a test needs them.
+- PHPUnit 12 reports a mock that sets no expectation as a notice, and the notice fails the group. Use
+  `createStub()`, or `#[AllowMockObjectsWithoutExpectations]`, as a test adaptation.

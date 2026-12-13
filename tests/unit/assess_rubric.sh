@@ -125,6 +125,29 @@ assert_eq "  the auto-fixable files: every Rector pass" "$(jq -c '.auto_fixable.
 } | jq -s . | run
 assert_eq "manual: a removed Symfony or Drupal\\Core class in production code (not a contrib class, not in tests/)" \
   "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-c2","F-c1"]'
+# The same for a module of the bed's core, and a call that gives a callee of
+# that core too few arguments (the 1.1 site test, acme_ops: "S, 0 manual").
+BED="$T_TMP/bed"; mkdir -p "$BED/web/core/lib" "$BED/web/core/modules/user" "$BED/web/core/modules/config" "$BED/web/modules/custom"
+printf '{"require": {"drupal/core-recommended": "^11"}}\n' > "$BED/composer.json"; printf '<?php\n' > "$BED/web/core/lib/Drupal.php"
+cp -R "$SUB" "$BED/web/modules/custom/m"
+{
+  fnd F-k1 phpstan class.notFound src/A.php 'A::a' error current analysis | jq -c '.message = "Call to method x() on an unknown class Drupal\\user\\ToolbarLinkBuilder."'
+  fnd F-k2 phpstan class.notFound src/B.php 'B::b' error current analysis | jq -c '.message = "Class Drupal\\m\\B extends unknown class Drupal\\address\\Base."'
+  fnd F-k3 phpstan arguments.count src/C.php 'C::c' error current analysis | jq -c '.message = "Method Drupal\\config\\Form\\ConfigImportForm::__construct() invoked with 3 parameters, 4 required."'
+  fnd F-k4 phpstan arguments.count src/D.php 'D::d' error current analysis | jq -c '.message = "Method Drupal\\Core\\Form\\ConfigFormBase::__construct() invoked with 2 parameters, 1 required."'
+  fnd F-k5 phpstan arguments.count src/E.php 'E::e' error current analysis | jq -c '.message = "Method Drupal\\m\\X::y() invoked with 0 parameters, 1 required."'
+  fnd F-k6 phpstan arguments.count src/F.php 'F::f' error current analysis | jq -c '.message = "Method Drupal\\Core\\Form\\ConfigFormBase::__construct() invoked with 1 parameter, 2-3 required."'
+  fnd F-k7 catalog signature:config-form-base-ctor src/F.php 'F::f' error current signature
+} | jq -s . > "$T_TMP/k.json"
+mkf "$T_TMP/f.json" < "$T_TMP/k.json"
+t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.json" --worklist "$WL" --deps "$T_TMP/d0.json" --no-record --json
+assert_eq "manual: a class a core module lost and too few arguments for a core callee (not a contrib class, too many arguments, the module's own method, nor one the signature catalog counts)" \
+  "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-k1","F-k3","F-k7"]'
+assert_eq "  a module of a site keeps its own viability-report.md" "$([[ -f "$BED/.drupilot/modules/m/viability-report.md" ]] && echo yes)" "yes"
+fnd F-s1 phpstan function.deprecated m.module 'f1()' error next-major soft \
+  | jq -c '.symbol = "node_access_grants" | .message = "Call to deprecated function node_access_grants(): in drupal:11.4.0 and is removed from drupal:13.0.0. Use x."' | jq -s . | run
+assert_eq "a soft symbol the catalog does not have: the versions of its message" \
+  "$(jq -c '.soft_deprecations | map([.symbol, .deprecated_in, .removed_in])' "$T_OUT")" '[["node_access_grants","11.4.0","13.0.0"]]'
 fnd F-h1 phpstan function.deprecated m.module 'f1()' error current hard | jq -c '.sources = [range(5) as $i | {tool: "phpstan", rule: "function.deprecated", line: (3 + $i)}]' | jq -s . | run
 assert_eq "five calls merged in one finding: five occurrences, manual 5 (M)" "$(v)|$(jq -c '[.manual_items[0].occurrences, .deprecations_hard]' "$T_OUT")" "M 5 0 0|[5,5]"
 { fnd F-r1 rector 'DrupalRector\Drupal10\Rector\Deprecation\X' m.module 'f1()' info current rector; fnd F-h1 phpstan function.deprecated m.module 'f1()' error current hard; } \
@@ -142,6 +165,9 @@ hard 0 | jq -s . | run; assert_eq "no hard break (vendor/, node_modules/, a lowe
 printf '{%% spaceless %%}<p>x</p>{%% endspaceless %%}\n' > "$SUB/templates/a.html.twig"
 hard 0 | jq -s . | run; assert_eq "one hard break: M" "$(v)" "M 0 1 0"
 assert_eq "  its file, relative to the subject" "$(jq -c .hard_break_categories.twig3 "$T_OUT")" '["templates/a.html.twig"]'
+printf '{%%- apply spaceless %%}<p>x</p>{%% endapply %%}\n' > "$SUB/templates/a.html.twig"
+hard 0 | jq -s . | run; assert_eq "{% apply spaceless %} is deprecated and works on Drupal 11 and 12: no hard break (the 1.1 site test)" "$(v)" "S 0 0 0"
+printf '{%%~ spaceless ~%%}<p>x</p>{%% endspaceless %%}\n' > "$SUB/templates/a.html.twig"
 printf 'CKEDITOR.replace("x");\n' > "$SUB/js/e.js"
 hard 0 | jq -s . | run; assert_eq "two (a js/ file next to a root webpack.config.js): L" "$(v)" "L 0 2 0"
 mkdir -p "$SUB/config/install"; printf 'dependencies:\n  - core/jquery.ui.dialog\n' > "$SUB/config/install/m.settings.yml"

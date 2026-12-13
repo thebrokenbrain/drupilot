@@ -31,7 +31,7 @@
 #   * a finding PHP tolerates at runtime is reported as `tolerated`, never as an
 #     incompatibility. A leg differs from another only through core (same PHP,
 #     same analyser), so the callee is userland code, and the matrix answers
-#     "does it break on that core?", not "is it tidy?". Two cases qualify:
+#     "does it break on that core?", not "is it tidy?". These qualify:
 #       - `arguments.count` with MORE arguments than the callee takes ("invoked
 #         with 2 parameters, 1 required", e.g. a Drupal 11 two-argument
 #         ConfigFormBase::__construct() call on 10.0, whose constructor takes
@@ -45,6 +45,9 @@
 #         newer core/Symfony declares on a method that never returned a value:
 #         the expression is null and nothing is raised. Review it, since the
 #         value is always null on that core;
+#       - a `*.notFound` inside DeprecationHelper::backwardsCompatibleCall()
+#         for a version above the leg's core: core runs the other callable there
+#         (drupal-rector writes that guard around every call it rewrites);
 #   * findings both legs share are pre-existing analysis findings, not a core
 #     difference (run-phpstan.sh / the validate loop own those).
 # A finding's `kind` is one of: incompatible, deprecation,
@@ -193,6 +196,9 @@ CORES_SPEC="$(lc "$(trim "$CORES_SPEC")")"
 
 # --- Subject and test-bed -------------------------------------------------
 SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
+# The major before the target: d10_support and the d10_* keys are its verdict
+# (Drupal 10 for a port to 11; the keys keep their 0.9 names).
+PMAJ=$(($(subject_target_major "${SUBJECT_ABS:-$PWD}") - 1))
 [[ -n "$SUBJECT_ABS" && -d "$SUBJECT_ABS" ]] || die "Subject directory not found: '$SUBJECT'." 1
 is_drupal_extension_dir "$SUBJECT_ABS" || die "No *.info.yml in '$SUBJECT_ABS': not a Drupal module/theme." 1
 SUBJECT_PHYS="$(cd -P "$SUBJECT_ABS" 2>/dev/null && pwd || printf '%s' "$SUBJECT_ABS")"
@@ -225,11 +231,11 @@ add_note() { NOTES_JSON="$(printf '%s' "$NOTES_JSON" | jq -c --arg n "$1" '. + [
 
 if [[ "$CORES_SPEC" == "off" ]]; then
   log_info "Core matrix verification is off (DRUPILOT_VERIFY_CORES / --cores off)."
-  OUT="$(jq -nc --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg req "$CORE_REQ" \
+  OUT="$(jq -nc --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg req "$CORE_REQ" --arg pm "$PMAJ" \
     --argjson dry "$([[ "$DRY_RUN" == 1 ]] && echo true || echo false)" \
     '{tool: "verify-core-matrix", subject: $s, machine_name: $n,
       core_version_requirement: ($req | select(. != "") // null), legs: [],
-      d10_support: (if ($req | test("(^|[^0-9])10([^0-9]|$)")) then "declared-not-verified" else "n/a" end),
+      d10_support: (if ($req | test("(^|[^0-9.])\($pm)([^0-9]|$)")) then "declared-not-verified" else "n/a" end),
       verdict: "off", dry_run: $dry, notes: ["verification disabled"]}')"
   [[ "$AS_JSON" == 1 ]] && printf '%s\n' "$OUT"
   exit 0
@@ -607,6 +613,10 @@ write_neon() {
 # -> writes {status, findings:[{file,line,identifier,message}]} to <out json>.
 run_phpstan() {
   local dir="$1" cfg="$2" prefix="$3" out="$4" raw="$TMP/phpstan-raw.json" err="$TMP/phpstan-err.txt" rc=0 status json
+  if ! subject_has_php "$SUBJECT_PHYS"; then
+    printf '{"status":"clean","findings":[]}\n' > "$out"
+    return 0
+  fi
   set +e
   ( cd "$ROOT" && ddev exec -d "$dir" "vendor/bin/phpstan analyse --no-progress --error-format=json --memory-limit=2G -c $cfg" </dev/null ) >"$raw" 2>"$err"
   rc=$?
@@ -766,7 +776,11 @@ CLASSIFY='
   # code still runs (training run module 15, mobile_number).
   def magic_prop: (.identifier == "property.notFound")
     and (([.message | capture("::\\$(?<p>[A-Za-z0-9_]+)\\.?$")? | .p] | .[0]) as $p | $p != null and ($mp | index($p)) != null);
-  def tolerated: too_many_args or void_used or magic_prop;
+  # A symbol that is missing inside DeprecationHelper::backwardsCompatibleCall()
+  # for a version above this core ($guards): core runs the other callable here.
+  def guarded: (.identifier | test("\\.notFound$")) and (.file as $x | .line as $n
+    | any($guards[]; .file == $x and .first <= $n and $n <= .last));
+  def tolerated: too_many_args or void_used or magic_prop or guarded;
   # A PHPDoc-only report (an @var, @param or @return that disagrees with the
   # native type, a malformed tag, a missing iterable value type): it can never
   # break the code on a core, which only the native types of a newer core
@@ -833,6 +847,36 @@ modules_in() {
     true; } 2>/dev/null | jq -R . | jq -sc 'map(select(length > 0))'
 }
 
+# guarded_calls VERSION -> the DeprecationHelper::backwardsCompatibleCall()
+# calls of the subject whose version is above the core VERSION, as JSON
+# [{file, first, last}] (the lines each spans): there core runs the deprecated
+# callable, so the new API the other one names need not exist. drupal-rector
+# writes one per call it rewrites.
+guarded_calls() {
+  local v="$1" f
+  (cd "$SUBJECT_PHYS" && find . \( -name .git -o -name vendor -o -name node_modules \) -prune -o -type f \
+      \( -name '*.php' -o -name '*.module' -o -name '*.install' -o -name '*.inc' -o -name '*.theme' -o -name '*.profile' \) \
+      -exec grep -l 'backwardsCompatibleCall(' {} + 2> /dev/null || true) | LC_ALL=C sort \
+  | while IFS= read -r f; do
+      awk -v file="${f#./}" '
+        { line = $0 }
+        !on && (i = index(line, "backwardsCompatibleCall(")) {
+          on = 1; first = NR; depth = 0; ver = ""; line = substr(line, i)
+        }
+        on {
+          if (ver == "" && match(line, /[\047"][0-9]+\.[0-9]+[0-9A-Za-z.-]*[\047"]/)) ver = substr(line, RSTART + 1, RLENGTH - 2)
+          gsub(/\047[^\047]*\047|"[^"]*"/, "", line)
+          o = gsub(/\(/, "", line); c = gsub(/\)/, "", line); depth += o - c
+          if (depth <= 0) { print file "\t" first "\t" NR "\t" ver; on = 0 }
+        }' "$SUBJECT_PHYS/$f"
+    done \
+  | while IFS=$'\t' read -r f first last ver; do
+      [[ "$ver" =~ ^[0-9]+\.[0-9]+ && -n "$v" ]] || continue
+      version_ge "$v" "$ver" || printf '%s\t%s\t%s\n' "$f" "$first" "$last"
+    done \
+  | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {file: .[0], first: (.[1] | tonumber), last: (.[2] | tonumber)})'
+}
+
 # leg_floor <i> -> the lowest PHP a site on that leg may run the subject on.
 leg_floor() {
   local d="${L_CORE_DIR[$1]}" cj="" core_min="" f
@@ -872,6 +916,7 @@ for l in "${LEGS[@]}"; do
   if [[ "$role" == "baseline" ]]; then other="$REF_FINDINGS"; else other="$BASE_FINDINGS"; fi
   MODS="$(modules_in "${L_CORE_DIR[i]}")"
   classified="$(jq -c --argjson other "$other" --argjson own "$OWN_JSON" --argjson mods "$MODS" --argjson adv "$ADV_JSON" --argjson mp "$MAGIC_JSON" \
+    --argjson guards "$(guarded_calls "${L_VER[i]}")" \
     --argjson ref "$([[ "$role" == "reference" ]] && echo true || echo false)" "$CLASSIFY" "$TMP/leg-$i.json")"
   pstatus="$(jq -r .status "$TMP/leg-$i.json")"
 
@@ -935,24 +980,24 @@ for l in "${LEGS[@]}"; do
 done
 
 # --- Verdicts ---------------------------------------------------------------------
-D10_SUPPORT="$(printf '%s' "$LEGS_JSON" | jq -r '
-  [.[] | select(.core | test("^10(\\.|$)"))] as $d
+D10_SUPPORT="$(printf '%s' "$LEGS_JSON" | jq -r --arg p "$PMAJ" '
+  [.[] | select(.core | test("^\($p)(\\.|$)"))] as $d
   | if ($d | length) == 0 then "n/a"
     elif any($d[]; .status == "fail") then "failed"
     elif all($d[]; .status == "pass") then "verified-static"
     else "declared-not-verified" end')"
-# A Drupal 10 leg that only exists as the test-bed baseline is not a declared
+# A leg of the previous major that only exists as the test-bed baseline is not a declared
 # leg: the declared requirement decides.
-if [[ "$D10_SUPPORT" == "n/a" ]] && printf '%s' "$CORE_REQ" | grep_q -E '(^|[^0-9])10([^0-9.]|\.|$)'; then
+if [[ "$D10_SUPPORT" == "n/a" ]] && printf '%s' "$CORE_REQ" | grep_q -E "(^|[^0-9.])$PMAJ([^0-9]|\$)"; then
   D10_SUPPORT="declared-not-verified"
 fi
-# The declared Drupal 10 FLOOR (^10 -> 10.0, ^10.3 -> 10.3). A '^10' leg
+# The declared FLOOR of the previous major (^10 -> 10.0, ^10.3 -> 10.3). A '^10' leg
 # resolves to the NEWEST 10.x, so a clean leg does not prove the floor: an API
 # added in 10.1-10.x passes there and still fatals on 10.0. verified-static is
 # kept for a run that checked the floor minor itself; otherwise the verdict is
 # verified-static-above-floor and names what was (not) checked.
-D10_FLOOR="$(core_verify_legs "$CORE_REQ" | awk -F. '!d && $1 == "10" { print ($2 == "" ? "10.0" : $0); d = 1 }')"
-D10_CHECKED="$(printf '%s' "$LEGS_JSON" | jq -c '[.[] | select(.core | test("^10(\\.|$)")) | select(.status == "pass") | (.version // .core)]')"
+D10_FLOOR="$(core_verify_legs "$CORE_REQ" | awk -F. -v p="$PMAJ" '!d && $1 == p { print ($2 == "" ? p ".0" : $0); d = 1 }')"
+D10_CHECKED="$(printf '%s' "$LEGS_JSON" | jq -c --arg p "$PMAJ" '[.[] | select(.core | test("^\($p)(\\.|$)")) | select(.status == "pass") | (.version // .core)]')"
 D10_FLOOR_CHECKED="null"
 if [[ -n "$D10_FLOOR" ]]; then
   D10_FLOOR_CHECKED="$(printf '%s' "$D10_CHECKED" | jq --arg f "$D10_FLOOR" \
@@ -971,13 +1016,13 @@ DIGEST="$(subject_digest "$SUBJECT_ABS")"
 OUT="$(jq -n --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg r "$ROOT" --arg req "$CORE_REQ" \
   --arg lvl "$LEVEL" --arg php "$CONTAINER_PHP" --arg dg "$DIGEST" --argjson da "$(subject_digest_algo)" \
   --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson legs "$LEGS_JSON" \
-  --arg d10 "$D10_SUPPORT" --arg v "$VERDICT" --argjson notes "$NOTES_JSON" \
+  --argjson pmaj "$PMAJ" --arg d10 "$D10_SUPPORT" --arg v "$VERDICT" --argjson notes "$NOTES_JSON" \
   --arg d10f "$D10_FLOOR" --argjson d10c "$D10_CHECKED" --argjson d10fc "$D10_FLOOR_CHECKED" \
   --argjson tests "$([[ "$EXCLUDE_TESTS" == 1 ]] && echo false || echo true)" \
   '{tool: "verify-core-matrix", subject: $s, machine_name: $n, drupal_root: $r,
     core_version_requirement: ($req | select(. != "") // null), level: $lvl,
     container_php: $php, subject_digest: $dg, digest_algo: $da, generated_at: $at, dry_run: false,
-    legs: $legs, d10_support: $d10,
+    legs: $legs, prev_major: $pmaj, d10_support: $d10,
     d10_floor: ($d10f | select(. != "") // null), d10_checked: $d10c, d10_floor_checked: $d10fc,
     verdict: $v, tests_analysed: $tests, notes: $notes}')"
 printf '%s\n' "$OUT" > "$STATE_FILE" 2>/dev/null || log_warn "Could not persist $STATE_FILE."
@@ -996,9 +1041,9 @@ printf '%s' "$OUT" | jq -r '.legs[] |
   + ([.phpstan.findings[] | select(.kind == "tolerated") | "\n      ~ \(.file):\(.line) \(.message | split("\n")[0]) (runtime-tolerated; review)"] | .[0:5] | join(""))
   + ([.lint[] | .php as $p | .files[]? | "\n      ✗ php -l (PHP \($p)) \(.file): \(.error)"] | .[0:10] | join(""))' >&2
 if [[ "$D10_SUPPORT" == "verified-static-above-floor" ]]; then
-  log_warn "Drupal 10 support: $D10_SUPPORT — clean on $(printf '%s' "$D10_CHECKED" | jq -r 'join(", ")') only; the declared floor $D10_FLOOR was NOT checked: an API newer than $D10_FLOOR would still fatal there. Add the floor leg (--cores $D10_FLOOR,...) or raise the declared floor."
+  log_warn "Drupal $PMAJ support: $D10_SUPPORT — clean on $(printf '%s' "$D10_CHECKED" | jq -r 'join(", ")') only; the declared floor $D10_FLOOR was NOT checked: an API newer than $D10_FLOOR would still fatal there. Add the floor leg (--cores $D10_FLOOR,...) or raise the declared floor."
 else
-  log_plain "  Drupal 10 support: $D10_SUPPORT"
+  log_plain "  Drupal $PMAJ support: $D10_SUPPORT"
 fi
 case "$VERDICT" in
   pass) log_ok "Every core leg passed (static: PHPStan + php -l; runtime not exercised).";;

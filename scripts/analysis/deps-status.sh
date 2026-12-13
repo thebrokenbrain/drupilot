@@ -143,7 +143,7 @@ d11_status() {
   if [[ "$found" == "1" ]]; then printf 'ready'; else printf 'not-ready'; fi
 }
 
-D11_MAJOR="$(resolve_target_major 2>/dev/null || true)"; [[ "$D11_MAJOR" =~ ^[0-9]+$ ]] || D11_MAJOR=11
+D11_MAJOR="$(subject_target_major "$SUBJECT")"
 TMP_ST="$(mktemp "${TMPDIR:-/tmp}/drupilot-deps.XXXXXX")"
 trap 'rm -f "$TMP_ST"' EXIT
 declare -a ROWS=()
@@ -185,7 +185,7 @@ if [[ "$AS_JSON" == "1" ]]; then
 fi
 
 hr
-log_plain "Dependency Drupal 11 readiness — $NAME"
+log_plain "Dependency Drupal $D11_MAJOR readiness — $NAME"
 hr
 if [[ "${#ROWS[@]}" -eq 0 ]]; then
   log_ok "No contrib dependencies declared — nothing to block the port on this front."
@@ -193,10 +193,10 @@ if [[ "${#ROWS[@]}" -eq 0 ]]; then
 fi
 printf '%s' "$ROWS_JSON" | jq -r '.[] | [.project, .d11, (if .constraint_admits_ready == false then "\(.constraint)\t\(.ready_majors | join(", "))" else "" end)] | join("\t")' | while IFS=$'\t' read -r p s con rm; do
   case "$s" in
-    ready)            icon="✅"; note="D11-ready"
-                      [[ -z "$con" ]] || { icon="⚠️"; note="D11-ready from major $rm, but composer.json requires '$con': widen the constraint";};;
+    ready)            icon="✅"; note="D$D11_MAJOR-ready"
+                      [[ -z "$con" ]] || { icon="⚠️"; note="D$D11_MAJOR-ready from major $rm, but composer.json requires '$con': widen the constraint";};;
     core)             icon="✅"; note="Drupal core (bundled) — always available";;
-    not-ready)        icon="❌"; note="NO D11 release — blocks the port";;
+    not-ready)        icon="❌"; note="NO D$D11_MAJOR release — blocks the port";;
     not-on-drupalorg) icon="❓"; note="not a drupal.org project (core/custom/renamed) — verify by hand";;
     *)                icon="⚠️"; note="unknown (offline/blocked) — check https://www.drupal.org/project/$p";;
   esac
@@ -204,7 +204,7 @@ printf '%s' "$ROWS_JSON" | jq -r '.[] | [.project, .d11, (if .constraint_admits_
 done
 hr
 log_plain "Ready: $READY · Blockers: $BLOCKERS · Unknown/verify: $UNKNOWN"
-[[ "$BLOCKERS" -gt 0 ]] && log_warn "A blocking dependency without a Drupal 11 release will stop the port until it is itself ported (document it, do not fake green)."
+[[ "$BLOCKERS" -gt 0 ]] && log_warn "A blocking dependency without a Drupal $D11_MAJOR release will stop the port until it is itself ported (document it, do not fake green)."
 # STDOUT (parseable): the project<TAB>status list.
 printf '%s' "$ROWS_JSON" | jq -r '.[] | [.project, .d11] | @tsv'
 exit 0

@@ -4,9 +4,9 @@
 # Set core_version_requirement in EVERY *.info.yml of a subject: the main one
 # and each submodule (modules/*, themes/*, ... nested at any depth), so a
 # submodule is not left on an obsolete constraint (`^8.8 || ^9 || ^10`) that
-# Drupal 11 refuses to install. Test modules (under tests/) are bumped only
-# when their current constraint does not admit Drupal 11 (they would break the
-# suite on Drupal 11); a test module with `package: Testing` and no key is
+# the target major refuses to install. Test modules (under tests/) are bumped
+# only when their current constraint does not admit the target major
+# (subject_target_major; they would break the suite there); a test module with `package: Testing` and no key is
 # exempt in core and left alone. The obsolete `core: 8.x` key is removed.
 # Idempotent: a file already at the requirement is reported `unchanged`.
 #
@@ -65,8 +65,9 @@ case "$SUBJECT$REQ" in *"<"*">"*) die "An argument looks like an unsubstituted p
 [[ -d "$SUBJECT" ]] || die "Subject directory not found: $SUBJECT" 1
 have_cmd jq || die "jq is required for set-core-requirement.sh." 1
 REQ="$(trim "$(printf '%s' "$REQ" | tr -d "\"'")")"
-core_requirement_admits "$REQ" 10 || core_requirement_admits "$REQ" 11 \
-  || die "'$REQ' admits neither Drupal 10 nor 11: refusing to write it." 1
+TMAJ="$(subject_target_major "$SUBJECT")"
+core_requirement_admits "$REQ" "$((TMAJ - 1))" || core_requirement_admits "$REQ" "$TMAJ" \
+  || die "'$REQ' admits neither Drupal $((TMAJ - 1)) nor $TMAJ: refusing to write it." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
 MAIN="$(subject_info_file "$SUBJECT" 2>/dev/null || true)"
 [[ -n "$MAIN" ]] || die "No *.info.yml in $SUBJECT: not a Drupal extension directory." 1
@@ -88,8 +89,8 @@ while IFS= read -r rel; do
   if [[ "$role" == "test" ]]; then
     if [[ -z "$cur" && "$pkg" == "Testing" ]]; then
       action="skipped"; reason="test module in package Testing: exempt from core_version_requirement"
-    elif [[ -n "$cur" ]] && core_requirement_admits "$cur" 11; then
-      action="skipped"; reason="test module already admits Drupal 11"
+    elif [[ -n "$cur" ]] && core_requirement_admits "$cur" "$TMAJ"; then
+      action="skipped"; reason="test module already admits Drupal $TMAJ"
     fi
   fi
   if [[ "$action" != "skipped" ]]; then

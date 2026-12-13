@@ -301,6 +301,22 @@ mk_bin "$STUBS2/php" 'case "$1" in -r) echo 8.3.30;; -v) echo "PHP 8.3.30 (cli)"
 assert_eq "  a rule php -l rejects: left out too" \
   "$T_RC|$(j '[.digests_filter.broken[] | [.rule, .reason]]')|$(j '.digests_filter.kept')" \
   '0|[["BRuleRector","no-open-tag"],["CRuleRector","php-lint"]]|2'
+# A rule whose constructor needs a class the installed Rector does not ship
+# (the 1.1 site test: UseNodesToAddCollector, Rector 2.9): Rector builds every
+# rule first, so the one rule stopped the whole pass. Left out on its own.
+mk_bin "$STUBS2/php" 'case "$1" in -r) echo 8.3.30;; -v) echo "PHP 8.3.30 (cli)";; -l) echo "No syntax errors detected in $2";; *digests-check.php) awk -F"\t" "/d-rule-444/ { print \$1 \"\\tRector\\\\Gone\" }";; esac; exit 0'
+: > "$R/calls"; t_run env PATH="$STUBS2:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --digests --json
+assert_eq "  a rule that needs a class this Rector lacks: left out too, the others run" \
+  "$T_RC|$(j '[.digests_status, [.digests_filter.broken[] | [.rule, .reason]], .digests_filter.kept]')" \
+  '0|["ok",[["BRuleRector","no-open-tag"],["DRuleRector","missing-class"]],2]'
+assert_eq "  nothing of the check is left behind" "$(find "$R/.drupilot/runtime" -name 'digests-check.*.tsv' | wc -l | tr -d ' ')" "0"
+# The same rule when nothing else is broken (an empty list of broken files).
+git -C "$DG" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false reset -q --hard "$SHA"
+DRUPILOT_PROJECT_DIR="$R" lock_set .digests.sha "$SHA" > /dev/null
+: > "$R/calls"; t_run env PATH="$STUBS2:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --digests --json
+assert_eq "  it is the only broken one: left out as well" \
+  "$T_RC|$(j '[.digests_status, [.digests_filter.broken[] | [.rule, .reason]], .digests_filter.kept]')" \
+  '0|["ok",[["DRuleRector","missing-class"]],3]'
 # An uppercase open tag loads in PHP: kept, nothing broken.
 git -C "$DG" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false reset -q --hard "$SHA"
 printf '<?PHP\n\ndeclare(strict_types=1);\n\nfinal readonly class BRuleRector extends AbstractRector\n{\n}\n' > "$DG/rector/rules/b-rule-222.php"
@@ -380,6 +396,27 @@ assert_eq "  (a verdict and a state.json before the clean)" "$([[ -f "$(digests_
 t_run env PATH="$STUBS:$NONET" "$T_SH" "$T_REPO/scripts/env/clean.sh" --root "$R" --level ddev --no-ddev --yes --json
 assert_eq "clean.sh: the digests verdicts are forgotten, the state kept" \
   "$T_RC|$([[ -e "$(digests_decisions_file "$R/$S")" ]] && echo kept || echo removed)|$([[ -f "$(subject_state_file "$R/$S")" ]] && echo state)" "0|removed|state"
+
+# The reason of a rejection reaches the decisions file.
+rr; _r="$(j '.digests_review.rules[0].rule' | tr -d '"')"
+dd --reject "$_r" --reason "its API needs 11.4, the floor is 10.3"
+assert_eq "--reason is kept with the rejected rule" \
+  "$T_RC|$(jq -r --arg r "$_r" '[.decisions[] | select(.rule == $r and .verdict == "reject") | .reason] | last' "$(digests_decisions_file "$R/$S")")" "0|its API needs 11.4, the floor is 10.3"
+dd --clear
+
+# What the record of the applied rules says of a pass that changed nothing
+# (the 1.1 site test: "n/a file(s) rewritten", digests "Skipped").
+REC="$(rector_rules_file "$R/$S")"; rm -f "$REC"; touch "$R/nohits"
+git -C "$R/$S" init -q; git -C "$R/$S" add -A; git -C "$R/$S" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm m
+rr
+assert_eq "a digests dry-run with no port recorded: no record" "$T_RC|$([[ -e "$REC" ]] && echo yes || echo no)" "0|no"
+t_run env PATH="$STUBS:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --apply --json
+assert_eq "an official apply that changes nothing: recorded as 0 files, the digests not run" \
+  "$T_RC|$(jq -c '[.official_files, .digests_ran]' "$REC" 2> /dev/null)" '0|[[],false]'
+rr
+assert_eq "then a digests dry-run that proposes nothing: it ran" "$T_RC|$(jq -c '[.official_files, .digests_ran, .rule_hits]' "$REC" 2> /dev/null)" '0|[[],true,{}]'
+rm -f "$R/nohits"; rr
+assert_eq "  one that proposes rules: none counts as applied" "$T_RC|$(jq -c '[.files, .digests_files, .digests_ran, (.rule_hits.digests // {} | length)]' "$REC" 2> /dev/null)" '0|[[],[],true,0]'
 
 # The helpers on their own.
 assert_eq "digests_rules: file, registered class and nid of each rule (not the code sample's class)" \

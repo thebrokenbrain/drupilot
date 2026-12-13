@@ -1,12 +1,12 @@
 ---
 name: ddev-environment
 description: >-
-  Use this skill when setting up or verifying the DDEV-based Drupal 11
+  Use this skill when setting up or verifying the DDEV-based Drupal
   development environment for a module or theme port — i.e. when running
-  /drupilot-setup, when a command needs a running Drupal 11 site (tests,
+  /drupilot-setup, when a command needs a running Drupal site (tests,
   upgrade_status), or when the user asks to "spin up DDEV", "install the
   toolchain", "add Selenium", or "configure rector/phpstan/phpcs". It creates
-  and starts a Drupal 11 DDEV project, installs the ddev-drupal-contrib and
+  and starts a DDEV project on the target major (10, 11 or 12), installs the ddev-drupal-contrib and
   Selenium add-ons, installs the Composer dev toolchain (Rector, PHPStan + Drupal
   extensions, coder, drush 13, drupal/core-dev matching core for PHPUnit,
   optional upgrade_status), and writes
@@ -16,9 +16,9 @@ description: >-
 allowed-tools: Bash, Read, Write, Edit
 ---
 
-# DDEV Drupal 11 environment
+# DDEV Drupal environment
 
-Operating knowledge for standing up the full Drupal 11 environment with DDEV.
+Operating knowledge for standing up the full Drupal environment with DDEV.
 DDEV provides web + database + chromedriver over Docker; the user never has to
 set up a manual LAMP stack. Everything here is driven through the drupilot leaf
 scripts under `${CLAUDE_PLUGIN_ROOT}/scripts/env/` and the templates under
@@ -33,6 +33,12 @@ names no module, or a module other than the subject, run `plan show --subject <s
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 ## 0. Golden rules
 
@@ -55,7 +61,7 @@ If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scri
 - **PHP target drives everything.** The DDEV `php_version`, the PHPStan level
   expectations and some PHPCS sniffs all derive from the PHP target: an explicit
   `DRUPILOT_PHP_TARGET`, else the frozen plan's `php.final`, else the target's
-  default (Drupal 11: `resolve_php_target`, 8.3; Drupal 12: 8.5); Rector's PHP
+  default (Drupal 11: 8.3; Drupal 12: 8.5; `resolve_php_target` answers all three); Rector's PHP
   level is the floor of the declared core range, never above it (ADR 0002). See
   the `php-target-tuning` skill for the PHP 8.5 caveat (it needs Drupal 11.3 or
   later).
@@ -96,7 +102,8 @@ installed core is older.
 ### 2b. Target major and the draft upgrade plan
 
 `/drupilot-setup` asks the target major first (`choice.sh --key TARGET_MAJOR`;
-Drupal 11 by default, 12 only as a preview with `DRUPILOT_ALLOW_PRERELEASE=true`),
+Drupal 10, 11 or 12; 12 by default, 11 in a Drupal 11 site; `--target 11.5` for an
+update to the newest minor; a pre-release major only with `DRUPILOT_ALLOW_PRERELEASE=true`),
 then the PHP target, and freezes the draft upgrade plan in the Drupal root's lock
 before anything is created (ADR 0018):
 
@@ -110,10 +117,11 @@ major than T). Exit 2 refuses with
 `.message` and `.choices` and writes nothing: re-ask the tabs, overriding the value
 that led to the refusal (a `d7-auto` refusal stops). The answers are persisted only
 after exit 0 — into the root's `.drupilot.json`, right after §3 creates it for a loose
-subject (with `DRUPILOT_ALLOW_PRERELEASE=true` after a pre-release opt-in). A
-pre-release target (Drupal 12) gets its own test-bed: `ddev-up.sh` creates the plan's
-pre-release core, requires no drush where the toolchain cell pins none, and installs
-`drupal/core` from source where the cell says so (ADR 0004). After §6 installs the toolchain and the lock
+subject (with `DRUPILOT_ALLOW_PRERELEASE=true` after a pre-release opt-in). Every
+target major gets its own test-bed, `<name>-d<T>`, from its toolchain cell
+(`config/toolchain-reference.json`): `ddev-up.sh` requires no drush where the cell
+pins none (Drupal 12), installs `drupal/core` from source where the cell says so
+(ADR 0004), and creates the plan's pre-release core for a pre-release major. After §6 installs the toolchain and the lock
 records the test-bed's core, run the same command again: it re-plans on the
 installed core when that is another minor.
 
@@ -394,7 +402,8 @@ it merges with what the add-ons already provide: ddev-drupal-contrib
 (`SIMPLETEST_DB`, `SIMPLETEST_BASE_URL=http://web`, `BROWSERTEST_*`, `DTT_*`)
 and the Selenium add-on (`MINK_DRIVER_ARGS_WEBDRIVER` with `"w3c":true`,
 `DRUPAL_TEST_WEBDRIVER_*`). The template adds only
-`SYMFONY_DEPRECATIONS_HELPER=disabled`. It deliberately does NOT set
+`SYMFONY_DEPRECATIONS_HELPER=disabled` and its replacement from Drupal 11.5 on,
+`DRUPAL_DEPRECATION_FILTER_CONFIG`. It deliberately does NOT set
 `MINK_DRIVER_ARGS_WEBDRIVER`: DDEV loads `config.testing.yaml` after the add-on's
 `config.selenium-standalone-chrome.yaml`, so an override replaces the add-on's
 working value, and Drupal 11.4's `WebDriverTestBase::getMinkDriverArgs()` forces

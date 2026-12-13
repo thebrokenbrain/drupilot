@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/assets/drupilot.png" alt="drupilot — Code. Fly. Conquer. A Claude Code plugin to port Drupal 9/10 to Drupal 11" width="100%">
+  <img src="docs/assets/drupilot.png" alt="drupilot — Code. Fly. Conquer. A Claude Code plugin to port Drupal modules and themes to Drupal 10, 11 and 12" width="100%">
 </p>
 
 # drupilot
 
-> A Claude Code plugin that ports Drupal 9/10 modules and themes to **Drupal 11** — it assesses viability, applies the port (minimal compatibility and/or a full "Drupal 11 way" refactor), adapts and runs the **entire** test suite inside DDEV, and helps you **contribute the result back to Drupal.org** (issue fork + Merge Request, or a legacy patch).
+> A Claude Code plugin that ports modules and themes from any older Drupal to **Drupal 10, 11 or 12** — it assesses viability, applies the port (minimal compatibility and/or a full "modern Drupal way" refactor), adapts and runs the **entire** test suite inside DDEV, and helps you **contribute the result back to Drupal.org** (issue fork + Merge Request, or a legacy patch).
 
 *Read this in Spanish: [README_es.md](README_es.md).*
 
-`drupilot` = **Drupal** + **co-pilot**. It is your co-pilot for the D9/10 → D11 journey: it never refuses a hard module — if a full refactor is disproportionate it still hands you a staged, functionality-preserving plan and leaves the final call to you.
+`drupilot` = **Drupal** + **co-pilot**. It is your co-pilot for the journey to a newer Drupal: it never refuses a hard module — if a full refactor is disproportionate it still hands you a staged, functionality-preserving plan and leaves the final call to you.
 
-**drupilot 1.0** plans each port before it touches code: the **upgrade plan** (the target major, the declared core range, the PHP window, the Rector sets of every core minor on the way, and what core removed that the code still uses) is frozen in a lockfile and read by every stage. It checks every PHP of the window, and turns the analyzers' output into deterministic findings and a worklist. A **Drupal 12 preview** is available as an experimental opt-in. Coming from 0.9? Read [Upgrading from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md).
+**drupilot** plans each port before it touches code: the **upgrade plan** (the target major, the declared core range, the PHP window, the Rector sets of every core minor on the way, and what core removed that the code still uses) is frozen in a lockfile and read by every stage. It checks every PHP of the window, and turns the analyzers' output into deterministic findings and a worklist. Coming from 0.9? Read [Upgrading from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md).
 
 ---
 
@@ -43,7 +43,7 @@
   - [1. "Is this module worth porting?" — assessment only](#1-is-this-module-worth-porting--assessment-only)
   - [2. End-to-end guided port of a custom module](#2-end-to-end-guided-port-of-a-custom-module)
   - [3. Minimal port only (Phase 1), no refactor](#3-minimal-port-only-phase-1-no-refactor)
-  - [4. Modernize to the "Drupal 11 way" (Phase 2)](#4-modernize-to-the-drupal-11-way-phase-2)
+  - [4. Modernize to the "modern Drupal way" (Phase 2)](#4-modernize-to-the-modern-drupal-way-phase-2)
   - [5. Run the full test suite in DDEV](#5-run-the-full-test-suite-in-ddev)
   - [6. Get the patch — test locally now, contribute later](#6-get-the-patch--test-locally-now-contribute-later)
   - [7. Port a monorepo's custom modules in layers](#7-port-a-monorepos-custom-modules-in-layers)
@@ -60,22 +60,22 @@
 
 ## What it does
 
-- **Viability assessment** — a non-destructive static analysis (Rector dry-run, PHPStan, PHPCS, optional Upgrade Status) that estimates how much of the work is auto-fixable vs. manual, classifies the hard breaks (Twig 3, CKEditor 5, jQuery UI, jQuery 4, Symfony 7), checks `info.yml` and contrib-dependency D11 readiness, recommends a **core compatibility target** (`^11` vs `^10 || ^11`, the `require.php` it implies, and a SemVer version-bump verdict), and produces a markdown report plus a **staged port plan** with an S/M/L/XL effort verdict.
-- **Minimal port (Phase 1)** — the smallest set of changes to make the module/theme run on Drupal 11 while **preserving the original functionality**. Driven by `palantirnet/drupal-rector`, an optional AI-rules layer (`dbuytaert/drupal-digests`), and targeted manual fixes.
+- **Viability assessment** — a non-destructive static analysis (Rector dry-run, PHPStan, PHPCS, optional Upgrade Status) that estimates how much of the work is auto-fixable vs. manual, classifies the hard breaks (Twig 3, CKEditor 5, jQuery UI, jQuery 4, Symfony 7), checks `info.yml` and whether each contrib dependency is ready for the target, recommends a **core compatibility target** (`^11.4 || ^12` or `^12` for Drupal 12, `^11` or `^10 || ^11` for Drupal 11, the `require.php` it implies, and a SemVer version-bump verdict), and produces a markdown report plus a **staged port plan** with an S/M/L/XL effort verdict.
+- **Minimal port (Phase 1)** — the smallest set of changes to make the module/theme run on the target Drupal while **preserving the original functionality**. Driven by `palantirnet/drupal-rector`, an optional AI-rules layer (`dbuytaert/drupal-digests`), and targeted manual fixes.
 - **An upgrade plan, decided once** — before it touches code, drupilot resolves the port's plan: the target major, the declared core range, the PHP window (from the lowest PHP the range supports to the PHP target), the drupal-rector sets of every core minor on the way, and the modules, themes and libraries core removed that the code still uses. It is frozen in the lockfile, every stage reads its versions from it, and `bash "$CLAUDE_PLUGIN_ROOT/scripts/drupilot.sh" plan show` prints it.
 - **The whole PHP window** — every PHP of the window is checked: `php -l` on each, PHPCompatibility, the core polyfills, and a narrow Rector compat pass; the Unit and Kernel tests also run on the lowest PHP the test-bed's core supports.
 - **A deterministic core** — the analyzers' output becomes findings with stable ids and a worklist that says who fixes each one: Rector and the recipes, the AI from a template, or a person. The viability verdict is computed from them, the port manifest is generated, and a fixpoint gate checks that nothing automatic is left at the end of a port: a port that leaves something stops there (`DRUPILOT_FIXPOINT=warn` only reports it).
-- **Full refactor (Phase 2, opt-in)** — a rewrite to modern Drupal 11 best practices: PHP 8 attributes for plugins, dependency injection, strict types, zero deprecations, clean `Drupal` + `DrupalPractice`, and a green test suite.
+- **Full refactor (Phase 2, opt-in)** — a rewrite to modern Drupal best practices: PHP 8 attributes for plugins, dependency injection, strict types, zero deprecations, clean `Drupal` + `DrupalPractice`, and a green test suite.
 - **Tests** — discovers, adapts and runs the complete PHPUnit suite (Unit / Kernel / Functional / FunctionalJavascript) inside DDEV (with Selenium for JS), iterating until green and reporting coverage. Failures are **never** silenced.
 - **Contribution** — prepares and (optionally) publishes the result to Drupal.org via the modern issue-fork + Merge Request flow, or a legacy patch, with a **semi-automatic** (confirm every outward action) or **fully automatic** mode. It generates the **issue summary and the recommended values for the mandatory fields** (Title, Category, Priority, Version, Component, Assigned) to paste into the web form, plus a brief **comment**. A `.patch` is always produced alongside the MR and **verified to apply cleanly** onto the version it targets, so you (or anyone) can attach and apply it on the issue before the maintainer merges.
-- **Patches, decoupled from contribution** — get the port's `.patch` any time with **`/drupilot-patch`**: offline, no push, no Drupal.org account. Choose a plain local-test patch (`MODULE-port-to-drupal-11.patch`) **or** one named with the issue-comment convention to attach to an issue and test now — and contribute the Merge Request later, as a separate step.
+- **Patches, decoupled from contribution** — get the port's `.patch` any time with **`/drupilot-patch`**: offline, no push, no Drupal.org account. Choose a plain local-test patch (`MODULE-port-to-drupal-12.patch`) **or** one named with the issue-comment convention to attach to an issue and test now — and contribute the Merge Request later, as a separate step.
 - **Many modules, in order** — **`/drupilot-layers`** takes a whole set (a monorepo's `web/modules/custom`, a folder of modules), computes the **porting layers** from the declared dependencies *and* the ones the code really uses (classes, services, routes, libraries, plugins), reports dependency cycles and **undeclared dependencies** with the `dependencies:` entry to add, and ports layer by layer through the normal flow with a consolidated report per layer.
 - **Pre-existing hygiene, reported** — a metadata lint flags config without schema, a `configure:` route that does not exist, orphan services, service arguments that do not match the constructor, submodules left on an obsolete `core_version_requirement` and undeclared dependencies. It is listed in the viability and port reports and never changes the effort verdict. Phase 1 fixes only the submodules' core requirement, which it bumps together with the main `info.yml`.
 - **You stay in control** — the consequential decisions are **tabbed choices** (core target, PHP target, the digests rules to apply, refactor scope, push-or-not), with the recommendation pre-selected and your answers remembered per project. Nothing important happens silently.
-- **Insight, not just output** — a per-port **report card** (`port-report.md`: what changed and why, the preservation verdict), a **dependency D11-readiness panel** (which contrib deps block the port), an **upstream issue search** (is someone already porting this?), and a **deprecation explainer** that turns cryptic output into a fix + a change-records link.
-- **Drupal 12 preview (experimental)** — with an explicit opt-in (`--target 12` and the Pre-release tab, or `DRUPILOT_ALLOW_PRERELEASE=true`), drupilot ports to Drupal 12's newest pre-release on a test-bed of its own and lists what Drupal 12 removes from core that the code still uses. It is off by default and outside 1.0's release criteria: see the [Drupal 12 preview](docs/guides/d12-preview.md) guide.
+- **Insight, not just output** — a per-port **report card** (`port-report.md`: what changed and why, the preservation verdict), a **dependency readiness panel** (which contrib deps block the port), an **upstream issue search** (is someone already porting this?), and a **deprecation explainer** that turns cryptic output into a fix + a change-records link.
+- **Any upgrade path, in one port** — 9 → 10, 9 → 11, 9 → 12, 10 → 11, 10 → 12 and 11 → 12 (Drupal 8 code too), or up to the newest minor of the major it is on (11.4 → 11.5), each on a test-bed of the target, with the Rector sets and the core removals of every major on the way. Name the target ("port this to Drupal 12", `--target 12`) or answer the setup's tab; an unattended run takes Drupal 12, or Drupal 11 inside a Drupal 11 site. See [Upgrade paths](docs/concepts/upgrade-paths.md#the-paths) and [Drupal 12](docs/guides/drupal-12.md).
 
-The configured default PHP target is **8.3**, the safe floor, used whenever no tab is shown (an autonomous run, or `DRUPILOT_PHP_TARGET` already set); the guided `/drupilot-setup` tab recommends and pre-selects **8.4**, with 8.3 offered as the safe floor. The target is fully configurable; everything (PHPStan level, PHPCS sniffs, DDEV `php_version`) derives from a single setting. Rector's PHP sets follow the floor of the declared core range and the composer `require.php` instead (usually 8.1 for `^10 || ^11`), never above the target, so the official Rector pass does not add syntax the lowest declared PHP cannot run, as far as drupilot's version data knows that PHP (a kept Drupal 9 leg without a composer `require.php` falls back to PHP 7.4, with a warning). In-flow choices persist in a per-project `.drupilot.json` (read between environment variables and the defaults).
+The default PHP target is the target Drupal's own: **8.5** for Drupal 12, which needs it, and **8.3** for Drupal 11, where the guided `/drupilot-setup` tab recommends and pre-selects **8.4**. The target is fully configurable; everything (PHPStan level, PHPCS sniffs, DDEV `php_version`) derives from a single setting. Rector's PHP sets follow the floor of the declared core range and the composer `require.php` instead (usually 8.1 for `^10 || ^11`), never above the target, so the official Rector pass does not add syntax the lowest declared PHP cannot run, as far as drupilot's version data knows that PHP (a kept Drupal 9 leg without a composer `require.php` falls back to PHP 7.4, with a warning). In-flow choices persist in a per-project `.drupilot.json` (read between environment variables and the defaults).
 
 ---
 
@@ -86,7 +86,7 @@ The configured default PHP target is **8.3**, the safe floor, used whenever no t
 | Operation | Hard requirements | Optional / soft |
 | --- | --- | --- |
 | **Analysis** (`assess`, static `port`) | `git`, `jq`, and `composer` or `php` ≥ target | — |
-| **Environment & tests** (`setup`, `test`) | **Docker** (daemon running) + **DDEV** (a version with Drupal 11 support) | Selenium add-on (for FunctionalJavascript), disk space |
+| **Environment & tests** (`setup`, `test`) | **Docker** (daemon running) + **DDEV** (a version that supports the target Drupal) | Selenium add-on (for FunctionalJavascript), disk space |
 | **Contribution** (Drupal.org) | `git`, a drupal.org account + GitLab access, and an **SSH key** or a **PAT** | `glab`/`curl` for the GitLab API (degradable) |
 
 DDEV provides the full Drupal environment (web + database + chromedriver) on top of Docker — **you do not need to set up a LAMP stack yourself**.
@@ -119,7 +119,7 @@ DDEV provides the full Drupal environment (web + database + chromedriver) on top
 
 After installing, restart or start a new session so the hooks load. Then run `/drupilot-doctor` to verify your environment.
 
-**Updating:** `claude plugin update drupilot@drupilot`, or turn on auto-update for the marketplace in `/plugin` → Marketplaces (it is off by default for a third-party marketplace). Coming from 0.9, read [Upgrading from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md). The full install page is [docs/getting-started/install.md](docs/getting-started/install.md).
+**Updating:** `claude plugin update drupilot@drupilot`, or turn on auto-update for the marketplace in `/plugin` → Marketplaces (it is off by default for a third-party marketplace). Coming from 1.0, read [Upgrading from 1.0 to 1.1](docs/upgrading/1.0-to-1.1.md): the default target is now Drupal 12. Coming from 0.9, read [Upgrading from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md) too. The full install page is [docs/getting-started/install.md](docs/getting-started/install.md).
 
 > Validate the plugin manifest locally at any time with `claude plugin validate /path/to/drupilot`.
 
@@ -129,10 +129,10 @@ After installing, restart or start a new session so the hooks load. Then run `/d
 
 From 1.0.0, the documentation site is published with each release at <https://thebrokenbrain.github.io/drupilot/> (English only). From a checkout, preview it with `docker compose up docs` (http://localhost:8000). Good places to start:
 
-- [Install](docs/getting-started/install.md) and [Upgrading from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md)
+- [Install](docs/getting-started/install.md), [Upgrading from 1.0 to 1.1](docs/upgrading/1.0-to-1.1.md) and [from 0.9 to 1.0](docs/upgrading/0.9-to-1.0.md)
 - [Upgrade paths](docs/concepts/upgrade-paths.md): the source and target majors, the PHP target and the upgrade plan
 - [PHP and the core target](docs/concepts/php-and-core-target.md)
-- [Drupal 12 preview](docs/guides/d12-preview.md) (experimental)
+- [Drupal 12](docs/guides/drupal-12.md) and [Update a whole site](docs/guides/site-update.md)
 - Reference: [commands](docs/reference/commands.md), [configuration](docs/reference/configuration.md), [scripts](docs/reference/scripts.md), [per-module state](docs/reference/state.md)
 
 ---
@@ -144,7 +144,7 @@ From 1.0.0, the documentation site is published with each release at <https://th
 /drupilot-doctor
 
 # 2. Ask for the port in plain words (runs the guided flow, which confirms before it starts)
-"Port web/modules/custom/my_module to Drupal 11"
+"Port web/modules/custom/my_module to Drupal 12"
 #    …the same with an explicit mode word:
 /drupilot web/modules/custom/my_module full
 #    …or just ask what to do next (a bare /drupilot <path> only recommends,
@@ -152,7 +152,7 @@ From 1.0.0, the documentation site is published with each release at <https://th
 /drupilot web/modules/custom/my_module
 
 # 3. …or drive the steps yourself:
-/drupilot-setup    web/modules/custom/my_module   # Drupal 11 DDEV site + toolchain
+/drupilot-setup    web/modules/custom/my_module   # DDEV site of the target + toolchain
 /drupilot-assess   web/modules/custom/my_module
 /drupilot-port     web/modules/custom/my_module
 /drupilot-refactor web/modules/custom/my_module   # optional Phase 2
@@ -160,7 +160,7 @@ From 1.0.0, the documentation site is published with each release at <https://th
 /drupilot-contribute web/modules/custom/my_module # contrib projects only
 ```
 
-**A loose checkout works too.** You don't need a Drupal site to start: point drupilot at a bare module/theme checkout (`/drupilot-setup ~/src/my_module`) and it builds a Drupal 11 test-bed in a sibling directory, `~/src/my_module-d11/`, never scaffolding Drupal on top of your checkout. By default the checkout itself is moved into that test-bed, where it stays a git repository; `DRUPILOT_PLACEMENT=copy` or `symlink` leaves it where it is. A module already inside a Drupal 11 site is ported in place. See [Pointing at a loose checkout](#pointing-at-a-loose-checkout) for monorepos, placement and the test-bed location.
+**A loose checkout works too.** You don't need a Drupal site to start: point drupilot at a bare module/theme checkout (`/drupilot-setup ~/src/my_module`) and it builds a test-bed of the target in a sibling directory, `~/src/my_module-d12/` for Drupal 12, never scaffolding Drupal on top of your checkout. By default the checkout itself is moved into that test-bed, where it stays a git repository; `DRUPILOT_PLACEMENT=copy` or `symlink` leaves it where it is. A module already inside a site on the target Drupal is ported in place. See [Pointing at a loose checkout](#pointing-at-a-loose-checkout) for monorepos, placement and the test-bed location.
 
 ---
 
@@ -168,12 +168,12 @@ From 1.0.0, the documentation site is published with each release at <https://th
 
 | Command | What it does |
 | --- | --- |
-| `/drupilot [subject-path \| --subject DIR] [full\|auto\|status\|next] [--no-confirm] [--workspace DIR] [--json]` | **Router / guided flow.** Detects the current state (environment, last assessment, phase). Without a mode word it follows your request: a port request ("port this to Drupal 11") runs `full`, while a bare `/drupilot <subject>` or "what's next?" only recommends the next step (`next`), unless `DRUPILOT_AUTONOMOUS=true` (or `--no-confirm`) is set, which makes it run `auto`; `status` is read-only. `full` states the plan and asks for confirmation before it starts, and again at each consequential choice; `auto` runs it **hands-off** (see [Hands-off mode](#hands-off-autonomous-mode)). The flag words are for wrappers: see [Running under another tool](#running-under-another-tool-non-interactive-contract). |
+| `/drupilot [subject-path \| --subject DIR] [full\|auto\|status\|next] [--no-confirm] [--workspace DIR] [--target N] [--json]` | **Router / guided flow.** Detects the current state (environment, last assessment, phase). Without a mode word it follows your request: a port request ("port this to Drupal 12") runs `full`, while a bare `/drupilot <subject>` or "what's next?" only recommends the next step (`next`), unless `DRUPILOT_AUTONOMOUS=true` (or `--no-confirm`) is set, which makes it run `auto`; `status` is read-only. `full` states the plan and asks for confirmation before it starts, and again at each consequential choice; `auto` runs it **hands-off** (see [Hands-off mode](#hands-off-autonomous-mode)). The flag words are for wrappers: see [Running under another tool](#running-under-another-tool-non-interactive-contract). |
 | `/drupilot-doctor [install]` | **Requirements check.** Per-platform status table (Docker + daemon, DDEV, git, composer/php, jq, SSH/PAT) with install instructions and optional assisted installation (with confirmation), plus report-only [health checks](#requirements) (generated configs, toolchain vs known-good, disk space, origin residue). |
-| `/drupilot-setup [subject-path] [--php X.Y]` | Spins up a **Drupal 11 DDEV** site (for a loose checkout, give its path: the test-bed is built next to it), installs the add-ons (`ddev-drupal-contrib`, Selenium) and the Composer dev toolchain (including `drupal/core-dev`, matched to the installed core, which provides PHPUnit), and writes `rector.php` / `phpstan.neon` / `phpcs.xml.dist` / test env from templates. `--php X.Y` answers the PHP-target choice in advance (it wins over `DRUPILOT_CHOICE_PHP_TARGET`). Idempotent. |
+| `/drupilot-setup [subject-path] [--php X.Y] [--target N\|N.M]` | Spins up a **DDEV** site of the target Drupal (for a loose checkout, give its path: the test-bed is built next to it), installs the add-ons (`ddev-drupal-contrib`, Selenium) and the Composer dev toolchain (including `drupal/core-dev`, matched to the installed core, which provides PHPUnit), and writes `rector.php` / `phpstan.neon` / `phpcs.xml.dist` / test env from templates. `--php X.Y` answers the PHP-target choice in advance (it wins over `DRUPILOT_CHOICE_PHP_TARGET`). Idempotent. |
 | `/drupilot-assess [module-or-theme-path]` | Produces the **viability report** + staged plan with an S/M/L/XL verdict. |
-| `/drupilot-port [module-or-theme-path]` | **Phase 1 minimal port.** Official Rector + (optional) digests rules filtered by target + ad-hoc fixes + minimal manual changes; leaves the code compiling with no blocking deprecations. |
-| `/drupilot-refactor [module-or-theme-path]` | **Phase 2 full refactor** (opt-in): the "Drupal 11 way", PHPStan level 5–6, clean PHPCS. |
+| `/drupilot-port [module-or-theme-path] [--php X.Y]` | **Phase 1 minimal port.** Official Rector + (optional) digests rules filtered by target + ad-hoc fixes + minimal manual changes; leaves the code compiling with no blocking deprecations. |
+| `/drupilot-refactor [module-or-theme-path]` | **Phase 2 full refactor** (opt-in): the "modern Drupal way", PHPStan level 5–6, clean PHPCS. |
 | `/drupilot-test [module-or-theme-path]` | Discovers, adapts and runs **all** test suites in DDEV (Selenium for JS); iterates to green; reports coverage. It takes no other argument: it always runs every suite and reports coverage. |
 | `/drupilot-patch [subject-path] [issue-id]` | **Get the `.patch`, decoupled from contributing.** Offline, no push, no gate: a plain local-test patch, or one named for a Drupal.org issue comment. Test now, contribute the MR later. |
 | `/drupilot-contribute [module-path] [issue-id]` | Publishes to **Drupal.org**: issue fork + Merge Request (or legacy patch), in semi or auto mode. User-invocable only; never exposes the PAT. |
@@ -185,8 +185,8 @@ From 1.0.0, the documentation site is published with each release at <https://th
 
 ## The two-phase porting philosophy
 
-1. **Phase 1 — Minimal compatibility (default).** The smallest changes that make the module/theme work on Drupal 11 while respecting the original functionality and **not colliding** with what Drupal 11 already provides. Engine: `drupal-rector` + targeted manual fixes. No architectural changes.
-2. **Phase 2 — "Drupal 11 way" refactor (opt-in).** A rewrite to modern best practices: PHP 8 attributes for plugins, dependency injection, strict typing, zero deprecations, zero PHPStan errors at the target level, full `Drupal` + `DrupalPractice` compliance, and complete tests in green.
+1. **Phase 1 — Minimal compatibility (default).** The smallest changes that make the module/theme work on the target Drupal while respecting the original functionality and **not colliding** with what that Drupal already provides. Engine: `drupal-rector` + targeted manual fixes. No architectural changes.
+2. **Phase 2 — "modern Drupal way" refactor (opt-in).** A rewrite to modern best practices: PHP 8 attributes for plugins, dependency injection, strict typing, zero deprecations, zero PHPStan errors at the target level, full `Drupal` + `DrupalPractice` compliance, and complete tests in green.
 
 In the guided and hands-off flows (`/drupilot … full|auto`), a **viability assessment** always runs first as a decision gate; when you run the stage commands yourself, run `/drupilot-assess` first. If the refactor is disproportionate (a configurable threshold), `drupilot` does not refuse — it still delivers a staged port plan that preserves the original functionality, and leaves the decision to you.
 
@@ -208,7 +208,7 @@ In the guided and hands-off flows (`/drupilot … full|auto`), a **viability ass
 
 ### Verifying the Drupal 10 half
 
-The test-bed runs Drupal 11 only, so a port that keeps Drupal 10 (`^10 || ^11`) would otherwise just *declare* it. `scripts/analysis/verify-core-matrix.sh` (run by `/drupilot-port`, and by `/drupilot-refactor` while `^10` is kept) analyses the module on every core its `core_version_requirement` declares.
+The test-bed runs the target only, so a port that keeps the major before it (for Drupal 12 that is Drupal 11, checked the same way) needs a check of its own. A port to Drupal 11 that keeps Drupal 10 (`^10 || ^11`) would otherwise just *declare* it. `scripts/analysis/verify-core-matrix.sh` (run by `/drupilot-port`, and by `/drupilot-refactor` while `^10` is kept) analyses the module on every core its `core_version_requirement` declares.
 
 - **What runs.** The same PHPStan (phpstan-drupal + deprecation rules, the test-bed's exact versions) and `php -l` against a cached Drupal 10 reference core — both the 10.0.x floor and the latest 10.x for `^10`, 10.3.x for `^10.3 || ^11` — built once through `ddev exec composer` in `<drupal_root>/.drupilot/cores/` (about 200 MB and a minute the first time; never your host PHP). `php -l` also runs on the lowest PHP a Drupal 10 site may use for the module (Drupal 10's own 8.1 minimum, or a higher `require.php` floor) in a `php:X.Y-cli` container.
 - **When a leg fails.** A Drupal 10 leg **fails** on an error the Drupal 11 baseline does not have — an `#[\Override]` on `buildRevisionCacheId()` (a method only 11.3+ core declares), a class only Drupal 11 ships.
@@ -226,8 +226,8 @@ drupilot splits the work in two. **Deterministic scripts** do the mechanical, re
 **Done by scripts, no AI:**
 
 - *Change code:* official Rector (`palantirnet/drupal-rector`), the digests Rector layer (AI-authored rules, but run as a frozen, version-pinned config), the optional annotation → attribute pass (`convert-attributes.sh`), `phpcbf` (auto-fixable coding-standards), and the `PostToolUse` hook (runs `phpcbf` on every Drupal file you edit).
-- *Only measure / report:* `phpcs` (reports what `phpcbf` couldn't fix), PHPStan (deprecations + type errors), the preflight requirements gate, PHP/core detection, the dependency-readiness panel, the **port-safety checks** (`check-port-safety.sh`: a `create()` without `ContainerFactoryPluginInterface`/`ContainerInjectionInterface` in its real ancestry, a removed `use` still referenced, `new self(` in `create()`, closures under Form/Render API callback keys, `private`/`readonly` properties in serialized classes, `#[\Override]` while the core range spans Drupal 10, class-name case mismatches, a translated `submitForm()`/`buttonExists()` label or `buttonNotExists()` locator in a test that a core of the declared range rejects with a `TypeError` (10.2.3 to 10.2.x; 10.2.3 to 11.x for `buttonNotExists()`: `test-label-markup`), a test class or method whose PHPUnit attribute makes PHPUnit 10 and later ignore its doc-comment metadata (a lost `@group`, a relative `@covers ::name` without its `@coversDefaultClass`: `test-phpunit-metadata`), a PHPUnit 10-only method such as `numberOfInvocations()` in a test while the range admits Drupal 10 (`test-phpunit-api`), an abstract base class in a `*Test.php` file, which PHPUnit 10 and later refuse (`test-abstract-suffix`), a test path ending in `/display`, an overview of the view modes from Drupal 11.4 (`test-field-ui-display-path`), a config schema `sequence:` that lists its item type (`- type: string`), a form Drupal 11 no longer reads (`config-schema-sequence`), a `getMigrationDependencies()` call in a migrate field plugin or deriver, which expands the plugin IDs from Drupal 11.0 and can recurse (`migrate-dependencies-expand`), a `dispatch()` call with the event name first, a TypeError on Drupal 10/11 (`event-dispatch-order`) — each attributed to the port or pre-existing via git), the **core signature-change scan** (`scan-signature-changes.sh`: the module checked against a verified catalog of Drupal 10 → 11 signature changes at the lowest core it declares — a `ConfigFormBase`/`ContentTranslationController` subclass passing too few constructor arguments, a local `getOriginal()`/`setOriginal()`/`buildRevisionCacheId()` that core adds in 11.2/11.3, a `hook_entity_operation()`/`_alter()` requiring the parameter only 11.3 passes, an `#[\Override]` on a method older declared cores lack), the **deprecation classifier** (`classify-deprecations.sh`: splits PHPStan's deprecations into *hard* — removed in a major ≤ the target, e.g. `user_roles()` gone in 11.0 — and *soft* — removed only in a later major, e.g. `user_load_by_name()`/`text_summary()`/`check_markup()`, deprecated in 11.4 and removed from 13.0 — says what `DRUPILOT_SOFT_DEPRECATIONS` does with each, reports a removed function that only the fallback of a `DeprecationHelper` call calls as *guarded*, never blocking, and adds the deprecations PHPStan cannot see that `run-phpstan.sh` finds with its own scan, such as a read of the magic property `$entity->original`, deprecated in 11.2 and removed from 12.0), the **core matrix** (`verify-core-matrix.sh`: PHPStan + `php -l` on every core the module declares, e.g. a cached Drupal 10 reference core next to the Drupal 11 test-bed), the **metadata lint** (`lint-extension-metadata.sh`: config without `config/schema`, plugin settings without their schema, a `configure:` route no routing file defines, orphan or wrong-case service classes, `arguments:` that do not match the constructor, submodules whose `core_version_requirement` does not admit Drupal 11, dependencies the code uses but `dependencies:` does not declare), the **porting layers** (`layers.sh`: the topological order of a set of modules, its cycles and undeclared dependencies), and the patch and report generators. These **never touch your code**.
-- *Change metadata, deterministically:* `set-core-requirement.sh` writes the chosen `core_version_requirement` into the main `info.yml` **and every submodule's**. It removes an obsolete `core: 8.x` key and bumps a test module only when the module does not admit Drupal 11.
+- *Only measure / report:* `phpcs` (reports what `phpcbf` couldn't fix), PHPStan (deprecations + type errors), the preflight requirements gate, PHP/core detection, the dependency-readiness panel, the **port-safety checks** (`check-port-safety.sh`: a `create()` without `ContainerFactoryPluginInterface`/`ContainerInjectionInterface` in its real ancestry, a removed `use` still referenced, `new self(` in `create()`, closures under Form/Render API callback keys, `private`/`readonly` properties in serialized classes, `#[\Override]` while the core range spans Drupal 10, class-name case mismatches, a translated `submitForm()`/`buttonExists()` label or `buttonNotExists()` locator in a test that a core of the declared range rejects with a `TypeError` (10.2.3 to 10.2.x; 10.2.3 to 11.x for `buttonNotExists()`: `test-label-markup`), a test class or method whose PHPUnit attribute makes PHPUnit 10 and later ignore its doc-comment metadata (a lost `@group`, a relative `@covers ::name` without its `@coversDefaultClass`: `test-phpunit-metadata`), a PHPUnit 10-only method such as `numberOfInvocations()` in a test while the range admits Drupal 10 (`test-phpunit-api`), an abstract base class in a `*Test.php` file, which PHPUnit 10 and later refuse (`test-abstract-suffix`), a test path ending in `/display`, an overview of the view modes from Drupal 11.4 (`test-field-ui-display-path`), a config schema `sequence:` that lists its item type (`- type: string`), a form Drupal 11 no longer reads (`config-schema-sequence`), a `getMigrationDependencies()` call in a migrate field plugin or deriver, which expands the plugin IDs from Drupal 11.0 and can recurse (`migrate-dependencies-expand`), a `dispatch()` call with the event name first, a TypeError on Drupal 10/11 (`event-dispatch-order`), a hook in an include file, which Drupal 12 no longer reads (`hook-not-collected`) — each attributed to the port or pre-existing via git), the **core signature-change scan** (`scan-signature-changes.sh`: the module checked against a verified catalog of Drupal 10 → 11 signature changes at the lowest core it declares — a `ConfigFormBase`/`ContentTranslationController` subclass passing too few constructor arguments, a local `getOriginal()`/`setOriginal()`/`buildRevisionCacheId()` that core adds in 11.2/11.3, a `hook_entity_operation()`/`_alter()` requiring the parameter only 11.3 passes, an `#[\Override]` on a method older declared cores lack), the **deprecation classifier** (`classify-deprecations.sh`: splits PHPStan's deprecations into *hard* — removed in a major ≤ the target, e.g. `user_roles()` gone in 11.0 — and *soft* — removed only in a later major, e.g. `user_load_by_name()`/`text_summary()`/`check_markup()`, deprecated in 11.4 and removed from 13.0 — says what `DRUPILOT_SOFT_DEPRECATIONS` does with each, reports a removed function that only the fallback of a `DeprecationHelper` call calls as *guarded*, never blocking, and adds the deprecations PHPStan cannot see that `run-phpstan.sh` finds with its own scan, such as a read of the magic property `$entity->original`, deprecated in 11.2 and removed from 12.0), the **core matrix** (`verify-core-matrix.sh`: PHPStan + `php -l` on every core the module declares, e.g. a cached Drupal 10 reference core next to the Drupal 11 test-bed), the **metadata lint** (`lint-extension-metadata.sh`: config without `config/schema`, plugin settings without their schema, a `configure:` route no routing file defines, orphan or wrong-case service classes, `arguments:` that do not match the constructor, submodules whose `core_version_requirement` does not admit Drupal 11, dependencies the code uses but `dependencies:` does not declare), the **porting layers** (`layers.sh`: the topological order of a set of modules, its cycles and undeclared dependencies), and the patch and report generators. These **never touch your code**.
+- *Change metadata, deterministically:* `set-core-requirement.sh` writes the chosen `core_version_requirement` into the main `info.yml` **and every submodule's**. It removes an obsolete `core: 8.x` key and bumps a test module only when the module does not admit the target.
 
 **Where the AI acts:**
 
@@ -236,8 +236,8 @@ drupilot splits the work in two. **Deterministic scripts** do the mechanical, re
 - **Fixes what Rector doesn't cover** — generates an ad-hoc rule or edits by hand (`DRUPILOT_GENERATE_RULES`).
 - **Makes the manual changes Rector can't** — `core_version_requirement`, `require.php`, Twig 3, CKEditor 5, jQuery UI.
 - **Drives the validate loop** — reads what `phpcs` / PHPStan report and fixes it until clean.
-- **Adapts the tests** to D11; on a behavioral failure it fixes the **code**, never the test.
-- **Rewrites to the "Drupal 11 way"** in Phase 2 — attributes, dependency injection, strict types, deprecation removal.
+- **Adapts the tests** to the target; on a behavioral failure it fixes the **code**, never the test.
+- **Rewrites to the "modern Drupal way"** in Phase 2 — attributes, dependency injection, strict types, deprecation removal.
 - **Proposes the consequential decisions** (core target, refactor scope, contribute or not) — you choose.
 - **Learns from each port** — checks the next module against the pitfalls earlier ports of the project hit, and records new ones with a detector and the fix (`patterns.sh`).
 - **Logs every divergence as it happens** — each Rector change it reverts, each script verdict it overrides, each step it skips, with why (`log-decision.sh`), so the report never shows a tool's output as kept when it was not.
@@ -258,11 +258,11 @@ So a hook is never AI and never a human decision in itself — it is the automat
 
 ## Hands-off (autonomous) mode
 
-Just describe what you want in natural language — **"port this module to Drupal 11"** already runs the whole flow (guided, with confirmations) via the `drupal-port-orchestrator`, which delegates to the specialist subagents (`drupal-viability-analyst`, `drupal-test-engineer`) as needed. Want it **fully unattended** (no confirmations at all)? Use the `auto` mode word (or set `DRUPILOT_AUTONOMOUS=true`): it then runs **setup → assess → port → refactor → test** hands-off — no initial confirmation, generating the local `.patch` at the end.
+Just describe what you want in natural language — **"port this module to Drupal 12"** already runs the whole flow (guided, with confirmations) via the `drupal-port-orchestrator`, which delegates to the specialist subagents (`drupal-viability-analyst`, `drupal-test-engineer`) as needed. Want it **fully unattended** (no confirmations at all)? Use the `auto` mode word (or set `DRUPILOT_AUTONOMOUS=true`): it then runs **setup → assess → port → refactor → test** hands-off — no initial confirmation, generating the local `.patch` at the end.
 
 ```text
 # Natural language is enough — this triggers the orchestrator:
-"Port the module in the current directory to Drupal 11, run the whole thing autonomously"
+"Port the module in the current directory to Drupal 12, run the whole thing autonomously"
 
 # …or explicitly:
 /drupilot web/modules/custom/my_module auto
@@ -307,11 +307,11 @@ A wrapper (another skill, a CI job, a script that drives `claude -p`) needs stab
 ```bash
 # Headless port with a machine-readable result:
 export DRUPILOT_NONINTERACTIVE=1
-claude -p "/drupilot ~/src/my_module auto --no-confirm --workspace ~/src/my_module-d11 --json" \
+claude -p "/drupilot ~/src/my_module auto --no-confirm --workspace ~/src/my_module-d12 --json" \
   --permission-mode bypassPermissions > result.json
 
 # Or read the result straight from drupilot's records (no model involved):
-bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/port-summary.sh" --subject ~/src/my_module-d11/web/modules/custom/my_module --json
+bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/port-summary.sh" --subject ~/src/my_module-d12/web/modules/custom/my_module --json
 ```
 
 `port-summary.sh` only composes what drupilot recorded (the per-module `state.json`, the port manifest, the decision log, the last test run, the core matrix) and never invents a value: anything unknown is `null`. `port-report.sh` also saves it as `.drupilot/port-summary.json` next to `port-report.md` (in a `/drupilot-layers` run, where several modules share one test-bed, both go to `.drupilot/modules/<machine>/` so they do not overwrite each other). Its main fields:
@@ -339,29 +339,29 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/port-summary.sh" --subject ~/src/my_m
 
 ## Workspaces, outputs and state
 
-Where drupilot builds its Drupal 11 test-bed, what it writes for you to read, what it keeps for itself, and how to free the disk afterwards.
+Where drupilot builds its test-bed, what it writes for you to read, what it keeps for itself, and how to free the disk afterwards.
 
 ### Pointing at a loose checkout
 
-You don't need a Drupal site to start. Point drupilot at a bare module/theme checkout and it builds a Drupal 11 **test-bed in a sibling directory** `<parent>/<machine_name>-d11/`, placing the subject under `web/modules/custom/<machine_name>` (themes go to `web/themes/custom/...`). **drupilot never scaffolds Drupal on top of your checkout**, so its files and `composer.json` are never intermixed with a site's. By default (`DRUPILOT_PLACEMENT=move`) the checkout itself is moved to `<parent>/<machine_name>-d11/web/modules/custom/<machine_name>`, where it stays a git repository with all its branches; `copy` leaves the original untouched, and `symlink` leaves it in place and links it in. `/drupilot-clean --level workspace` moves a moved checkout back.
+You don't need a Drupal site to start. Point drupilot at a bare module/theme checkout and it builds a **test-bed of the target in a sibling directory**, `<parent>/<machine_name>-d12/` for Drupal 12, placing the subject under `web/modules/custom/<machine_name>` (themes go to `web/themes/custom/...`). **drupilot never scaffolds Drupal on top of your checkout**, so its files and `composer.json` are never intermixed with a site's. By default (`DRUPILOT_PLACEMENT=move`) the checkout itself is moved to `<parent>/<machine_name>-d12/web/modules/custom/<machine_name>`, where it stays a git repository with all its branches; `copy` leaves the original untouched, and `symlink` leaves it in place and links it in. `/drupilot-clean --level workspace` moves a moved checkout back.
 
 ```text
 parent/
 ├── my_module/                 # your checkout (moved into the test-bed by default; stays here with copy/symlink)
-└── my_module-d11/             # the test-bed drupilot builds
+└── my_module-d12/             # the test-bed drupilot builds
     ├── .drupilot/             # visible, gitignored developer outputs
     └── web/modules/custom/my_module   # the moved checkout (or its copy / symlink)
 ```
 
-How the subject gets there is controlled by `DRUPILOT_PLACEMENT` (`move` / `symlink` / `copy`); the test-bed location by `DRUPILOT_WORKSPACE_DIR` (see [Configuration](#configuration)). A module that is **already inside** a Drupal root keeps that layout in place — this only applies to loose checkouts. Porting in place runs on that site's own core, so the site must **already be on Drupal 11**; `resolve-workspace.sh` warns when it is not (`in_place_ok: false`), and setting `DRUPILOT_WORKSPACE_DIR` to a directory outside the site then ports in a Drupal 11 test-bed instead.
+How the subject gets there is controlled by `DRUPILOT_PLACEMENT` (`move` / `symlink` / `copy`); the test-bed location by `DRUPILOT_WORKSPACE_DIR` (see [Configuration](#configuration)). A module that is **already inside** a Drupal root keeps that layout in place — this only applies to loose checkouts. Porting in place runs on that site's own core, so the site must **already be on the target Drupal**; `resolve-workspace.sh` warns when it is not (`in_place_ok: false`), and setting `DRUPILOT_WORKSPACE_DIR` to a directory outside the site then ports in a test-bed of the target instead.
 
-**A module inside a project repository (monorepo).** A clone of a Composer-based Drupal project usually has no core: `web/core` and `vendor/` are gitignored. drupilot recognizes such a **project root without installed core** (a `composer.json` requiring `drupal/core-recommended` or `drupal/core`, with a `web/` docroot) and never builds a test-bed inside your repository: every module of the project goes into one test-bed next to it, `<parent>/<project>-d11/` (a module in a git repository that is not a Drupal project gets `<parent of the repository>/<machine_name>-d11/`). A module that is a sub-directory of a repository is never **moved** (that would delete it from your repository): `move` becomes `copy`. A copy gets a git baseline: its own repository whose first commit is the module as committed in your repository. So `make-patch.sh --local` writes the same module-relative `<name>-port-to-drupal-11.patch` as for a single module, plus `<name>-port-to-drupal-11-repo.patch` with paths relative to your repository root (`web/modules/custom/<name>/...`) that applies there with `git apply`. With a copy, your repository is never written to (`origin-hygiene.sh --check` proves it). An explicit `DRUPILOT_PLACEMENT=symlink` is kept: the test-bed then links to the module inside your repository, so the port edits it there.
+**A module inside a project repository (monorepo).** A clone of a Composer-based Drupal project usually has no core: `web/core` and `vendor/` are gitignored. drupilot recognizes such a **project root without installed core** (a `composer.json` requiring `drupal/core-recommended` or `drupal/core`, with a `web/` docroot) and never builds a test-bed inside your repository: every module of the project goes into one test-bed next to it, `<parent>/<project>-d12/` (a module in a git repository that is not a Drupal project gets `<parent of the repository>/<machine_name>-d12/`). A module that is a sub-directory of a repository is never **moved** (that would delete it from your repository): `move` becomes `copy`. A copy gets a git baseline: its own repository whose first commit is the module as committed in your repository. So `make-patch.sh --local` writes the same module-relative `<name>-port-to-drupal-12.patch` as for a single module, plus `<name>-port-to-drupal-12-repo.patch` with paths relative to your repository root (`web/modules/custom/<name>/...`) that applies there with `git apply`. With a copy, your repository is never written to (`origin-hygiene.sh --check` proves it). An explicit `DRUPILOT_PLACEMENT=symlink` is kept: the test-bed then links to the module inside your repository, so the port edits it there.
 
 ```text
 parent/
 ├── site/                      # your monorepo — untouched (no web/core installed)
 │   └── web/modules/custom/acme_core
-└── site-d11/                  # the shared test-bed drupilot builds
+└── site-d12/                  # the shared test-bed drupilot builds
     └── web/modules/custom/acme_core   # a copy with a git baseline
 ```
 
@@ -434,7 +434,7 @@ A test-bed holds a DDEV project (containers, volumes, a database) and a few hund
 | `vendor` (default) | Also `vendor/` and every Composer installer path (core, contrib, libraries, recipes); never a `*/custom` path. |
 | `workspace` | Also the whole test-bed. A `move`d module is first moved back to the path it came from (refused if that path is no longer empty), a `symlink` is only unlinked, and a `copy` is discarded only when it holds nothing its origin lacks (same commit, clean tree, and no branch, tag or stash only the copy has) or with `--discard-copies`. The test-bed's `.drupilot/` reports (not its `cores/` cache) are copied to the module's own `.drupilot/` first (for a module of a larger repository, such as a monorepo, to that module's hidden state dir instead, along with a discarded copy's patches), or, when no module has an origin to copy them to, to the root's hidden state dir (`reports-<time>`). |
 
-It only removes `vendor/` or a workspace from a **drupilot test-bed**: a root `ddev-up.sh` built, which it marks in the root's `.drupilot.json` (`drupilot_testbed`, with the origin of every module `place-subject.sh` placed). A test-bed built before that marker existed is recognized by its default `<name>-d11` name and its `DRUPILOT_WORKSPACE_DIR`; since an existing site chosen with `--workspace` can look the same, such a root needs `--foreign-ok` for `ddev` and `vendor` (and asks again) and is never removed as a whole. On any other Drupal root (your own site) only `--level ddev --foreign-ok` is possible, and it asks again because it deletes that site's database. `--all` cleans every test-bed drupilot has state for (plus those under `--scan DIR`); `--core-cache` also drops the [cached base cores](#cached-base-core).
+It only removes `vendor/` or a workspace from a **drupilot test-bed**: a root `ddev-up.sh` built, which it marks in the root's `.drupilot.json` (`drupilot_testbed`, with the origin of every module `place-subject.sh` placed). A test-bed built before that marker existed is recognized by its default `<name>-d12` name and its `DRUPILOT_WORKSPACE_DIR`; since an existing site chosen with `--workspace` can look the same, such a root needs `--foreign-ok` for `ddev` and `vendor` (and asks again) and is never removed as a whole. On any other Drupal root (your own site) only `--level ddev --foreign-ok` is possible, and it asks again because it deletes that site's database. `--all` cleans every test-bed drupilot has state for (plus those under `--scan DIR`); `--core-cache` also drops the [cached base cores](#cached-base-core).
 
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/env/clean.sh" --subject web/modules/custom/foo --dry-run           # the plan (vendor level)
@@ -456,16 +456,16 @@ Defaults live in `config/defaults.json`. **Every `DRUPILOT_*` key can be overrid
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `DRUPILOT_PHP_TARGET` | `8.3` | Target PHP version (drives PHPStan / PHPCS / DDEV, and caps Rector's PHP floor). |
-| `DRUPILOT_DRUPAL_TARGET` | `^11` | Target core range of the test-bed; the highest major it admits names the target major. A constraint admitting two or more majors (e.g. `^10.3 \|\| ^11`) is also the declared core range to use, unless `DRUPILOT_CORE_TARGET_STRATEGY` is set. |
-| `DRUPILOT_TARGET_MAJOR` | `11` | The Drupal major the port targets (11 for all of 1.0.x). A pre-release major also needs `DRUPILOT_ALLOW_PRERELEASE`. |
-| `DRUPILOT_ALLOW_PRERELEASE` | `false` | Allow a target major that has no stable release yet (Drupal 12 before 12.0.0): the plan then targets its newest pre-release (preview). |
-| `DRUPILOT_CORE_TARGET_STRATEGY` | `auto` | Core compatibility decision: `auto` (keep `^10 \|\| ^11` while backwards-compatible, switch to `^11` on a BC break / refactor), `d11-only`, or `keep-d10` (1.0 also reads `target-only`, `keep-previous` and `widest`; see [Deprecations of drupilot](docs/reference/deprecations-of-drupilot.md)). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict. |
+| `DRUPILOT_PHP_TARGET` | _(the target's: `8.5` for Drupal 12, `8.3` for 11)_ | Target PHP version (drives PHPStan / PHPCS / DDEV, and caps Rector's PHP floor). |
+| `DRUPILOT_DRUPAL_TARGET` | `^12` | Target core range of the test-bed; the highest major it admits names the target major. A constraint admitting two or more majors (e.g. `^10.3 \|\| ^11`) is also the declared core range to use, unless `DRUPILOT_CORE_TARGET_STRATEGY` is set. |
+| `DRUPILOT_TARGET_MAJOR` | `12` | The Drupal major the port targets (10, 11 or 12); a module inside a Drupal 11 site defaults to 11. `--target N` or the setup tab sets it. A pre-release major also needs `DRUPILOT_ALLOW_PRERELEASE`. |
+| `DRUPILOT_ALLOW_PRERELEASE` | `false` | Allow a target major that has no stable release yet (none today): the plan then targets its newest pre-release (preview). |
+| `DRUPILOT_CORE_TARGET_STRATEGY` | `auto` | Core compatibility decision: `auto` (keeps the previous major while it is supported and the port backwards-compatible: `^11` for Drupal 11, now that Drupal 10 is end of life, `^11.4 \|\| ^12` for Drupal 12), `d11-only`, or `keep-d10` (`^10 \|\| ^11`) (1.0 also reads `target-only`, `keep-previous` and `widest`; see [Deprecations of drupilot](docs/reference/deprecations-of-drupilot.md)). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict. |
 | `DRUPILOT_KEEP_D10` | _(deprecated)_ | Legacy boolean (`true` → keep D10, `false` → D11-only), honored only while `DRUPILOT_CORE_TARGET_STRATEGY` is `auto`; an explicit strategy wins. Deprecated since 1.0.0 (removed in 2.0.0, a warning when set): use `DRUPILOT_CORE_TARGET_STRATEGY`. |
 | `DRUPILOT_REQUIRE_PHP_FLOOR` | `detect` | When keeping `^10 \|\| ^11`, how to set composer `require.php`: `detect` derives the real floor from a heuristic scan of the ported code (e.g. `>=8.1` when it uses no PHP 8.2/8.3 constructs, for genuine Drupal 10 support); `target` keeps the conservative `>=<php target>`. A lowered floor is best-effort — confirm with PHPCompatibility. |
 | `DRUPILOT_PLACEMENT` | `move` | How a loose checkout is placed into the sibling test-bed: `move` relocates it (non-lossy — it stays a git repo at the new path), `symlink` keeps your checkout where it is and links it in (a target outside the test-bed is not visible inside the DDEV container, so `ddev exec` tooling cannot see it — use it for host-side work), `copy` duplicates it without untracked local-environment residue (`.ddev/`, `vendor/`, `node_modules/`, …) or untracked symlinks escaping the checkout (anything git tracks is always copied). For a module that is a sub-directory of a repository (a monorepo), `move` becomes `copy` (moving it would delete it from the repository); `symlink` and `copy` are kept, and `symlink` then edits the module inside the repository. |
-| `DRUPILOT_WORKSPACE_DIR` | _(empty)_ | Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d<T>` (`-d11` for Drupal 11), or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d<T>` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not. |
-| `DRUPILOT_LAYERS_SANDBOX` | _(asked)_ | Applies to `/drupilot-layers` runs on a **loose** folder of modules (a set inside a Drupal 11 root is ported in place, in that one site; a project checkout without installed core always uses one shared test-bed next to the repository). `per-module` gives each module its own `<name>-d11` test-bed. `shared` uses one test-bed for the whole set, outside the repository (`shared_root` of `resolve-workspace.sh --json`), so a module and the modules it depends on are installed together. Empty means the command asks; autonomous runs use `per-module`. The answer is remembered in `.drupilot.json`. |
+| `DRUPILOT_WORKSPACE_DIR` | _(empty)_ | Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d<T>` (`-d12` for Drupal 12), or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d<T>` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not. |
+| `DRUPILOT_LAYERS_SANDBOX` | _(asked)_ | Applies to `/drupilot-layers` runs on a **loose** folder of modules (a set inside a Drupal 11 root is ported in place, in that one site; a project checkout without installed core always uses one shared test-bed next to the repository). `per-module` gives each module its own `<name>-d12` test-bed. `shared` uses one test-bed for the whole set, outside the repository (`shared_root` of `resolve-workspace.sh --json`), so a module and the modules it depends on are installed together. Empty means the command asks; autonomous runs use `per-module`. The answer is remembered in `.drupilot.json`. |
 | `DRUPILOT_ARTIFACTS_DIR` | _(empty)_ | Override for the visible `.drupilot/` outputs directory. Empty means `<root>/.drupilot`. |
 | `DRUPILOT_HOME` | _(empty)_ | drupilot's hidden data directory: the per-module machine state, the lockfiles and the caches. Empty means `$XDG_DATA_HOME/drupilot` (`~/.local/share/drupilot`). Read from the environment only; give an absolute path (a leading `~` is expanded; any other relative value is ignored). Since 0.9.1 the first command that passes its gate copies, once, any state drupilot 0.9.0 left in Claude Code's plugin data directory (the originals are kept). |
 | `DRUPILOT_PATTERNS_FILE` | _(empty)_ | The learned-pattern catalog. Empty means `<root>/.drupilot/patterns.json` (without a Drupal root, `<repository>/.drupilot/patterns.json` at the git top level); a module ported by `/drupilot-layers` uses the set's catalog. A relative path is taken from the Drupal root, so a team can share a committed file. |
@@ -478,7 +478,7 @@ Defaults live in `config/defaults.json`. **Every `DRUPILOT_*` key can be overrid
 | `DRUPILOT_PHPSTAN_LEVEL_REFACTOR` | `6` | PHPStan level used in the refactor phase. |
 | `DRUPILOT_VIABILITY_THRESHOLD` | `medium` | Threshold for the "large refactor" warning: `small`, `medium`, `large` or `xl` (≡ the S / M / L / XL verdict). The warning appears when the verdict is strictly above it (with `medium`: L or XL). |
 | `DRUPILOT_CONTRIB_MODE` | `semi` | `semi` (confirm outward actions) or `auto`. |
-| `DRUPILOT_ISSUE_TITLE` | `Drupal 11 compatibility` | Default title for the generated Drupal.org issue. |
+| `DRUPILOT_ISSUE_TITLE` | _(empty)_ | Title for the generated Drupal.org issue. Empty means `Drupal <target> compatibility`. |
 | `DRUPILOT_ISSUE_CATEGORY` | `Task` | Default issue Category, as the Drupal.org form names it (`Bug report` / `Task` / `Feature request` / `Support request` / `Plan`). The value is copied as is into the generated issue fields. |
 | `DRUPILOT_ISSUE_PRIORITY` | `Normal` | Default issue Priority, as the Drupal.org form names it (`Critical` / `Major` / `Normal` / `Minor`). The value is copied as is into the generated issue fields. |
 | `DRUPILOT_ISSUE_COMPONENT` | `Code` | Default issue Component. The list is **project-specific** — verify it against the project's own components. |
@@ -486,7 +486,7 @@ Defaults live in `config/defaults.json`. **Every `DRUPILOT_*` key can be overrid
 | `DRUPILOT_USE_DIGESTS_RULES` | `true` | Use the complementary `drupal-digests` layer after official Rector. |
 | `DRUPILOT_DIGESTS_REF` | `main` | Commit/tag of the `drupal-digests` repo, for reproducibility. |
 | `DRUPILOT_GENERATE_RULES` | `ask` | Generate ad-hoc Rector rules for uncovered deprecations: `ask` / `auto` / `off`. |
-| `DRUPILOT_SOFT_DEPRECATIONS` | `report` | What Phase 1 does with *soft* deprecations — removed only in a later Drupal major, so they still work on every Drupal 11 core (e.g. `user_load_by_name()`, `text_summary()`, `check_markup()`: deprecated in 11.4.0, removed from 13.0.0): `report` (list them in the viability and port reports — symbol, deprecated in, removed in, effort — and leave the code alone), `defer` (list them under *deferred to Phase 2*) or `fix` (fix them when the replacement exists at the declared core floor, through `DeprecationHelper::backwardsCompatibleCall()` when it exists only on newer cores, else defer). *Hard* deprecations (removed in a major ≤ the target, e.g. `user_roles()`) are always fixed and only they count in the effort verdict; Phase 2 removes soft ones too. |
+| `DRUPILOT_SOFT_DEPRECATIONS` | `report` | What Phase 1 does with *soft* deprecations — removed only in a later Drupal major, so they still work on every core of the target (e.g., on Drupal 11, `user_load_by_name()`, `text_summary()`, `check_markup()`: deprecated in 11.4.0, removed from 13.0.0): `report` (list them in the viability and port reports — symbol, deprecated in, removed in, effort — and leave the code alone), `defer` (list them under *deferred to Phase 2*) or `fix` (fix them when the replacement exists at the declared core floor, through `DeprecationHelper::backwardsCompatibleCall()` when it exists only on newer cores, else defer). *Hard* deprecations (removed in a major ≤ the target, e.g. `user_roles()`) are always fixed and only they count in the effort verdict; Phase 2 removes soft ones too. |
 | `DRUPILOT_ATTRIBUTES_MODE` | `keep` | Mode of the annotation → attribute pass (`convert-attributes.sh`): `keep` (add the attribute, keep the annotation: BC with older cores) or `strip` (remove the annotation, only for types the declared core floor supports unless `--raise-floor`). Phase 1 always uses `keep`; Phase 2 uses `strip` for a `^11` core target and `keep` while `^10 || ^11` is deliberately kept; this sets the script's default. See [Plugin annotations to PHP 8 attributes](#plugin-annotations-to-php-8-attributes). |
 | `DRUPILOT_ATTRIBUTE_PLUGIN_TYPES` | _(empty)_ | Project or contrib plugin types for the attribute pass, comma-separated: `Annotation=Fully\Qualified\AttributeClass[@MAJOR.MINOR]` (e.g. `ExtraFieldDisplay=Drupal\extra_field\Attribute\ExtraFieldDisplay`). A type is converted only when its attribute class exists under the Drupal root, and its annotation is removed only when a plugin manager references the class. |
 | `DRUPILOT_VERIFY_CORES` | `auto` | Which cores `verify-core-matrix.sh` checks statically (PHPStan + `php -l`): `auto` (the legs `core_version_requirement` declares, a lower major also on its floor — `^10 \|\| ^11` → 10.0, the latest 10.x and 11, `^10.3 \|\| ^11` → 10.3 and 11, `^11` → nothing extra), `off` (skip; the Drupal 10 half stays *declared-not-verified*), or an explicit list such as `10,11` or `10.3,11`. Reference cores are cached in `<drupal_root>/.drupilot/cores/` and their exact version is frozen in the lockfile. See [Verifying the Drupal 10 half](#verifying-the-drupal-10-half). |
@@ -584,7 +584,7 @@ Beyond versions, drupilot keeps the *process* objective too: stable file orderin
 /drupilot-assess web/modules/custom/my_module
 ```
 
-You get a markdown report (cached for later) classifying every finding as auto-fixable (Rector) or manual, listing the hard breaks, the `info.yml` status and contrib-dependency D11 readiness, and an **S/M/L/XL** verdict with a staged plan. Nothing is modified.
+You get a markdown report (cached for later) classifying every finding as auto-fixable (Rector) or manual, listing the hard breaks, the `info.yml` status and which contrib dependencies are ready for the target, and an **S/M/L/XL** verdict with a staged plan. Nothing is modified.
 
 ### 2. End-to-end guided port of a custom module
 
@@ -592,7 +592,7 @@ You get a markdown report (cached for later) classifying every finding as auto-f
 /drupilot web/modules/custom/my_module full
 ```
 
-Or just ask in plain words: "port web/modules/custom/my_module to Drupal 11". Either way the router states its plan and asks for your confirmation before it starts; then it checks your environment, runs the assessment, applies the Phase 1 port, runs the test suite in DDEV, and reports at each step, asking again at each consequential choice. A bare `/drupilot web/modules/custom/my_module` (no mode word) does not run the flow: it only summarizes the state and recommends the next step (unless `DRUPILOT_AUTONOMOUS=true` is set, which makes it run hands-off). When the port finishes it writes a local `MODULE-port-to-drupal-11.patch` so you can review or test the change immediately.
+Or just ask in plain words: "port web/modules/custom/my_module to Drupal 12". Either way the router states its plan and asks for your confirmation before it starts; then it checks your environment, runs the assessment, applies the Phase 1 port, runs the test suite in DDEV, and reports at each step, asking again at each consequential choice. A bare `/drupilot web/modules/custom/my_module` (no mode word) does not run the flow: it only summarizes the state and recommends the next step (unless `DRUPILOT_AUTONOMOUS=true` is set, which makes it run hands-off). When the port finishes it writes a local `MODULE-port-to-drupal-12.patch` so you can review or test the change immediately.
 
 To let the agents run the whole thing without pausing, add `auto` (see [Hands-off mode](#hands-off-autonomous-mode)):
 
@@ -609,9 +609,9 @@ To let the agents run the whole thing without pausing, add `auto` (see [Hands-of
 /drupilot-test web/modules/custom/my_module
 ```
 
-Functionality stays identical; the module ends up D11-compatible with no blocking deprecations. Ideal when you want the smallest, safest diff.
+Functionality stays identical; the module ends up compatible with the target with no blocking deprecations. Ideal when you want the smallest, safest diff.
 
-### 4. Modernize to the "Drupal 11 way" (Phase 2)
+### 4. Modernize to the "modern Drupal way" (Phase 2)
 
 ```text
 /drupilot-refactor web/modules/custom/my_module
@@ -632,7 +632,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/tests/run-phpunit.sh" --subject web/modules/cu
 bash "$CLAUDE_PLUGIN_ROOT/scripts/tests/run-phpunit.sh" --subject web/modules/custom/my_module --type all --coverage
 ```
 
-If a test can't pass because of an external cause (e.g. a contrib dependency without D11 support), it is documented explicitly rather than silenced.
+If a test can't pass because of an external cause (e.g. a contrib dependency with no release for the target), it is documented explicitly rather than silenced.
 
 To prove a new test guards the change it was written for (a negative control):
 
@@ -649,7 +649,7 @@ Exit `0` effective (red with the change undone, green restored) · `4` ineffecti
 /drupilot-patch web/modules/custom/my_module
 ```
 
-Writes `MODULE-port-to-drupal-11.patch` next to the module — offline, no push, no Drupal.org account. Apply it on another checkout with `git apply`. The patch is diffed against your branch's **fork point** — its upstream when it has one; otherwise the closest of `origin/HEAD`, the other remote branches and the nearest tag (e.g. a local branch cut from a release tag) — so it holds exactly the port, committed or not. To diff against another ref, run the script directly: `bash "$CLAUDE_PLUGIN_ROOT/scripts/contrib/make-patch.sh" --local --subject web/modules/custom/my_module --base <ref>`. It is kept out of `git status` through the repo's local `.git/info/exclude`. Want to attach it to an issue and validate it there before opening a Merge Request? Pass the issue id and choose **Drupal.org issue comment** in the "Patch for" tab (the tab's default is the plain local patch; `DRUPILOT_CHOICE_PATCH_KIND=issue` pre-answers it). The issue id and the comment number (default `1`) then name the file `MODULE-port-to-drupal-11-ISSUE-COMMENT.patch`, and a paste-ready comment is generated with it:
+Writes `MODULE-port-to-drupal-12.patch` next to the module — offline, no push, no Drupal.org account. Apply it on another checkout with `git apply`. The patch is diffed against your branch's **fork point** — its upstream when it has one; otherwise the closest of `origin/HEAD`, the other remote branches and the nearest tag (e.g. a local branch cut from a release tag) — so it holds exactly the port, committed or not. To diff against another ref, run the script directly: `bash "$CLAUDE_PLUGIN_ROOT/scripts/contrib/make-patch.sh" --local --subject web/modules/custom/my_module --base <ref>`. It is kept out of `git status` through the repo's local `.git/info/exclude`. Want to attach it to an issue and validate it there before opening a Merge Request? Pass the issue id and choose **Drupal.org issue comment** in the "Patch for" tab (the tab's default is the plain local patch; `DRUPILOT_CHOICE_PATCH_KIND=issue` pre-answers it). The issue id and the comment number (default `1`) then name the file `MODULE-port-to-drupal-12-ISSUE-COMMENT.patch`, and a paste-ready comment is generated with it:
 
 ```text
 /drupilot-patch web/modules/custom/my_module 3456789
@@ -693,7 +693,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/layers.sh" --dir web/modules/custom -
 bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/lint-extension-metadata.sh" --subject web/modules/custom/acme_api --json
 bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/layer-report.sh" --dir web/modules/custom --layer 1  # consolidated report
 bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/patterns.sh" scan --subject web/modules/custom/acme_invoice  # pitfalls earlier layers learned
-bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/layer-report.sh" --subject ../a-d11/web/modules/custom/a --subject ../b-d11/web/modules/custom/b --name "batch 1"  # any set of modules
+bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/layer-report.sh" --subject ../a-d12/web/modules/custom/a --subject ../b-d12/web/modules/custom/b --name "batch 1"  # any set of modules
 ```
 
 ### 8. Contribute the fix back to Drupal.org
@@ -714,7 +714,7 @@ export DRUPILOT_GITLAB_PAT=glpat-xxxxxxxx   # never stored; read at runtime
 /drupilot-contribute web/modules/contrib/some_module 3456789
 ```
 
-When the issue still has to be created, it generates the **issue summary** (the standard Drupal.org template — for a behavior-preserving port only the sections that apply: Problem/Motivation, Proposed resolution, Remaining tasks) and the recommended **field values** (Title, Category `Task`, Priority `Normal`, Version derived from the base branch, Component `Code`, Assigned to you), since the issue can only be created on the web. It then creates the issue fork, branch and commit (in the correct format, detecting the project's convention), pushes, opens the Merge Request — with a brief generated **comment** as its description — via the GitLab API, **degrading gracefully** to a one-click MR URL if the API is blocked. It **always writes a `.patch`** (`MODULE-port-to-drupal-11-ISSUEID-COMMENT.patch`) and **verifies it applies cleanly** onto the version it targets (discarding a patch that does not apply, so you never hand over a broken one) to attach to the issue alongside the MR with the comment. It reminds you that **credit is assigned by the maintainers** via the issue's Contribution Record, and it never exposes your PAT.
+When the issue still has to be created, it generates the **issue summary** (the standard Drupal.org template — for a behavior-preserving port only the sections that apply: Problem/Motivation, Proposed resolution, Remaining tasks) and the recommended **field values** (Title, Category `Task`, Priority `Normal`, Version derived from the base branch, Component `Code`, Assigned to you), since the issue can only be created on the web. It then creates the issue fork, branch and commit (in the correct format, detecting the project's convention), pushes, opens the Merge Request — with a brief generated **comment** as its description — via the GitLab API, **degrading gracefully** to a one-click MR URL if the API is blocked. It **always writes a `.patch`** (`MODULE-port-to-drupal-12-ISSUEID-COMMENT.patch`) and **verifies it applies cleanly** onto the version it targets (discarding a patch that does not apply, so you never hand over a broken one) to attach to the issue alongside the MR with the comment. It reminds you that **credit is assigned by the maintainers** via the issue's Contribution Record, and it never exposes your PAT.
 
 ---
 
@@ -757,7 +757,7 @@ Every runnable script lives under `scripts/` (or `hooks/scripts/` for the hooks)
 | `install-deps.sh` | OS-aware assisted installation of git, jq, PHP, Composer, Docker, DDEV (only after confirmation). |
 | `detect-php.sh` | The effective PHP target, and whether drupilot fully supports it (8.5 needs Drupal 11.3 or later). |
 | `resolve-workspace.sh` | Where a loose module's test-bed goes (read-only; `--workspace DIR`). |
-| `ddev-up.sh` | Creates and starts the Drupal 11 DDEV project (cached base core, frozen core version). |
+| `ddev-up.sh` | Creates and starts the DDEV project of the target (cached base core, frozen core version). |
 | `place-subject.sh` | Moves, symlinks or copies a loose module into the test-bed. |
 | `ddev-add-ons.sh` | Installs the `ddev-drupal-contrib` and Selenium add-ons. |
 | `install-toolchain.sh` | Installs the known-good dev toolchain, smoke-tests it and freezes it in the lock. |
@@ -771,8 +771,8 @@ Every runnable script lives under `scripts/` (or `hooks/scripts/` for the hooks)
 | `choice.sh` | Resolves and validates a `DRUPILOT_CHOICE_<KEY>` pre-answer against `config/choices.json` (`--list` prints the registry). |
 | `clean.sh` | Frees a test-bed's DDEV project, Composer trees or whole workspace (`/drupilot-clean`). |
 | **`analysis/`** | |
-| `core-strategy.sh` | Recommends `^11` or `^10 \|\| ^11`, the `require.php` and the version bump. |
-| `deps-status.sh` | Drupal 11 readiness of each contrib dependency (drupal.org release history). |
+| `core-strategy.sh` | Recommends the declared core range (`^11.4 \|\| ^12`, `^11`, ...), the `require.php` and the version bump. |
+| `deps-status.sh` | Readiness for the target of each contrib dependency (drupal.org release history). |
 | `detect-php-floor.sh` | The lowest PHP the code needs (heuristic). |
 | `run-rector.sh` | Official drupal-rector, the digests layer (`--digests`) and the attributes pass (`--attributes`), dry-run or apply. |
 | `run-phpstan.sh` / `run-phpcs.sh` | PHPStan with phpstan-drupal + deprecation rules; PHPCS/phpcbf with the project's ruleset or Drupal + DrupalPractice. |
@@ -780,8 +780,8 @@ Every runnable script lives under `scripts/` (or `hooks/scripts/` for the hooks)
 | `classify-deprecations.sh` | Splits deprecations into hard and soft (`DRUPILOT_SOFT_DEPRECATIONS`). |
 | `explain-deprecations.sh` | Explains each deprecation: what changed, the fix, a change-records link; the curated map it reads is `config/deprecations.json`. |
 | `check-port-safety.sh` | Deterministic checks for breakages ports introduce (lost DI interfaces, closures in Form API callbacks, ...); the checks and their severities are in `config/port-checks.json`. |
-| `scan-signature-changes.sh` | Collisions with Drupal 10 → 11 core signature changes at the declared floor. |
-| `verify-core-matrix.sh` | PHPStan + `php -l` on every core the module declares (the Drupal 10 half of `^10 \|\| ^11`). |
+| `scan-signature-changes.sh` | Collisions with core signature changes at the declared floor. |
+| `verify-core-matrix.sh` | PHPStan + `php -l` on every core the module declares (the Drupal 11 half of `^11.4 \|\| ^12`). |
 | `set-core-requirement.sh` | Writes `core_version_requirement` into the main and every submodule `info.yml`. |
 | `convert-attributes.sh` | Optional plugin annotation → PHP 8 attribute pass. |
 | `lint-extension-metadata.sh` | Pre-existing hygiene: config without schema, missing routes, orphan services, undeclared dependencies. |
@@ -799,7 +799,7 @@ Every runnable script lives under `scripts/` (or `hooks/scripts/` for the hooks)
 | **`contrib/`** | |
 | `make-patch.sh` | The local preview patch (`--local`) or the verified contribution patch. |
 | `make-issue.sh` | The Drupal.org issue summary, field values and MR comment. |
-| `find-upstream-issue.sh` | Looks for an existing Drupal 11 issue for the project. |
+| `find-upstream-issue.sh` | Looks for an existing compatibility issue for the project. |
 | `check-prereqs.sh` / `setup-git.sh` | Contribution prerequisites; the git identity. |
 | `issue-fork.sh` / `open-mr.sh` | The issue-fork remote and branch; push and Merge Request (confirmed first). |
 | `git-hooks.sh` | Detects the repository's git hooks and runs their equivalents when a hook cannot run. |
@@ -833,7 +833,7 @@ Enable/disable it with `DRUPILOT_USE_DIGESTS_RULES` (default `true`).
 - **Nothing marked uncertain is assumed** (a Rector set for PHP 8.5, which needs Drupal 11.3 or later; the webdriver hostname; DDEV image availability): these are detected at runtime and degrade gracefully.
 - **Final verification** before a module is considered done: a compatible `info.yml`, `phpstan` with no deprecations at the target level, a clean `run-phpcs.sh` (against the subject's own PHPCS ruleset when it ships one, else `Drupal,DrupalPractice`), `check-port-safety.sh` and `scan-signature-changes.sh` with no error findings, `verify-core-matrix.sh` with no failed leg while Drupal 10 is declared, and the applicable test suite green.
 - **The repository's git hooks are honored, never skipped as a habit.** Before a commit, `scripts/contrib/git-hooks.sh` detects GrumPHP, husky, lefthook, pre-commit, CaptainHook, `core.hooksPath` and `.git/hooks` scripts, and the flow lets them run. Only when a hook cannot complete in the session does it run the hook's tasks separately (`git-hooks.sh --run-equivalents`: phpcs, PHPStan, `php -l`, `composer validate`, and PHPUnit with `--with-tests`, through DDEV) and record in `port-report.md` which validations replaced the hook and which tasks had no equivalent.
-- **Rector is not trusted blindly.** The generated `rector.php` skips the PHP-modernization rules that broke real ports (Form API callbacks turned into closures, `#[\Override]` judged against the sandbox core only, `readonly` properties, `(string)` casts); none of them is needed for Drupal 11 compatibility.
+- **Rector is not trusted blindly.** The generated `rector.php` skips the PHP-modernization rules that broke real ports (Form API callbacks turned into closures, `#[\Override]` judged against the sandbox core only, `readonly` properties, `(string)` casts); none of them is needed for compatibility.
 
 ---
 

@@ -52,7 +52,12 @@
       "Rector\\Php85\\Rector\\ClassMethod\\NullDebugInfoReturnRector",
       "Rector\\Php85\\Rector\\FuncCall\\ChrArgModuloRector"
     ],
-    "drupal_sets": [],
+    "drupal_sets": [
+      "Drupal11SetList::DRUPAL_110",
+      "Drupal11SetList::DRUPAL_111",
+      "Drupal11SetList::DRUPAL_112",
+      "Drupal11SetList::DRUPAL_113"
+    ],
     "php_level": "PHP_83",
     "polyfills": [
       "symfony/polyfill-php84",

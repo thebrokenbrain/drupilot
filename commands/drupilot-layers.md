@@ -1,13 +1,15 @@
 ---
 description: Port a SET of custom modules (a monorepo's web/modules/custom, a folder of modules) layer by layer. Computes the porting layers from info.yml + composer.json dependencies plus the dependencies the code really uses (classes, services, routes, libraries, plugins), reports cycles and undeclared dependencies with a proposed `<project>:<module>` entry, then — on request — ports each layer's modules one after another through the normal drupilot flow and writes a consolidated layer report. Use for "/drupilot-layers", "port all the custom modules", "in which order should I port these modules", "find undeclared dependencies in my modules".
 argument-hint: "<dir> [plan|run] [--layer N] [--edges all|declared]"
+arguments: [subject, mode]
 allowed-tools: Bash, Read, Edit, Task, AskUserQuestion
 ---
 
 # drupilot — layers (port a set of modules in dependency order)
 
-All output is in **English**. `$1` is the directory holding the modules (default:
-the current directory); `$2` is the mode: `plan` (default, read-only) or `run`.
+All output is in **English**. The first argument (here: "$subject") is the
+directory holding the modules (default: the current directory); the second
+(here: "$mode") is the mode: `plan` (default, read-only) or `run`.
 Other flags in `$ARGUMENTS`: `--layer N` (run one layer), `--edges all|declared`.
 
 Porting a set out of order is what breaks batch ports: a module ported before the
@@ -24,9 +26,15 @@ never edits an `info.yml` on its own and never does anything outward-facing.
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 If `ready.analyze` is false, print the actionable report and stop (no side effects).
 Read the autonomy flag:
@@ -69,7 +77,7 @@ Present, concisely:
    The detection is a heuristic (line-based, no PHP/YAML parser): review the
    evidence, never treat it as proof.
 5. **Outside the set** — core and contrib modules the set needs (run
-   `deps-status.sh --subject <module dir>` for a contrib module's Drupal 11 readiness).
+   `deps-status.sh --subject <module dir>` for a contrib module's readiness for the target major).
 
 **Learned patterns.** The set shares ONE pattern catalog (`patterns.sh`): the
 pitfalls a module's port hit, with a detector and the fix, recorded at the end
@@ -78,7 +86,7 @@ N+1 prevents what layer N had to repair. Resolve it once for the set and use
 that path as `<catalog>` below:
 
 ```bash
-bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; patterns_file "$1"' _ <dir>
+bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; patterns_file "${1}"' _ <dir>
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/patterns.sh" list --catalog <catalog> --json
 ```
 
@@ -138,17 +146,18 @@ Adding the proposed dependencies is never pre-answered:
    (never under `web/modules`), and a module that is a sub-directory of a
    repository is **copied**, never moved out of it:
    - `in-place` — `<dir>` is inside a Drupal root whose core is installed. If
-     `.in_place_ok` is true (the site already runs Drupal 11, `.core_version`),
+     `.in_place_ok` is true (the site already runs T, `.core_version`; a site
+     that runs a supported major keeps it as T unless another one is asked for),
      every module is ported **in place, in that one site**: the modules a layer
      depends on are installed alongside it, which is what lets its tests run.
-     If it is false the site is still on Drupal 10, where a Drupal 11 port
+     If it is false the site is still on an older major, where the port to T
      cannot run: say so and port in a test-bed instead — set
-     `DRUPILOT_WORKSPACE_DIR=<parent of the project>/<project dir>-d11` (outside
+     `DRUPILOT_WORKSPACE_DIR=<parent of the project>/<project dir>-d<T>` (outside
      the repository) for every module and continue as `project-no-core`.
    - `project-no-core` — a Composer project checkout without installed core (a
      monorepo clone: `web/core` and `vendor/` are gitignored). Every module goes
      into ONE shared test-bed outside the repository, `.shared_root`
-     (`<parent>/<project dir>-d11`, the resolver's default `drupal_root` for each
+     (`<parent>/<project dir>-d<T>`, the resolver's default `drupal_root` for each
      module, so nothing needs to be set), with `copy` placement. Nothing to choose.
    - `repo-subdir` / `standalone` — a loose folder of modules (in a git
      repository that is not a Drupal project, or not in git). Ask with
@@ -156,7 +165,7 @@ Adding the proposed dependencies is never pre-answered:
      option, it changes nothing):
      - **One test-bed per module** (today's behavior, recommended when the
        layer's modules do not depend on each other or on earlier layers) — each
-       module gets its own `<name>-d11` test-bed, next to the repository
+       module gets its own `<name>-d<T>` test-bed, next to the repository
        (`repo-subdir`) or next to the module (`standalone`).
      - **One shared test-bed for the whole set** — set
        `DRUPILOT_WORKSPACE_DIR=<.shared_root>` for every module, so a module and
@@ -173,14 +182,14 @@ Adding the proposed dependencies is never pre-answered:
    Drupal root exists (the shared test-bed, after its setup):
 
    ```bash
-   bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR="$1" prefs_set DRUPILOT_LAYERS_SANDBOX "$2"' _ <drupal root> <per-module|shared>
+   bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR="${1}" prefs_set DRUPILOT_LAYERS_SANDBOX "${2}"' _ <drupal root> <per-module|shared>
    ```
 
    **Patches of a copied module.** The copy gets a git baseline (its own
    repository whose first commit is the module as committed in the origin), so
-   `make-patch.sh --local` on the copy writes `<name>-port-to-drupal-11.patch`
+   `make-patch.sh --local` on the copy writes `<name>-port-to-drupal-<T>.patch`
    relative to the module, as for a single module, plus
-   `<name>-port-to-drupal-11-repo.patch` with paths relative to the origin
+   `<name>-port-to-drupal-<T>-repo.patch` with paths relative to the origin
    repository's root (`web/modules/custom/<name>/...`), to `git apply` at the
    monorepo root. Relay both paths. The origin repository is never written to:
    `origin-hygiene.sh --check --subject <origin module dir>` proves it.

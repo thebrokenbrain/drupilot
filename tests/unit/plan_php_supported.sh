@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # php_supported_for, now read from config/targets and config/php (T-M2-06):
-# the whole grid of answers equals the 0.9.1 hard-coded table (T-M0-04), an
+# the whole grid of answers equals the 0.9.1 hard-coded table (T-M0-04) plus
+# the cores released since (11.5 and 12.0: ADR 0034), an
 # unverified minor or a missing data dir degrades to "unknown" (never a
 # guess), and DRUPILOT_VERSION_DATA_DIR points it at another data tree.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
@@ -33,14 +34,14 @@ M0='
 11.4 unknown unknown no no yes yes yes unknown unknown
 11.4.8 unknown unknown no no yes yes yes unknown unknown
 v11.3 unknown unknown no no yes yes yes no unknown
-11.5 unknown unknown unknown unknown unknown unknown unknown unknown unknown
+11.5 unknown unknown no no yes yes yes unknown unknown
 12.0 unknown unknown no no no no yes unknown unknown
 12.0.0-beta1 unknown unknown no no no no yes unknown unknown
 12.1 unknown unknown unknown unknown unknown unknown unknown unknown unknown
 13.0 unknown unknown unknown unknown unknown unknown unknown unknown unknown
 x unknown unknown unknown yes
 '
-assert_eq "the data gives the 0.9.1 table's answers" "$(grid)" "$(printf '%s' "$M0" | sed '/^$/d')"
+assert_eq "the data gives the 0.9.1 table's answers and those of 11.5" "$(grid)" "$(printf '%s' "$M0" | sed '/^$/d')"
 
 d="$T_TMP/data"; mkdir -p "$d"; cp -R "$T_REPO/config/targets" "$T_REPO/config/php" "$d/"
 assert_eq "DRUPILOT_VERSION_DATA_DIR: a copy answers the same" \

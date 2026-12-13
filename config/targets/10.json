@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "as_of": "2026-10-18",
+  "as_of": "2026-12-12",
   "major": 10,
-  "status": "supported",
+  "status": "eol",
   "status_src": {
-    "url": "https://updates.drupal.org/release-history/drupal/current",
+    "url": "https://www.drupal.org/api-d7/node.json?nid=3645723",
     "verified": true,
-    "checked_at": "2026-10-04",
-    "note": "supported_branches lists 10.6."
+    "checked_at": "2026-12-12",
+    "note": "The drupal 11.5.0 release notes: security support for 10.6.x ends with the 11.5.0 and 12.0.0 releases (2026-12-10 and 2026-12-11). Drupal 10 stays a target: a Drupal 9 module can be ported to it."
   },
   "released": {
     "planned": null,
@@ -16,9 +16,9 @@
     "verified": true
   },
   "eol": {
-    "date": "2026-12-09",
+    "date": "2026-12-11",
     "text": null,
-    "src": "https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1, read 2026-10-03)",
+    "src": "https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12)",
     "verified": true
   },
   "upgrade_from_min": {
@@ -28,6 +28,16 @@
   },
   "ddev_type": "drupal10",
   "composer_stability_while_prerelease": null,
+  "toolchain_cell": "10",
+  "php_defaults": {
+    "env": "8.3",
+    "tab": "8.3"
+  },
+  "default_ranges": {
+    "target-only": "^10",
+    "keep-previous": "^9.5 || ^10",
+    "widest": "^9.5 || ^10"
+  },
   "minors": {
     "10.0": {
       "latest": "10.0.11",
@@ -160,7 +170,7 @@
       "checked_at": "2026-10-04"
     },
     "10.6": {
-      "latest": "10.6.19",
+      "latest": "10.6.23",
       "released": "2025-12-17",
       "php_min": "8.1",
       "php_recommended": "8.4",
@@ -181,10 +191,10 @@
       "phpstan_constraint": "^1.12.4",
       "phpstan_drupal_constraint": "^1.2.12",
       "polyfills": [],
-      "src": "https://git.drupalcode.org/project/drupal/-/raw/10.6.19/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
+      "src": "https://git.drupalcode.org/project/drupal/-/raw/10.6.23/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
       "php_src": "https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)",
       "verified": true,
-      "checked_at": "2026-10-18"
+      "checked_at": "2026-12-12"
     }
   },
   "removed_extensions": [
@@ -522,7 +532,7 @@
     {
       "id": "deprecated-and-obsolete",
       "url": "https://www.drupal.org/api-d7/node.json?nid=3223395",
-      "changed": "2026-09-21",
+      "changed": "2026-11-28",
       "fields": [
         "removed_extensions"
       ]

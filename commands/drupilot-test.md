@@ -1,24 +1,32 @@
 ---
-description: Discover, adapt to Drupal 11, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 11. Never silences failures.
+description: Discover, adapt to the target Drupal, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 10, 11 or 12. Never silences failures.
 argument-hint: "[module-or-theme-path]"
+arguments: [subject]
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill
 ---
 
-# /drupilot-test — adapt and run the test suite on Drupal 11
+# /drupilot-test — adapt and run the test suite on the target Drupal
 
-Goal: every applicable existing test passes on Drupal 11. Discover the tests,
-adapt them to D11 (namespaces, deprecated test APIs, traits, PHPUnit 10/11), run
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+Goal: every applicable existing test passes on the target Drupal. Discover the tests,
+adapt them to it (namespaces, deprecated test APIs, traits, PHPUnit 9.6 on Drupal 10, 11 on 11, 12 on 12), run
 all four groups inside DDEV (with Selenium for the JavaScript group), and iterate
 until the suite is green. In Phase 2 also add missing tests for maximum coverage.
 
-Subject path argument: `$1` (fallback: the current working directory).
+Subject path argument: `$subject` (fallback: the current working directory).
 
 ## Step 0 — Gate (profile `test`)
 
 Tests run inside DDEV, so this gates on Docker (daemon up) + DDEV.
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile test --subject "$1" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile test --subject "$subject" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
 ```
 
 If it exits `2`, show the report, route the user to `/drupilot-doctor` (and
@@ -29,7 +37,7 @@ Verify the DDEV environment is actually up for this project:
 !bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; \
   R="$(find_drupal_root "${1:-$PWD}" 2>/dev/null || true)"; \
   if ddev_running "$R"; then echo "ddev=up root=$R"; else echo "ddev=down root=${R:-<none>}"; fi' \
-  -- "$1"
+  -- "$subject"
 ```
 
 If DDEV is down, tell the user to run `/drupilot-setup` (or `ddev start`) and stop.
@@ -37,7 +45,7 @@ If DDEV is down, tell the user to run `/drupilot-setup` (or `ddev start`) and st
 ## Step 1 — Discover and classify the tests
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/discover-tests.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/discover-tests.sh" --subject "$subject" --json
 ```
 
 This classifies the test classes under
@@ -48,7 +56,7 @@ the file list, plus `legacy`: test classes in a SimpleTest-era location
 how) and discover again. The counts include the submodules' tests
 (`modules/<sub>/tests/src/...`). If there are zero tests, say so: there is
 nothing to run in Phase 1 (and Phase 2 is where new tests get authored); run
-the install smoke instead (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/install-smoke.sh" --subject "$1" --json`:
+the install smoke instead (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/install-smoke.sh" --subject "$subject" --json`:
 the subject installs, serves its pages and uninstalls; install evidence, not a
 verdict, the skill says how to read it). Report the breakdown.
 
@@ -61,12 +69,12 @@ Then delegate the iterate-to-green loop to the **drupal-test-engineer** subagent
 (via the Task tool, in the foreground: wait for its result). It is the specialist in PHPUnit / DDEV / Selenium and owns
 the adapt-run-fix cycle.
 
-## Step 3 — Adapt the tests to Drupal 11
+## Step 3 — Adapt the tests to the target Drupal
 
-Before running, adapt the discovered tests for D11 (the skill lists the specifics):
+Before running, adapt the discovered tests for the target (the skill lists the specifics):
 
 - Update namespaces and base classes that moved or were deprecated.
-- Replace deprecated test APIs / traits with their D11 equivalents.
+- Replace deprecated test APIs / traits with their current equivalents.
 - Align with PHPUnit 10/11 (data providers, attributes vs annotations, setUp
   signatures, deprecated assertions).
 - For FunctionalJavascript, ensure the Mink/WebDriver wiring matches the
@@ -99,10 +107,10 @@ Run the groups in increasing cost order, surfacing real failures. The runner use
 Selenium is present.
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type unit
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type kernel
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type functional
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type js
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type unit
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type kernel
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type functional
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type js
 ```
 
 For each failure, read the actual PHPUnit output, fix the root cause (test or, if
@@ -145,7 +153,7 @@ bed's own PHP), run the Unit and Kernel groups again on that PHP once they pass 
 the bed's:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type all --leg PHP_LOW
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type all --leg PHP_LOW
 ```
 
 It uses that PHP's binary in the DDEV web container and needs no restart. A plan
@@ -166,7 +174,7 @@ When the suite is green, report coverage. In a Phase 2 context, first add tests
 for any uncovered behavior, then measure:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$1" --type all --coverage
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "$subject" --type all --coverage
 ```
 
 **Every new test carries a negative control.** Before a test you added counts,
@@ -178,7 +186,7 @@ a minimal mutation of the covered code saved as
 `<drupal_root>/.drupilot/negative-controls/<test>.patch` otherwise:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/negative-control.sh" --subject "$1" \
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/negative-control.sh" --subject "$subject" \
   --type kernel --filter testFoo --mutation-patch "<patch>" --label "<what it guards>" --json
 ```
 
@@ -188,7 +196,7 @@ blocked. Tests under `tests/` are never mutated, and adapted existing tests are
 exempt (their intent is unchanged). The control never touches `last-test.json`.
 If a control was killed before it could restore the code (SIGKILL, a Bash-tool
 timeout), the next control refuses to start: run `negative-control.sh --subject
-"$1" --recover` first, which restores each file from the backup manifest while
+"$subject" --recover` first, which restores each file from the backup manifest while
 it still holds the recorded mutation.
 
 ## Step 6 — Refresh the port's artifacts
@@ -198,7 +206,7 @@ stage adapted the tests. Once the suite has run, bring them up to the module as
 it is now:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/refresh-artifacts.sh" --subject "$1" --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/refresh-artifacts.sh" --subject "$subject" --json
 ```
 
 It re-runs the core matrix when `core-matrix.json` is of other sources,

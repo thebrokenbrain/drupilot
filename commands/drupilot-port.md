@@ -1,20 +1,29 @@
 ---
-description: Phase 1 minimal port of a Drupal 9/10 module/theme to Drupal 11 — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on D11 with its original behavior intact, without architectural refactoring.
+description: Phase 1 minimal port of a module/theme to the target Drupal (10, 11 or 12) — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on a newer Drupal with its original behavior intact, without architectural refactoring.
 argument-hint: "[module-or-theme-path] [--php X.Y]"
+arguments: [subject]
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
 # /drupilot-port — Phase 1: minimal compatibility port
 
-Goal: make the subject **work on Drupal 11 while preserving its original
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+Goal: make the subject **work on the target Drupal while preserving its original
 functionality**, with the *minimum* changes. This is **not** a refactor — no
 architecture changes, no API modernization for its own sake. Anything beyond
 mechanical compatibility is explicitly deferred to Phase 2 (`/drupilot-refactor`).
 
 Subject path argument: the first argument of `$ARGUMENTS` that is neither a flag
 nor a flag's value (`--php 8.4`), when it is a directory; else the current
-working directory. When it is not `$1` (`/drupilot-port --php 8.4 <path>`, or no
-path), use that path wherever `$1` appears below. A `--php X.Y` in `$ARGUMENTS` names the PHP target the port expects. The
+working directory. The commands below are filled in with the first argument
+("$subject"): when that is not the subject (`/drupilot-port --php 8.4 <path>`) or
+is empty, put the subject's path in its place. A `--php X.Y` in `$ARGUMENTS` names the PHP target the port expects. The
 setup froze it in the plan, and the port never changes it: once the Drupal root is
 known, read the frozen value with
 `bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR=<drupal_root> plan_get .php.final'`.
@@ -43,7 +52,7 @@ that is not logged is a defect: the report would show the tool's output as kept.
 ## Step 0 — Gate (profile `analyze`)
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$1" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$subject" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
 ```
 
 If it exits `2`, show the report, point to `/drupilot-doctor`, and STOP with no
@@ -68,7 +77,7 @@ tell the user to run `/drupilot-setup` first and stop.
   echo "use_digests=$(config_get DRUPILOT_USE_DIGESTS_RULES true)"; \
   echo "digests_ref=$(config_get DRUPILOT_DIGESTS_REF main)"; \
   echo "generate_rules=$(config_get DRUPILOT_GENERATE_RULES ask)"' \
-  -- "$1"
+  -- "$subject"
 ```
 
 If a cached `viability-report.md` exists for this project, read it first
@@ -77,13 +86,12 @@ If a cached `viability-report.md` exists for this project, read it first
 you can show the consequences:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/core-strategy.sh" --subject "$1" --phase port --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/core-strategy.sh" --subject "$subject" --phase port --json
 ```
 
-`core-strategy.sh` answers for Drupal 11 only. When `target_major` above is not
-11 (a preview port to a pre-release such as Drupal 12), ignore its range,
-`require_php` and `verify_cores`: the plan decides the range (for Drupal 12,
-`^11.3 || ^12` by default, `^12` with `DRUPILOT_CORE_TARGET_STRATEGY=target-only`).
+It answers for the target major T (`target_major` above; P below is the major before
+it, 10 for Drupal 11). For T 11 its `strategy` carries the 0.9 names (`keep-d10`,
+`d11-only`), for another T the 1.0 ones (`keep-previous`, `target-only`).
 
 **Decision point — let the developer own the core target (G4/G5).** This is one
 of the most consequential choices in the port, so surface it as a tab with
@@ -92,13 +100,10 @@ of the most consequential choices in the port, so surface it as a tab with
 pinned, or the setup's draft plan pinned an explicit range (`draft_range` above
 starts with `explicit`: a `DRUPILOT_DRUPAL_TARGET` such as `^10.3 || ^11`, ADR
 0021): then the range is that one, there is no tab, and the final plan below
-takes it with `--range`. There is no tab either when `target_major` is not 11
-(the options below are Drupal 11's): resolve the final plan without
-`DRUPILOT_CORE_TARGET_STRATEGY` (the script reads the setting), persist nothing,
-and report the plan's range. A pre-answer comes first, also in an autonomous run:
+takes it with `--range`. A pre-answer comes first, also in an autonomous run:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key CORE_TARGET --subject "$1" --persist --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key CORE_TARGET --subject "$subject" --persist --json
 ```
 
 When its `value` is not null (`auto` / `keep-d10` / `d11-only` / `widest`: for
@@ -111,19 +116,22 @@ line (if `env_override` lists the strategy, the environment variable wins). When
 recommendation the first/default option**, and show the consequence of each from
 the JSON (`recommended_core_version_requirement`, `require_php`, `version_bump`):
 
-- **Keep Drupal 10 + 11** (`^10 || ^11`, or `^10.N || ^11` when the module
-  already declares a minor floor, its code uses a plugin attribute class that
-  only exists from 10.N, or the port replaces an API whose replacement only
-  exists from 10.N, such as `format_size()`: the helper never lowers that floor) — widest support; declares a
-  `require.php` floor (`<require_php>`); Drupal 10 compatibility is
-  *declared* until Step 7b checks it statically on a Drupal 10 core (first run
-  builds a cached reference core: ~200 MB, needs network).
-- **Drupal 11 only** (`^11`) — simplest; no `require.php`; drops D10 (a **major**
-  version bump if it was supported).
+- **Keep Drupal P + T** (`^10 || ^11` for T 11, `^11.4 || ^12` for T 12, `^9.5 ||
+  ^10` for T 10; `^P.N || ^T` when the module already declares a higher minor floor,
+  its code uses a plugin attribute class that only exists from P.N, or the port
+  replaces an API whose replacement only exists from P.N, such as `format_size()` from 10.2: the
+  helper never lowers that floor) — widest support; declares a `require.php` floor
+  (`<require_php>`); Drupal P compatibility is *declared* until Step 7b checks it
+  statically on a Drupal P core (first run builds a cached reference core: ~200 MB,
+  needs network). A Drupal 9 half is never checked (the toolchain starts at Drupal
+  10): it stays declared. When P is end of life (10 for T 11), say so.
+- **Drupal T only** (`^T`) — simplest; drops Drupal P (a **major** version bump if
+  it was supported).
 - **Let drupilot decide** — apply the helper's `strategy` verdict as-is.
 
 Persist the answer so later runs don't re-ask: write the chosen strategy with
-`prefs_set DRUPILOT_CORE_TARGET_STRATEGY <auto|keep-d10|d11-only>`, run with
+`prefs_set DRUPILOT_CORE_TARGET_STRATEGY <auto|keep-d10|d11-only>` (for a T other
+than 11, `auto|keep-previous|target-only`), run with
 `DRUPILOT_PROJECT_DIR=<drupal_root>` so it lands in the test-bed root's
 `.drupilot.json` (env still wins). `run-rector.sh` reads it there to set Rector's
 PHP floor, so a choice that is not persisted ports to the floor of `auto`.
@@ -133,14 +141,14 @@ a draft plan in the root's lock; the port resolves the final one over it with
 the answered strategy (add `--auto` in an autonomous run):
 
 ```bash
-DRUPILOT_CORE_TARGET_STRATEGY=<auto|keep-d10|d11-only> bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$1" --phase final --root "<drupal_root>" --freeze --json
+DRUPILOT_CORE_TARGET_STRATEGY=<the answered strategy> bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$subject" --phase final --root "<drupal_root>" --freeze --json
 ```
 
 With an explicit draft range (`draft_range` starts with `explicit`), pass that
 range instead of a strategy, so the final plan keeps it:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$1" --phase final --range "<the draft_range constraint>" --root "<drupal_root>" --freeze --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$subject" --phase final --range "<the draft_range constraint>" --root "<drupal_root>" --freeze --json
 ```
 
 - **Exit 0**: the final plan is frozen; it may add hops or raise the core floor
@@ -191,6 +199,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/tests/run-phpunit.sh" --subject "<subject>" 
 
 It writes `test-baseline.json` in the state dir (never `last-test.json`) and
 exits `0` even when the suite is red. Skip it when the subject ships no tests.
+Run it also when a baseline exists: one taken on this same code before the site's
+core update is kept ("Kept the baseline taken on Drupal X"), and what the update
+broke then counts as a regression.
 When it exits `2` (DDEV down, PHPUnit not installed — the port only gates
 `analyze`), say that no baseline could be taken and continue: the port never
 blocks on it, but every later failure will then count as a regression. Re-taking
@@ -242,18 +253,20 @@ reads for the manifest's `rector_rules` (Step 9). Undo or rewrite any applied hu
 
 ```bash
 # Review what it would change:
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$1"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$subject"
 # Then apply it as the pipeline's upgrade stage (ADR 0028): the official pass,
 # the extraction and the deterministic codemods, with a checkpoint first:
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/pipeline.sh" --subject "$1" --stages upgrade --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/pipeline.sh" --subject "$subject" --stages upgrade --json
 ```
 
 `pipeline.sh` needs the module in a git repository (its checkpoints are refs
 under `refs/drupilot/stages/`; the real index and HEAD are never touched).
-Without one, apply with `run-rector.sh --subject "$1" --apply` as before. A
-plan with no hop (a same-major port) runs the stage too: Rector has no Drupal
-set then and applies the PHP floor's sets and the compat pass, and the codemods
-run. Its exit 3
+Without one, apply with `run-rector.sh --subject "$subject" --apply` as before. A
+plan with no hop (a same-major port: 11.4 to 11.5) runs the stage too: Rector gets
+the sets of the older majors and those of T up to the declared floor's minor, the
+PHP floor's sets and the compat pass, and the codemods run. What a later minor
+deprecated still works on all of T: it is listed as a soft deprecation, and a
+raised floor (`--range '^11.5'` in the final plan) fixes it. Its exit 3
 means the stage failed and the tree is back at its checkpoint:
 `<state_dir>/stages.json` and `<state_dir>/upgrade-rector.json` (the Rector
 `--json`) say why.
@@ -290,9 +303,9 @@ they decide.
 
 ```bash
 # Dry-run first (clones/updates the digests cache, checks out DRUPILOT_DIGESTS_REF):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$1" --digests
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$subject" --digests
 # Structured view of what it would touch (pass2 = digests):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$1" --digests --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$subject" --digests --json
 ```
 
 **A pre-answer first.** When the `DIGESTS_RULES` pre-answer of the decision
@@ -312,7 +325,7 @@ and apply. Otherwise review only the pending rules, as below, and record each
 answer before applying:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...> --reason "<why the rejected ones are left out>"
 ```
 
 (an autonomous run records its safe default the same way, with `--auto`:
@@ -335,7 +348,7 @@ applying it silently raises the effective `core_version_requirement`. Present th
 review and a tab with **AskUserQuestion** (header "Digests rules", default
 "Review and pick") — skip it only in an autonomous run, where the safe default is
 to **skip** flagged rules. A pre-answer skips the tab, also in an autonomous
-run: when `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key DIGESTS_RULES --subject "$1" --json`
+run: when `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key DIGESTS_RULES --subject "$subject" --json`
 returns a `value`, `apply-unflagged` applies every unflagged rule and `skip`
 applies nothing (say so in one line). The per-rule review cannot be pre-answered.
 
@@ -352,7 +365,7 @@ disliked digests pass can be dropped cleanly. **Never normalize `--no-verify`:**
 check the repository's git hooks first —
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/git-hooks.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/git-hooks.sh" --subject "$subject" --json
 ```
 
 — and when it reports hooks, commit normally and let them run (a longer Bash
@@ -364,7 +377,7 @@ developer to confirm); `--run-equivalents` keeps the substitution in
 with `make-patch.sh --local` instead. Then apply the accepted subset:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$1" --digests --apply
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-rector.sh" --subject "$subject" --digests --apply
 ```
 
 **Exit 4 means only the digests pass crashed or was refused** (`status: "partial"`, `digests_status: "error"` with `--json`): the official result stands, the toolchain is fine — do **not** reinstall it. A refusal's message names its remedy (a new dry-run and the pending verdicts; an `all.php` drupilot cannot read whole; a frozen `implemented-digests.yml` it cannot read again). A crash (e.g. a broken upstream rule file): pin a known-good digests commit (`--digests-ref <sha>` / `DRUPILOT_DIGESTS_REF`) or skip the layer (`DRUPILOT_USE_DIGESTS_RULES=false`); the broken SHA is never frozen in the lockfile.
@@ -399,8 +412,8 @@ Apply only the mechanical compatibility edits, preserving behavior:
   changes, then apply (substitute the requirement):
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/set-core-requirement.sh" --subject "$1" --requirement '<range.constraint>' --dry-run --json
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/set-core-requirement.sh" --subject "$1" --requirement '<range.constraint>' --json
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/set-core-requirement.sh" --subject "$subject" --requirement '<range.constraint>' --dry-run --json
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/set-core-requirement.sh" --subject "$subject" --requirement '<range.constraint>' --json
   ```
 
   A missing `core_version_requirement` is blocking — the helper adds it. When the
@@ -409,7 +422,8 @@ Apply only the mechanical compatibility edits, preserving behavior:
   value, so a D10 + low-PHP site is blocked at install, not at runtime.
 - **Twig 3**: replace removed filters/functions and `{% spaceless %}` with their
   mechanical equivalents (whitespace control `{%- -%}` / `{{- -}}` for
-  `spaceless`, never the `spaceless` filter, deprecated since Twig 3.12; `~`
+  `spaceless`, never the `spaceless` filter, deprecated since Twig 3.12 — but
+  leave an existing `{% apply spaceless %}` alone, it works on Drupal 11 and 12; `~`
   handling) only where the change is unambiguous.
 - **CKEditor 5 / jQuery UI**: adjust libraries/usages where the migration is
   mechanical; if it requires real rework, **defer it to Phase 2** and record it.
@@ -424,12 +438,12 @@ what the optional pass would touch (read-only dry run, keep mode, limited to
 attribute classes that exist on Drupal 10.3 so Drupal 10 stays reachable):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$1" --mode keep --max-since 10.3 --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$subject" --mode keep --max-since 10.3 --json
 ```
 
 If it reports `changed_files` > 0 **and the run is not autonomous**, ask with
 **AskUserQuestion** (header "Plugin attributes"; default **Skip**), unless
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key PORT_ATTRIBUTES --subject "$1" --json`
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key PORT_ATTRIBUTES --subject "$subject" --json`
 returns a `value` (`skip` / `add`, also honored in an autonomous run): then act
 on it without the tab and say so in one line.
 
@@ -447,7 +461,7 @@ Strip mode (removing the annotations) is never offered in Phase 1. An autonomous
 run skips this step. On **Add attributes**, apply and raise the floor explicitly:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$1" --mode keep --max-since 10.3 --raise-floor --apply --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$subject" --mode keep --max-since 10.3 --raise-floor --apply --json
 ```
 
 Then mirror the new floor in `composer.json` (`require.drupal/core`) when the
@@ -471,18 +485,18 @@ deprecations.
 # the diff minimal: untouched files are reported, never reformatted), then check
 # what remains (uses the subject's own PHPCS ruleset when it ships one; the log
 # says which ruleset was used):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpcs.sh" --subject "$1" --fix --fix-scope changed
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpcs.sh" --subject "$subject" --fix --fix-scope changed
 # Deprecation-level static analysis (DRUPILOT_PHPSTAN_LEVEL, default 2):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$1"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$subject"
 # Deterministic port-safety checks (gate):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/check-port-safety.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/check-port-safety.sh" --subject "$subject" --json
 # Core signature changes vs the declared core floor (gate):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/scan-signature-changes.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/scan-signature-changes.sh" --subject "$subject" --json
 # Pre-existing metadata hygiene (report only; refreshes the port report's table,
 # and submodule-core-req must show no warning after Step 6):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/lint-extension-metadata.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/lint-extension-metadata.sh" --subject "$subject" --json
 # Hard vs soft deprecations under DRUPILOT_SOFT_DEPRECATIONS (gate: blocking == 0):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$1" --json | bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/classify-deprecations.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$subject" --json | bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/classify-deprecations.sh" --subject "$subject" --json
 ```
 
 **What "blocking" means — the soft-deprecation policy.** `classify-deprecations.sh`
@@ -541,50 +555,51 @@ re-run. Warnings (a method that silently becomes an override of core, a call to
 an API newer than the floor) are decided and listed in the report; `info`
 findings need no change. Tee the human output into `<state_dir>/change-log.txt`.
 
-## Step 7b — Core matrix: verify every declared core (when `^10` is kept)
+## Step 7b — Core matrix: verify every declared core (when the previous major is kept)
 
-The validate loop only ever sees the Drupal 11 test-bed. When the requirement set
-in Step 6 still admits Drupal 10 (`verify_cores` in the Step 1 JSON has a `10…`
-leg), the plan's target major is 11 (`target_major`; a preview's range keeps no
-Drupal 10, and its Drupal 11 half stays declared, not verified) and
-`DRUPILOT_VERIFY_CORES` is not `off`, verify it statically on a real
-Drupal 10 core once the loop is clean (see the `minimal-port` skill §6a):
+The validate loop only ever sees the test-bed of the target T. When the requirement
+set in Step 6 still admits the major before it, P (`verify_cores` in the Step 1 JSON
+has a leg of P: 10 for T 11, 11 for T 12; none for T 10, whose Drupal 9 half stays
+declared) and `DRUPILOT_VERIFY_CORES` is not `off`, verify it statically on a real
+Drupal P core once the loop is clean (see the `minimal-port` skill §6a):
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/verify-core-matrix.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/verify-core-matrix.sh" --subject "$subject" --json
 ```
 
 It runs the same PHPStan (the test-bed's exact phpstan-drupal toolchain) and
 `php -l` on a cached reference core per extra leg (built once via `ddev exec
 composer` in `<drupal_root>/.drupilot/cores/`, frozen in the lockfile), and lints
-on the leg's lowest PHP (Drupal 10's own minimum or the `require.php` floor) in a
-`php:X.Y-cli` container. Only errors the Drupal 11 baseline does not have count;
+on the leg's lowest PHP (Drupal P's own minimum or the `require.php` floor) in a
+`php:X.Y-cli` container. Only errors the test-bed baseline does not have count;
 deprecations, missing contrib dependencies (sandbox), tests-only typing
 differences, phpstan-drupal advisory rules and runtime-tolerated findings (more
 arguments than an older core's method takes; the result of a newer core's
 `: void` method used) never fail a leg. A baseline leg that cannot be analysed
 makes the other legs `skipped` (declared-not-verified), never `failed`.
 
-- **Exit 3 (`verdict: fail`)** — a real Drupal 10 incompatibility (e.g. an
+- **Exit 3 (`verdict: fail`)** — a real incompatibility on one of the cores (e.g. an
   `#[\Override]` on `buildRevisionCacheId()`, which only 11.3+ core declares; a
   class only Drupal 11 ships; a PHP 8.2+ construct under a `>=8.1` floor).
   **Decision point** — AskUserQuestion (header "Drupal 10 check"), skipped in an
   autonomous run (safe default: fix the code; if that is not mechanical, recommend
-  `^11` in the report): **Fix the code (keep `^10 || ^11`)** (default) · **Raise
-  the floor** (e.g. `^10.3 || ^11`) · **Drop to `^11`** (persist with
-  `prefs_set DRUPILOT_CORE_TARGET_STRATEGY d11-only`) · **Keep it
+  `^T` in the report): **Fix the code (keep the range)** (default) · **Raise
+  the floor** (e.g. `^10.3 || ^11`) · **Drop to `^T`** (persist with
+  `prefs_set DRUPILOT_CORE_TARGET_STRATEGY d11-only`, `target-only` for a T other
+  than 11) · **Keep it
   declared-not-verified** (recorded in the report). Re-run the matrix after a fix.
   A pre-answer replaces the tab, also in an autonomous run: when
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key D10_CHECK --subject "$1" --persist --json`
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key D10_CHECK --subject "$subject" --persist --json`
   returns a `value` (`fix` / `raise-floor` / `d11-only` / `declared`), act on that
   option (`d11-only` is already persisted) and say so in one line.
 - **`d10_support: verified-static`** — report it as a static verification
-  (PHPStan + `php -l` on Drupal 10.x.y, including the declared floor minor); the
+  (PHPStan + `php -l` on Drupal P.x.y, including the declared floor minor; the
+  `d10_*` keys keep their 0.9 names and are about P, `prev_major`); the
   runtime is not exercised there.
-- **`d10_support: verified-static-above-floor`** — clean, but only on a 10.x
-  newer than the declared floor (`d10_floor`; a `^10` leg resolves to the newest
-  10.x). Report that the floor itself was not checked: an API added after it
-  would still fatal there. Offer `verify-core-matrix.sh --cores <floor>,11`, or
+- **`d10_support: verified-static-above-floor`** — clean, but only on a P.x
+  newer than the declared floor (`d10_floor`; a `^P` leg resolves to the newest
+  P.x). Report that the floor itself was not checked: an API added after it
+  would still fatal there. Offer `verify-core-matrix.sh --cores <floor>,<T>`, or
   raising the floor to the checked minor.
 - **A skipped leg** (network unavailable, a core that cannot install on the
   container PHP) — exit 0; `d10_support` stays `declared-not-verified`. Never
@@ -599,7 +614,7 @@ be under git version control; if it is not, the script warns and skips without
 breaking the flow.
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/make-patch.sh" --local --subject "$1"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/make-patch.sh" --local --subject "$subject"
 ```
 
 It writes `MODULE-port-to-drupal-11.patch` next to the module (diff scoped to the
@@ -629,7 +644,7 @@ autonomous**, ask with **AskUserQuestion** (multiSelect, header "Learn"; every
 proposed pattern pre-selected, plus "None"): which ones to record. In an
 autonomous run, record only those whose detector you checked, and list the ids
 in the summary for review. A pre-answer replaces the tab: when
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key LEARN --subject "$1" --json` returns
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key LEARN --subject "$subject" --json` returns
 `all`, record every proposed pattern whose detector you checked against the
 pre-port code; `none` records nothing. Record each:
 
@@ -729,7 +744,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/extract.sh" --subject <path> --stage vali
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/normalize-findings.sh" --subject <path> --stage validate
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/classify.sh" --subject <path>
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/manifest.sh" --subject <path> --phase port --rationale <state_dir>/rationale.json --json
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-report.sh" --subject "$1" --manifest "<state_dir>/port-manifest.json" --changes-log "<state_dir>/change-log.txt"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-report.sh" --subject "$subject" --manifest "<state_dir>/port-manifest.json" --changes-log "<state_dir>/change-log.txt"
 ```
 
 (Leave `--rationale` out when no item needs one; an earlier rationale is kept for
@@ -758,6 +773,8 @@ there is enough. Given the manifest, it also records the **ported** stage in the
 subject's `state.json` (the per-module registry), so `/drupilot-status` and the
 router move past `/drupilot-port`. `SendUserFile` it so it surfaces as a deliverable. The
 report still renders from partial data, and never invents a value.
+When it has a "What Drupal N will remove" section, name those modules, themes
+and libraries in your final summary, in one line: nothing to do in this port.
 It also refreshes `port-summary.json` beside the report: the versioned machine
 summary (`scripts/analysis/port-summary.sh --subject <dir> --json`: status,
 effort, files changed, Rector rules, reverted rules, manual fixes, preservation,
@@ -770,7 +787,7 @@ Phase 1 is done. **Unless the run is autonomous** (`DRUPILOT_AUTONOMOUS=true` �
 then just print the recommendation and stop, doing nothing outward-facing), put
 the developer back in control with an **AskUserQuestion** fork (header "Next
 step", default = the recommended option). A pre-answer replaces the tab: when
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key NEXT_STEP --subject "$1" --json` returns
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key NEXT_STEP --subject "$subject" --json` returns
 a `value`, route to it (`test` → `/drupilot-test`, `patch` → `/drupilot-patch`
 local patch, `refactor` → `/drupilot-refactor`, `done` → stop) and say so in one
 line. Contributing and the issue-comment patch are never pre-answered. Offer the
@@ -788,4 +805,4 @@ relevant subset of:
 - **Done for now** — stop here.
 
 Act on the chosen option (route to the matching command). Phase 1 keeps behavior
-identical and D11-compatible. When in doubt, defer rather than refactor.
+identical and compatible with the target. When in doubt, defer rather than refactor.

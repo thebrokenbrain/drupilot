@@ -1,6 +1,6 @@
 # 0015 — How a test-bed finds its toolchain cell, and how a 0.9 lock is read
 
-- **Status:** accepted
+- **Status:** accepted; extended to cells of a core minor by [ADR 0034](0034-drupal-12-and-10-targets.md)
 - **Date:** 2026-10-04
 - **Decided by:** the 1.0 working session (R-AUTO-3), during M2 (T-M2-10, T-M2-11)
 

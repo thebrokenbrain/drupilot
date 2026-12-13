@@ -57,8 +57,8 @@
 #   --subject DIR     Read core_version_requirement from DIR's info.yml.
 #   --core-req STR    The declared core range (overrides --subject).
 #   --core-floor X.Y  The lowest core kept (overrides the range's floor).
-#   --target-major N  Drupal major the port targets (default: the highest major
-#                     in DRUPILOT_DRUPAL_TARGET, '^11' -> 11).
+#   --target-major N  Drupal major the port targets (default: the target of
+#                     the subject's project, subject_target_major).
 #   --policy P        Override DRUPILOT_SOFT_DEPRECATIONS for this run.
 #   --phase P         port (default) or refactor.
 #   --json            Emit the classification JSON on STDOUT:
@@ -144,19 +144,9 @@ else
   fi
 fi
 
-# --- Target major: --target-major > highest major in DRUPILOT_DRUPAL_TARGET ----
+# --- Target major: --target-major > the subject's target (subject_target_major) --
 if [[ -z "$TARGET_MAJOR" ]]; then
-  TARGET_MAJOR="$(config_get DRUPILOT_DRUPAL_TARGET "^11" | tr -d "\"'" | tr '|' '\n' | awk '
-    { n = split($0, parts, /[[:space:],]+/)
-      for (i = 1; i <= n; i++) {
-        p = parts[i]
-        if (p == "" || p ~ /^(<|!=)/) continue
-        sub(/^(\^|~|>=|>|==|=|v)+/, "", p)
-        if (p !~ /^[0-9]+/) continue
-        split(p, v, "."); if (v[1] + 0 > best) best = v[1] + 0
-        break } }
-    END { if (best > 0) print best }')"
-  [[ -n "$TARGET_MAJOR" ]] || TARGET_MAJOR="11"
+  TARGET_MAJOR="$(subject_target_major "${SUBJECT:-$PWD}")"
 fi
 
 # --- Core range / floor -----------------------------------------------------

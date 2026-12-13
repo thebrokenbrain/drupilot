@@ -4,6 +4,7 @@
 # nothing for a root drupilot did not create.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
+export DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports (the default is 12, ADR 0034)
 mkdir -p "$T_TMP/loose" "$T_TMP/site/web/core/lib" "$T_TMP/site/web/modules/custom"
 cp -R "$T_REPO/tests/fixtures/legacy_widgets" "$T_TMP/loose/"
 printf '{"name":"x/site"}\n' > "$T_TMP/site/composer.json"

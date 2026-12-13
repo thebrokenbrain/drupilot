@@ -16,7 +16,8 @@ to when the span did not run (AR-26).
 `plan show` prints the upgrade plan of the subject: the plan frozen in its
 Drupal root's lock when it is the subject's (plan_for_subject), else a fresh
 draft from scripts/analysis/upgrade-path.sh (nothing is written). Without a
-subject or a plan (the resolver refuses), it says so in one line. Read-only.
+subject or a plan (the resolver refuses: with its reason), it says so in one
+line. Read-only.
 
 Usage:
   drupilot.sh plan show [--subject DIR] [--root DIR] [--json]
@@ -167,6 +168,9 @@ codemod > ai-templated > ai-free > test-adapt > human > deferred.
                 files are not read: every applied action counts as in
                 effect.)
   ai-free       an analysis error or deprecation no recipe matches
+                (advisory PHPStan rules, which ask for a change no Drupal
+                version requires, never make an item block:
+                PHPSTAN_ADVISORY_RULES_ERE)
   human         a catalog finding no recipe matches; the PHP window's are
                 too, with a reason: removed-in-target-php (a construct
                 php-target.sh finds removed, or syntax a php -l leg rejects
@@ -525,9 +529,12 @@ only narrates it.
                  or anchors unavailable, never counts as covered), plus the
                  signature and port-safety findings of severity error, and
                  PHPStan's class.notFound outside tests/ for a class of
-                 Symfony or Drupal\Core / Drupal\Component: the bed always
-                 has them, so the class was removed (training run module
-                 13, log_entity: Symfony\Component\EventDispatcher\Event)
+                 Symfony, Drupal\Core / Drupal\Component or a module or
+                 theme of the bed's core: the bed always has them, so the
+                 class was removed or moved (training run module 13,
+                 log_entity: Symfony\Component\EventDispatcher\Event), and
+                 its arguments.count there with too few arguments for a
+                 callee of that core (a constructor that gained one)
                  (manual_items, each with its occurrences)
   hard_breaks    the categories of config/catalog/hard-breaks.json with at
                  least one matching file of the subject, plus the detectors
@@ -552,7 +559,9 @@ hard-break files, the hygiene totals, findings_hash, worklist_hash and
 subject_digest; its time under meta) to the subject's hidden state dir,
 renders viability-report.md from templates/viability-report.md.tmpl into
 the visible .drupilot/ dir, and records the assessed stage with its effort.
-Next-major findings never count (X18). The settings are read from the
+Next-major findings never count (X18); next_major lists what the major
+after the target removes from core that the code still uses (absent when
+nothing). The settings are read from the
 subject's Drupal root (DRUPILOT_PROJECT_DIR), wherever it is run from. When
 Rector, PHPStan, the port-safety checks or the signature scan gave no
 verdict (findings.json tools: failed or missing), the verdict is
@@ -694,6 +703,16 @@ Checks (--checks selects a subset; default all):
                      6): dispatch(object $event, ?string $eventName) then
                      throws a TypeError (training run module 13, log_entity:
                      its login hooks). An error: swap the two arguments.
+  hook-not-collected A procedural hook ("Implements hook_NAME()") in a file
+                     core stops reading for hooks from the check's
+                     removed_in (12.0.0): anything but <module>.module,
+                     .profile, .install or <theme>.theme, so also the
+                     <module>.views.inc and .tokens.inc that
+                     hook_hook_info() used to declare; and hook_hook_info()
+                     and hook_module_implements_alter(), which nothing
+                     calls from there. On when the range or the target
+                     admits that major. An error: the hook would stop
+                     running silently; move it into the .module file.
 
 Diff-aware: when the subject is tracked by git, every finding is attributed —
 "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -795,8 +814,8 @@ Usage:
   --subject DIR     Read core_version_requirement from DIR's info.yml.
   --core-req STR    The declared core range (overrides --subject).
   --core-floor X.Y  The lowest core kept (overrides the range's floor).
-  --target-major N  Drupal major the port targets (default: the highest major
-                    in DRUPILOT_DRUPAL_TARGET, '^11' -> 11).
+  --target-major N  Drupal major the port targets (default: the target of
+                    the subject's project, subject_target_major).
   --policy P        Override DRUPILOT_SOFT_DEPRECATIONS for this run.
   --phase P         port (default) or refactor.
   --json            Emit the classification JSON on STDOUT:
@@ -930,9 +949,10 @@ DET-1 refusal (an unplanned host run, a Rector the lock does not pin).
 
 ```text
 drupilot — scripts/analysis/core-strategy.sh
-Recommend the Drupal core compatibility target for a module/theme port:
-whether to declare `core_version_requirement: ^11` (Drupal 11 only) or
-`^10 || ^11` (keep Drupal 10), the composer `drupal/core` constraint, the
+Recommend the Drupal core compatibility target for a module/theme port to the
+target major T (subject_target_major): whether to declare
+`core_version_requirement: ^11` (T only) or `^10 || ^11` (keep the previous
+major; the ranges are config/targets/<T>.json default_ranges), the composer `drupal/core` constraint, the
 composer `require.php` that choice implies, and the SemVer version bump it
 warrants — with a human-readable rationale.
 
@@ -1009,7 +1029,7 @@ symmetric questions at once:
      can genuinely support a D10 + PHP 8.1 site; if it uses 8.2/8.3 constructs
      it cannot.
   2. TARGET COMPATIBILITY (look up) — whether the code is compatible with the
-     Drupal 11 PHP target (DRUPILOT_PHP_TARGET, default 8.3). If the floor is
+     PHP target (resolve_php_target). If the floor is
      ABOVE the target (e.g. the code uses an 8.4 construct while the target is
      8.3), the code is NOT compatible with the target: `target_compatible` is
      false and the caller must raise the target or remove the construct.
@@ -1143,11 +1163,14 @@ needs a new dry-run first.
 Usage:
   digests-decisions.sh --subject DIR --list [--json]
   digests-decisions.sh --subject DIR [--accept R[,R...]]... [--reject R[,R...]]...
-                       [--auto] [--json]
+                       [--reason TEXT] [--auto] [--json]
   digests-decisions.sh --subject DIR --clear
     --list     the rules of the last digests dry-run with their verdicts
     --accept   rules to apply (short class names, as digests_review names them)
     --reject   rules to leave out
+    --reason   why the --reject rules of this call are left out: the port
+               report shows it (else "rejected by the developer", or the
+               autonomous run's default)
     --auto     record them as an autonomous run's defaults (by "auto"), as
                DRUPILOT_AUTONOMOUS=true does; only an autonomous run
                (run-rector.sh --auto) replays them
@@ -1399,7 +1422,10 @@ extension nested in it (submodules; test modules only for submodule-core-req):
   services-class      a services.yml class in the extension's own namespace
                       whose src/ file does not exist (orphan service), or
                       exists only with a different letter case (a fatal on
-                      case-sensitive filesystems). error
+                      case-sensitive filesystems). error. Also a service
+                      reference ('@user.x') to a module of the installed core
+                      that no longer defines it: the container does not
+                      compile. error
   services-arity      `arguments:` count outside the class constructor's
                       [required, total] parameters: fewer is an
                       ArgumentCountError (error), more are silently ignored
@@ -2168,6 +2194,12 @@ the current upgrade plan: when the plan moved since it was rendered (the
 port's final freeze, a refactor), it is re-rendered first, after a backup,
 with its own profile (ADR 0020). A hand-edited one is used as it is.
 
+PHPStan never sees the functions of a core module's include files, which
+Drupal loads on demand (node_mass_update() in node.admin.inc): they would
+read "Function X not found.". When the subject calls one, the run goes
+through .drupilot/phpstan-include-files.neon, which includes that config and
+adds those files to scanFiles, so a deprecated one is reported as deprecated.
+
 Usage:
   run-phpstan.sh --subject DIR [--level N] [--json]
 
@@ -2346,7 +2378,8 @@ Options:
                      config_only (kept: drupal-rector has them in a set this
                      port does not load, or the yml names no class),
                      rejected: [rules], broken: [{rule, file, reason:
-                     no-open-tag | php-lint}] (left out: they cannot load),
+                     no-open-tag | php-lint |
+                     missing-class}] (left out: they cannot load),
                      kept: n} and digests_review:
                      {digests_sha, input_hash, rules: [{rule, files,
                      verdict: accept | reject | pending}], rejected,
@@ -2500,7 +2533,7 @@ no toolchain needed (bash, awk and jq; curl for the release feed). It finds:
                         or a key) or quoted in a PHP or Twig file
   namespace-move        a class of a namespace_moves entry of a major from S
                         to T used in its old namespace, whose module stays
-                        in core (an announced note: never a hard break)
+                        in core (a note: never a hard break)
 
 Each finding has an action:
   rewrite            the module moved to a contrib project and a published
@@ -2516,7 +2549,7 @@ Each finding has an action:
                      core still ships ('stark' unless it needs a theme's
                      markup), a test adaptation, never a hard break
   hard-break         removed with no replacement path
-  note               an announced namespace move
+  note               a namespace move
 A finding is a hard break when its action is decision or hard-break.
 
 A release covers C when it is published, is not a -dev branch, is stable
@@ -2538,7 +2571,8 @@ Usage:
 Options:
   --subject DIR  The module/theme directory (default: the current one).
   --target N     T (default: the subject's frozen plan, else
-                 DRUPILOT_TARGET_MAJOR, else 11).
+                 DRUPILOT_TARGET_MAJOR, else
+                 default_target_major).
   --source S     S, the source era: the majors in (S, T] are scanned
                  (default: the subject's frozen plan, else T - 1).
   --range C      The declared range a replacement release must cover
@@ -2631,9 +2665,9 @@ drupilot — scripts/analysis/set-core-requirement.sh
 Set core_version_requirement in EVERY *.info.yml of a subject: the main one
 and each submodule (modules/*, themes/*, ... nested at any depth), so a
 submodule is not left on an obsolete constraint (`^8.8 || ^9 || ^10`) that
-Drupal 11 refuses to install. Test modules (under tests/) are bumped only
-when their current constraint does not admit Drupal 11 (they would break the
-suite on Drupal 11); a test module with `package: Testing` and no key is
+the target major refuses to install. Test modules (under tests/) are bumped
+only when their current constraint does not admit the target major
+(subject_target_major; they would break the suite there); a test module with `package: Testing` and no key is
 exempt in core and left alone. The obsolete `core: 8.x` key is removed.
 Idempotent: a file already at the requirement is reported `unchanged`.
 
@@ -2688,8 +2722,10 @@ it re-resolves without that guard.
 Vocabulary (AR-01):
   S              source era: the oldest Drupal major whose APIs the code
                  still uses (scripts/analysis/detect-source.sh, ADR 0016)
-  T              target major (11 or 12; data-driven). S = T is a PHP-only
-                 move
+  T              target major (10, 11 or 12; data-driven). S = T brings a
+                 module up to the newest minor of the major it is on (11.4
+                 to 11.5): no hop, and the Rector sets every declared core
+                 has the replacements of (rector_sets_for_plan)
   C = [F, T.x]   declared range: core_version_requirement; F is the lowest
                  core minor kept
   strategy       auto | target-only | keep-previous | widest | explicit (the
@@ -2727,7 +2763,12 @@ Options:
   --phase P        draft (default: static signals, before a test-bed) or
                    final (also the analyzer signal: --phpstan).
   --target N       T (default DRUPILOT_TARGET_MAJOR, else the major an
-                   explicit DRUPILOT_DRUPAL_TARGET names, else 11; X12).
+                   explicit DRUPILOT_DRUPAL_TARGET names, else the one
+                   default_target_major gives: 12, or the supported major the
+                   root already runs; X12, ADR 0034). N.M (11.5) is T = N
+                   when M is a released minor of it: the test-bed runs the
+                   newest minor, and resolve-workspace.sh --target N.M keeps
+                   the port off a site on an older one.
   --php X.Y        P (default as above).
   --strategy S     The compat strategy (default
                    DRUPILOT_CORE_TARGET_STRATEGY, auto).
@@ -2806,7 +2847,7 @@ cached REFERENCE core per extra leg (e.g. the latest Drupal 10, or 10.3 for a
   * a finding PHP tolerates at runtime is reported as `tolerated`, never as an
     incompatibility. A leg differs from another only through core (same PHP,
     same analyser), so the callee is userland code, and the matrix answers
-    "does it break on that core?", not "is it tidy?". Two cases qualify:
+    "does it break on that core?", not "is it tidy?". These qualify:
       - `arguments.count` with MORE arguments than the callee takes ("invoked
         with 2 parameters, 1 required", e.g. a Drupal 11 two-argument
         ConfigFormBase::__construct() call on 10.0, whose constructor takes
@@ -2820,6 +2861,9 @@ cached REFERENCE core per extra leg (e.g. the latest Drupal 10, or 10.3 for a
         newer core/Symfony declares on a method that never returned a value:
         the expression is null and nothing is raised. Review it, since the
         value is always null on that core;
+      - a `*.notFound` inside DeprecationHelper::backwardsCompatibleCall()
+        for a version above the leg's core: core runs the other callable there
+        (drupal-rector writes that guard around every call it rewrites);
   * findings both legs share are pre-existing analysis findings, not a core
     difference (run-phpstan.sh / the validate loop own those).
 A finding's `kind` is one of: incompatible, deprecation,
@@ -2943,18 +2987,20 @@ Exit codes:
 ```text
 drupilot — scripts/contrib/find-upstream-issue.sh
 Before porting a contrib project, check whether someone is ALREADY porting it
-to Drupal 11 on drupal.org — so the developer can join/base on existing work
+to the target major (subject_target_major) on drupal.org — so the developer can join/base on existing work
 (an open issue + merge request) instead of duplicating it.
 
 It resolves the project node id via the drupal.org api-d7 feed, fetches a few
 pages of the project's issue queue, and surfaces issues whose title looks like a
-Drupal 11 compatibility effort. The title scan is BEST-EFFORT (an issue deep in
+compatibility effort for that major. The title scan is BEST-EFFORT (an issue deep in
 the queue may be missed), so the authoritative deliverable is always the
 pre-filtered issue-queue URL the developer can open. Read-only, no credentials.
 
 Usage:
-  find-upstream-issue.sh --project NAME [--json] [--pages N]
+  find-upstream-issue.sh --project NAME [--subject PATH] [--json] [--pages N]
     --project  drupal.org project machine name (required).
+    --subject  the module or theme, whose project says the target major
+               (default the working directory).
     --pages    issue-queue pages to scan via the API (default 3, 50/page).
     --json     emit a JSON object instead of the human report.
 
@@ -3108,7 +3154,8 @@ Usage:
   --phase        'port' (default) or 'refactor' — drives the default Problem/
                  Proposed-resolution prose (a minimal port preserves behavior;
                  a refactor modernizes to the Drupal 11 way with a major bump).
-  --title        issue title (default: DRUPILOT_ISSUE_TITLE).
+  --title        issue title (default: DRUPILOT_ISSUE_TITLE, else
+                 "Drupal <target> compatibility").
   --summary      one/two-line summary of what the port did (comment body).
   --problem      Problem/Motivation prose (default: a generic port rationale).
   --resolution   Proposed resolution prose (default: the minimal-port steps).
@@ -3462,7 +3509,8 @@ Exit codes:
 ```text
 drupilot — scripts/env/ddev-up.sh
 Create (if absent) and start a DDEV project of the target major (the root's
-frozen upgrade plan, else DRUPILOT_TARGET_MAJOR: Drupal 11 by default),
+frozen upgrade plan, else DRUPILOT_TARGET_MAJOR, else
+default_target_major: Drupal 12),
 parameterized by the effective PHP target: --php, else an explicit
 DRUPILOT_PHP_TARGET (the environment, or the root's .drupilot.json), else the
 frozen plan's php.final, else the target's default (resolve_php_target_for).
@@ -3567,7 +3615,7 @@ drupilot fully supports on Drupal 11 (8.3, 8.4) or "unconfirmed" (8.5: it
 needs Drupal 11.3 or later, and no Rector php85 set is assumed).
 
 The effective target comes from resolve_php_target (DRUPILOT_PHP_TARGET >
-defaults.json, default 8.3). The host PHP and the DDEV php_version are
+the frozen plan, the target major's own). The host PHP and the DDEV php_version are
 reported as context (e.g. so the caller can warn about a mismatch); they do
 NOT override the configured target — that decision belongs to the user.
 
@@ -3863,7 +3911,9 @@ the four readiness booleans — either passed in by a caller that already ran
 emits the single recommended next step + a human reason.
 
 Ladder (PROMPT 4.4): doctor -> setup -> assess -> port -> [refactor] -> test
-                     -> [contribute]. refactor and contribute are opt-in.
+                     -> [contribute]. refactor and contribute are opt-in;
+                     contribute is left out for an extension versioned inside
+                     its Drupal site's own repository (the site's custom code).
 A directory that is not an extension but holds two or more (a folder of
 modules) gets `layers` (/drupilot-layers <dir> plan) instead: it is a set.
 
@@ -4247,7 +4297,10 @@ Resolution of the Drupal ROOT (first match wins):
      already inside a site) -> use it, placement 'in-place', loose=false.
      In place means the site's OWN core: it must already be on the target
      major or later (core_version; in_place_ok:false below it: a Drupal 10
-     site for a Drupal 11 port, a Drupal 11 site for a Drupal 12 preview).
+     site for a Drupal 11 port, a Drupal 11 site for a Drupal 12 one), and
+     on the minor --target names, if it names one (11.5). A site on the
+     target major but an older minor than its newest gets behind_minor, the
+     newest one: the port can run there, but is only tested on the site's.
      For such a site, an explicit DRUPILOT_WORKSPACE_DIR / --workspace
      pointing elsewhere makes it a test-bed port instead (step 2).
      A Composer project root WITHOUT installed core (a monorepo clone: web/core
@@ -4275,8 +4328,9 @@ Usage:
     --subject DIR  Module/theme directory (default: current directory).
     --workspace DIR  The test-bed root for a loose subject; the same as
                    DRUPILOT_WORKSPACE_DIR (the flag wins over the variable).
-    --target N     The target major (default: the frozen plan of the
-                   current root, else DRUPILOT_TARGET_MAJOR, 11): the
+    --target N     The target major, or a minor of it such as 11.5 (default:
+                   subject_target_major: the configured one, the subject's
+                   root's frozen plan, else default_target_major): the
                    test-bed is '<name>-d<N>' (for N = 11 the name a drupilot
                    0.9 bed carries, CC-17), and an in-place site must run
                    Drupal N or later.
@@ -4286,7 +4340,7 @@ Output: a human table on STDERR; the recommendation JSON on STDOUT:
   { subject_src, machine_name, type, loose, drupal_root, drupal_root_exists,
     subject_dest_rel, subject_dest_abs, placement, already_placed,
     residue, residual_ddev, layout, project_root, origin_repo, origin_rel,
-    shared_root, testbed_inside_origin, core_version, in_place_ok }
+    shared_root, testbed_inside_origin, core_version, in_place_ok, behind_minor }
 layout: in-place | project-no-core | repo-subdir | standalone. project_root:
 the Composer project root without installed core (or a Drupal 10 site an
 explicit workspace moves the port out of; null otherwise). origin_repo /
@@ -4296,7 +4350,9 @@ test-bed to share between the modules of the same set (/drupilot-layers),
 outside the repository. testbed_inside_origin: the chosen root lies inside the
 subject's repository or project (only an explicit DRUPILOT_WORKSPACE_DIR can
 do that; warned). core_version / in_place_ok: the installed core of an
-in-place root and whether it is the target major or later (null otherwise).
+in-place root and whether it is the target (major, or the minor asked for) or
+later (null otherwise). behind_minor: the target major's newest released minor
+when that core is an older one of the same major, else null.
 residue lists untracked local-environment leftovers at the top of the subject
 (.ddev/, vendor/, node_modules/, .phpstan-cache/, .drupilot/) and symlinks
 whose target escapes it. residual_ddev is true when the Drupal "root" is the
@@ -4560,6 +4616,9 @@ Usage:
                        of last-test.json. Take it before Rector touches the
                        code. A red baseline is expected and still exits 0 once
                        recorded (2 when the environment blocked the run).
+                       One of the same code on an older core, taken before a
+                       site's core update, is kept: what that update broke is
+                       then a regression, not a pre-existing failure.
   --baseline-from-last promote the current last-test.json (it must carry
                        per-test results) to the baseline without running
                        anything, e.g. the green post-port run before a refactor.
@@ -4638,8 +4697,8 @@ Exit codes:
         --baseline / --baseline-from-last: the baseline was recorded, even red.
   1  -> usage/internal error.
   2  -> a hard 'test' requirement is missing: the preflight gate failed, no
-        Drupal root was found, DDEV is down, or PHPUnit (drupal/core-dev) is
-        not installed.
+        Drupal root was found, DDEV is down, PHPUnit (drupal/core-dev) is
+        not installed, or the environment gives the tests no database.
   3  -> at least one test group failed (also when every failure is
         pre-existing: the suite is not green; read `preservation`).
 ```
@@ -4848,7 +4907,9 @@ Gates (in order; names are what --only/--skip/--allow-fail take):
                 renames or drops one)
   - bang-lint   no `!`...`` exec span in commands/*.md, skills/*/SKILL.md or
                 agents/*.md contains a <placeholder>: those spans run at command
-                load, before the model can substitute anything
+                load, before the model can substitute anything; and no
+                positional $N in them (Claude Code counts from 0: named
+                `arguments:` instead, `${1}` in a bash -c of their own)
   - templates   render every templates/*.tmpl with dummy values; each XML output
                 must pass `xmllint --noout` (skipped when xmllint is absent)
   - json        `jq empty` on config/*.json, hooks/*.json, .claude-plugin/*.json
@@ -5414,8 +5475,9 @@ Tests (names are what --only takes):
   preflight      preflight.sh --profile analyze --json: one JSON object, exit
                  0 or 2 consistent with .ready.analyze, a passing bash row;
                  --profile all always exits 0
-  detect-php     detect-php.sh --json: target 8.3 by default, the
-                 DRUPILOT_PHP_TARGET override wins, 8.5 stays "unconfirmed";
+  detect-php     detect-php.sh --json: target 8.5 by default (Drupal 12),
+                 8.3 for Drupal 11, the DRUPILOT_PHP_TARGET override wins,
+                 8.5 stays "unconfirmed" for Drupal 11;
                  php_supported_for answers per core minor (8.5 from 11.3 on)
   next-step      next-step.sh on a fresh module: setup when ready, doctor when
                  analysis is not ready, the --human one-liner; a subject

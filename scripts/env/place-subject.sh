@@ -97,7 +97,8 @@ if [[ -z "$SUBJECT_ABS" || ! -d "$SUBJECT_ABS" ]]; then
   # run — so before failing, check whether it is already placed in the pinned or default
   # sibling test-bed. This restores the documented detect-and-skip idempotency for
   # a 'move' re-run keyed on the (now-gone) original path; DRUPILOT_WORKSPACE_DIR
-  # (env or prefs) is checked before the default sibling.
+  # (env or prefs) is checked before the default sibling. Without a target
+  # major set, the bed of any target counts (a -d11 one of drupilot 1.0).
   _base="$(basename "$SUBJECT")"
   _parent="$(cd "$(dirname "$SUBJECT")" 2>/dev/null && pwd || true)"
   _ws="$(config_get DRUPILOT_WORKSPACE_DIR "")"
@@ -106,7 +107,7 @@ if [[ -z "$SUBJECT_ABS" || ! -d "$SUBJECT_ABS" ]]; then
     while IFS= read -r _sfx; do
       _sibs+=("$_parent/${_base}$_sfx/web/modules/custom/$_base" "$_parent/${_base}$_sfx/web/themes/custom/$_base"
               "$_parent/${_base}$_sfx/web/profiles/custom/$_base")
-    done < <(target_workspace_suffixes)
+    done < <(if [[ -n "$(config_get_explicit DRUPILOT_TARGET_MAJOR)" ]]; then target_workspace_suffixes; else testbed_suffixes; fi)
     for _cand in "${_ws:+$_ws/web/modules/custom/$_base}" "${_ws:+$_ws/web/themes/custom/$_base}" \
                  "${_ws:+$_ws/web/profiles/custom/$_base}" ${_sibs[@]+"${_sibs[@]}"}; do
       [[ -n "$_cand" ]] || continue
@@ -158,7 +159,7 @@ fi
 # --- Preconditions ----------------------------------------------------------
 if [[ "$ROOT_EXISTS" != "true" ]]; then
   log_err "The Drupal test-bed root does not exist yet: $ROOT"
-  log_plain "Run /drupilot-setup first — it creates the sibling Drupal 11 site (ddev-up),"
+  log_plain "Run /drupilot-setup first — it creates the sibling Drupal site (ddev-up),"
   log_plain "then placement moves the module into '$DEST_REL'."
   exit 2
 fi

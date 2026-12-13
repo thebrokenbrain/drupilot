@@ -92,6 +92,7 @@ SUBJECT_LOGICAL="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
 [[ -n "$SUBJECT_LOGICAL" && -d "$SUBJECT_LOGICAL" ]] || die "Subject directory not found: '$SUBJECT'." 1
 SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd -P || true)"
 [[ -n "$SUBJECT_ABS" ]] || SUBJECT_ABS="$SUBJECT_LOGICAL"
+TMAJ="$(subject_target_major "$SUBJECT_ABS")"
 if [[ -n "$FLOOR_OPT" ]] && ! printf '%s' "$FLOOR_OPT" | grep_q -E '^[0-9]+(\.[0-9]+)?$'; then
   die "--core-floor must be MAJOR.MINOR (e.g. 10.3), got '$FLOOR_OPT'." 1
 fi
@@ -204,7 +205,7 @@ while IFS="$US" read -r id kind target method since min_args vis static params r
           [[ "$nargs" == "?" ]] && continue   # unpacked arguments: cannot count
           if (( nargs < min_args )); then
             add_finding "$id" "$kind" error "$f" "$pline" "$cls" "$method" "$since" \
-              "${cls##*\\}::__construct() passes ${nargs} argument(s) to ${short}::__construct(), which requires ${min_args} from Drupal $(cat_field "$id" .required_in): ArgumentCountError on Drupal 11."
+              "${cls##*\\}::__construct() passes ${nargs} argument(s) to ${short}::__construct(), which requires ${min_args} from Drupal $(cat_field "$id" .required_in): ArgumentCountError on Drupal $TMAJ."
           fi
         done < <(records "$s" CLASS | awk -F"$US" '$3 == "class"')
       done < "$FILES"

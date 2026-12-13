@@ -114,6 +114,20 @@
         "unknown": "error"
       }
     },
+    "hook-not-collected": {
+      "description": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is loaded apart). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone.",
+      "removed_in": "12.0.0",
+      "removed_hooks": {
+        "hook_info": "nothing reads it: delete it once its include files are moved",
+        "module_implements_alter": "order the implementations with the `order` argument of #[Hook] or with #[ReorderHook] / #[RemoveHook] instead; while the range keeps Drupal 11, keep the function with #[LegacyModuleImplementsAlter]"
+      },
+      "verified": "core/lib/Drupal/Core/Hook/HookCollectorBase.php (getHookFileIterator), HookCollectorPass.php ($proceduralFileExtensions) and ThemeHookCollectorPass.php of drupal/core 12.0.0 against HookCollectorPass.php (filterIterator, $groupIncludes, hook_info, module_implements_alter) of 11.5.0, 2026-12-13.",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "error",
+        "unknown": "error"
+      }
+    },
     "test-phpunit-api": {
       "description": "In a file under tests/, a call of a PHPUnit method that exists only from `phpunit_from` (the PHPUnit of Drupal `drupal_from` and later), while the declared core range admits an older Drupal major, whose PHPUnit has the method of `members` instead (for example InvokedCount::numberOfInvocations(), PHPUnit 9's getInvocationCount()). Rector's WithConsecutiveRector (rector-phpunit, in drupal-rector's sets) writes $matcher->numberOfInvocations() when it removes withConsecutive(), so the test fails on Drupal 10 (training run 01, filelog: FileLogTokenTest). Count the calls in the callback itself, for example with a local counter captured by reference, which every PHPUnit runs.",
       "phpunit_from": "10",

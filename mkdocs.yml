@@ -66,9 +66,11 @@ nav:
   - Getting started:
       - getting-started/install.md
   - Upgrading:
+      - upgrading/1.0-to-1.1.md
       - upgrading/0.9-to-1.0.md
   - Guides:
-      - guides/d12-preview.md
+      - guides/drupal-12.md
+      - guides/site-update.md
   - Concepts:
       - concepts/upgrade-paths.md
       - concepts/pipeline.md
@@ -125,4 +127,5 @@ nav:
           - contributing/adr/0031-core-removals-scanner.md
           - contributing/adr/0032-tests-pass-as-a-plan-set.md
           - contributing/adr/0033-1.0-is-the-drupal-11-release.md
+          - contributing/adr/0034-drupal-12-and-10-targets.md
   - Changelog: changelog.md

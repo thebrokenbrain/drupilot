@@ -97,7 +97,10 @@ use Rector\ValueObject\PhpVersion;
 // drupal-rector is missing or cannot be autoloaded: stop, rather than run a
 // pass that applies no Drupal rule and reports nothing to change.
 $drupilotSetNames = [
-
+  'DrupalRector\\Set\\Drupal11SetList::DRUPAL_110',
+  'DrupalRector\\Set\\Drupal11SetList::DRUPAL_111',
+  'DrupalRector\\Set\\Drupal11SetList::DRUPAL_112',
+  'DrupalRector\\Set\\Drupal11SetList::DRUPAL_113',
 ];
 $drupilotSets = array_map('constant', array_values(array_filter($drupilotSetNames, 'defined')));
 if ($drupilotSetNames !== [] && $drupilotSets === []) {

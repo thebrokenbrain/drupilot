@@ -12,6 +12,10 @@
       "mode": "full"
     },
     {
+      "cue": "move it to Drupal 12",
+      "mode": "full"
+    },
+    {
       "cue": "do everything yourself",
       "mode": "auto"
     },
@@ -32,6 +36,16 @@
     {
       "name": "natural-language port",
       "args": "port this module to Drupal 11",
+      "mode": "full"
+    },
+    {
+      "name": "update to the newest Drupal 11 minor",
+      "args": "update this module from Drupal 11.4 to 11.5",
+      "mode": "full"
+    },
+    {
+      "name": "port from Drupal 9 to Drupal 12",
+      "args": "upgrade this module from Drupal 9 to 12",
       "mode": "full"
     },
     {

@@ -1,19 +1,27 @@
 ---
-description: Run a non-destructive Drupal 9/10 to 11 viability assessment in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
+description: Run a non-destructive viability assessment of a port to Drupal 10, 11 or 12 in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
 argument-hint: "[module-or-theme-path]"
+arguments: [subject]
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
-# /drupilot-assess — Drupal 11 viability assessment (read-only)
+# /drupilot-assess — Drupal viability assessment (read-only)
 
-You are assessing how hard it is to port a Drupal 9/10 module or theme to Drupal 11.
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+You are assessing how hard it is to port a module or theme to the target Drupal (10, 11 or 12).
 This command performs **only static, non-destructive analysis**: it never writes to
 the subject's source files. `scripts/analysis/assess.sh` computes the effort
 verdict (S/M/L/XL) deterministically into `assess.json`, renders
 `viability-report.md`, and caches the result so `/drupilot-status` and later
 commands do not recompute it; you narrate it and write the phased porting plan.
 
-Subject path argument: `$1` (fallback: the current working directory).
+Subject path argument: `$subject` (fallback: the current working directory).
 
 ## Step 0 — Gate (profile `analyze`)
 
@@ -21,7 +29,7 @@ Before doing anything, run the requirements gate. If it exits non-zero, show the
 report verbatim and STOP — do not run any analysis and do not write any files.
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$1" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$subject" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
 ```
 
 If the exit code is `2`, a hard requirement (git, jq, and composer-or-php) is
@@ -46,7 +54,7 @@ then stop with no side effects.
   echo "php_target=$(resolve_php_target)"; echo "drupal_target=$(resolve_drupal_target)"; \
   [[ "$IN" == yes ]] || ROOT=""; \
   echo "viability_threshold=$(DRUPILOT_PROJECT_DIR="$ROOT" config_get DRUPILOT_VIABILITY_THRESHOLD medium)"' \
-  -- "$1"
+  -- "$subject"
 ```
 
 `viability_threshold` is the resolved `DRUPILOT_VIABILITY_THRESHOLD` (env >
@@ -69,15 +77,15 @@ For a contrib project hosted on drupal.org, check the issue queue before spendin
 effort, so the developer can build on existing work instead of duplicating it:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/find-upstream-issue.sh" --project "<machine_name>"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/find-upstream-issue.sh" --project "<machine_name>" --subject "<subject-path>"
 ```
 
-It surfaces open issues that look like a Drupal 11 effort (best-effort title scan)
+It surfaces open issues that look like an effort for the target major (best-effort title scan)
 and always prints the pre-filtered issue-queue URL. If it finds a likely match,
 present a tab with **AskUserQuestion** (header "Existing work"): **Base on the
 existing issue/MR** (open the URL, adopt its branch/patch as the starting point) ·
 **Continue independently** (assess fresh anyway). A pre-answer skips the tab:
-when `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key EXISTING_WORK --subject "$1" --json`
+when `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key EXISTING_WORK --subject "$subject" --json`
 returns a `value` (`existing` / `independent`), act on it and say so in one line.
 Skip this for a non-contrib /
 custom module, and never let a blocked network stop the assessment — the URL is
@@ -159,6 +167,9 @@ Hand `assess.json` to the analyst (it reads that file and does not run
 - **Core removals**: `core_removals`, what the code takes from core that the
   target removes, each with its action and files: a `decision` or `hard-break`
   is a hard break, a `blocked` dependency a blocking one (ADR 0031).
+- **The next major**: `next_major`, when present: what the code uses that the
+  major after the target removes from core. Name each one in a line; it needs
+  nothing now and never counts.
 - **Soft deprecations**: `soft_deprecations` with the policy
   `soft_deprecations_policy`; they never count.
 - **`info.yml`** and the core target: `info_yml`, `core_target`
@@ -171,7 +182,10 @@ Hand `assess.json` to the analyst (it reads that file and does not run
   count.
 
 Write the staged **`port-plan.md`** from `@${CLAUDE_PLUGIN_ROOT}/templates/port-plan.md.tmpl`
-into the same `.drupilot/` dir as the report, from these fields (Phase 1
+into the same `.drupilot/` dir as the report when the verdict is **M or larger,
+or provisional**, or when the developer asks for it (an S port follows the
+report's own staged plan, so leaving the file out is the flow, not a deviation
+to log), from these fields (Phase 1
 minimal port vs. Phase 2 opt-in refactor); a provisional assessment gets a plan
 marked provisional, whose first step repairs the failing tool. It is the only
 file this command writes by hand: never edit `assess.json` or

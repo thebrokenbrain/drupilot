@@ -40,7 +40,7 @@
     "base": "28ccfa52a23cf328a638704fefe69569cb0bda8a",
     "findings_hash": "sha256:17050db757f62f040955c853686ae4eb33d56717f6b42ef14358b62223fe95f4",
     "findings_stage": "assess",
-    "worklist_hash": "sha256:5785fd2e413d6d1542d3c52f6e75068f544763cf807d534418ee242692daa1ef"
+    "worklist_hash": "sha256:cccaf8c64ebc6cda7f8b9df5fdf664507abe502070ac09a8d47aa4a611063ff1"
   },
   "machine_name": "legacy_widgets",
   "manual_edits": [
@@ -683,7 +683,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Controller\\WidgetStatusController::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Controller/WidgetStatusController.php",
         "findings": 1,
         "id": "W-846e486f7bdb",
@@ -713,7 +713,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Form\\SettingsForm::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Form/SettingsForm.php",
         "findings": 1,
         "id": "W-a3341794f042",
@@ -733,7 +733,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Form\\WidgetImportForm::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Form/WidgetImportForm.php",
         "findings": 1,
         "id": "W-e07b703024b3",
@@ -743,7 +743,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Plugin\\Block\\WidgetSummaryBlock::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Plugin/Block/WidgetSummaryBlock.php",
         "findings": 1,
         "id": "W-18e5fc432e0b",
@@ -753,7 +753,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Plugin\\Condition\\WidgetsEnabledCondition::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Plugin/Condition/WidgetsEnabledCondition.php",
         "findings": 1,
         "id": "W-2d397ba8d6eb",
@@ -763,7 +763,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Plugin\\Filter\\WidgetSummaryFilter::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Plugin/Filter/WidgetSummaryFilter.php",
         "findings": 1,
         "id": "W-56f35f28002c",
@@ -773,7 +773,7 @@
       },
       {
         "anchor": "Drupal\\legacy_widgets\\Plugin\\QueueWorker\\WidgetReindexWorker::create",
-        "blocking": true,
+        "blocking": false,
         "file": "src/Plugin/QueueWorker/WidgetReindexWorker.php",
         "findings": 1,
         "id": "W-023e7068f26f",

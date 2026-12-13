@@ -70,6 +70,9 @@ f=""; [ "$p" = "$STUB_FAIL" ] && f='<failure>x</failure>'
 x=""; [ "$p" = "$STUB_NEW" ] && x="<testcase name=\"testNew\" class=\"Drupal\\Tests\\$e\\$g\\NewTest\">
 <failure>new</failure>
 </testcase>"
+# PHPUnit 9 writes its log after core's bootstrap changed to the docroot: a
+# relative path would land there.
+cd web
 printf '<testsuites><testsuite>\n<testcase name="testIt" class="%s">\n%s\n</testcase>\n%s\n</testsuite></testsuites>\n' "$c" "$f" "$x" > "$log"
 [ -n "$f$x" ] && exit 1
 exit 0
@@ -126,4 +129,45 @@ assert_eq "the whole group crashes after a baseline that crashed only the submod
   "$T_RC|$(jq -c '[.preservation, [.baseline.regressions[] | .dir], [.baseline.not_baselined[] | .dir]]' "$LT")" \
   '3|["regression",["tests/src/Unit"],["modules/sub/tests/src/Unit"]]'
 cp "$T_TMP/phpunit.keep" "$R/vendor/bin/phpunit"
+# A site's core update (the 1.1 site test: the baseline taken after it called
+# what the update broke "already failing").
+BLF="$(dirname "$LT")/test-baseline.json"
+rp --baseline
+assert_eq "the baseline records the core it ran on" "$(jq -r .core_version "$BLF")" "11.4.8"
+printf "<?php\nclass Drupal {\n  const VERSION = '11.5.0';\n}\n" > "$R/web/core/lib/Drupal.php"
+FAIL="$MU" rp --baseline
+assert_eq "the same code on a newer core: the baseline of the older one is kept" "$T_RC|$(jq -r '[.core_version, .failed] | join(" ")' "$BLF")" "0|11.4.8 0"
+FAIL="$MU" rp
+assert_eq "  what the update broke is a regression" "$T_RC|$(jq -r .preservation "$LT")" "3|regression"
+printf '<?php\n// edited\n' > "$S/edited.php"
+FAIL="$MU" rp --baseline
+assert_eq "  a changed module takes a new one" "$(jq -r .core_version "$BLF")" "11.5.0"
+# A site that never went through the setup: without SIMPLETEST_DB no test
+# starts. That is the environment, never a baseline of failures.
+cat > "$R/vendor/bin/phpunit" <<'SH'
+#!/bin/sh
+[ "$1" = --version ] && { echo "PHPUnit 11.5.50"; exit 0; }
+log=""; prev=""; for a; do [ "$prev" = "--log-junit" ] && log="$a"; prev="$a"; done
+echo "db=$SIMPLETEST_DB url=$SIMPLETEST_BASE_URL" >> "$STUB_LOG"
+m=""; [ -n "$SIMPLETEST_DB" ] || m='<error type="Exception">Drupal\Tests\m\Unit\T::testIt
+Exception: There is no database connection so no tests can be run. You must provide a SIMPLETEST_DB environment variable to run PHPUnit based functional tests</error>'
+printf '<testsuites><testsuite>\n<testcase name="testIt" class="Drupal\\Tests\\m\\Unit\\T">\n%s\n</testcase>\n</testsuite></testsuites>\n' "$m" > "$log"
+[ -z "$m" ]
+SH
+chmod +x "$R/vendor/bin/phpunit"; rm -f "$BLF"; printf '<?php\n// again\n' > "$S/edited.php"
+unset SIMPLETEST_DB SIMPLETEST_BASE_URL DDEV_DATABASE_FAMILY
+rp --baseline
+assert_eq "no SIMPLETEST_DB and no DDEV database: exit 2, no baseline" "$T_RC|$([[ -e "$BLF" ]] && echo written || echo none)" "2|none"
+rp
+assert_eq "  a run is blocked, with the reason, never a regression" \
+  "$T_RC|$(jq -c '[.preservation, .executed, (.blocked_reason | test("SIMPLETEST_DB"))]' "$LT")" '2|["not-verified-blocked",0,true]'
+export DDEV_DATABASE_FAMILY=mysql
+rp --baseline
+assert_eq "with DDEV's database: the variables are given and the baseline taken" \
+  "$T_RC|$(sed -n '1p' "$STUB_LOG")|$(jq -r .status "$BLF")" "0|db=mysql://db:db@db/db url=http://localhost|passed"
+assert_eq "ddev_test_env js: Selenium's address" "$(PATH="$B:$PATH" ddev_test_env "$R" js | sed -n '2p')" "SIMPLETEST_BASE_URL=http://web"
+assert_eq "  the add-ons' variables: only the other groups' address changes" \
+  "$(PATH="$B:$PATH" SIMPLETEST_DB=x SIMPLETEST_BASE_URL=http://web ddev_test_env "$R" web)|$(PATH="$B:$PATH" SIMPLETEST_DB=x SIMPLETEST_BASE_URL=http://web ddev_test_env "$R" js)" "SIMPLETEST_BASE_URL=http://localhost|"
+printf '<phpunit><php><env name="SIMPLETEST_DB" value="sqlite://x"/></php></phpunit>\n' > "$R/web/core/phpunit.xml"
+assert_eq "  a phpunit.xml with its own database wins" "$(PATH="$B:$PATH" ddev_test_env "$R" web)" ""
 t_done

@@ -108,7 +108,8 @@
 #                      config_only (kept: drupal-rector has them in a set this
 #                      port does not load, or the yml names no class),
 #                      rejected: [rules], broken: [{rule, file, reason:
-#                      no-open-tag | php-lint}] (left out: they cannot load),
+#                      no-open-tag | php-lint |
+#                      missing-class}] (left out: they cannot load),
 #                      kept: n} and digests_review:
 #                      {digests_sha, input_hash, rules: [{rule, files,
 #                      verdict: accept | reject | pending}], rejected,
@@ -893,6 +894,31 @@ elif [[ "$USE_DIGESTS" == "1" ]]; then
           [[ -n "$_c" ]] && printf '%s\t%s\t%s\n' "$_b" "$_c" "php-lint" >> "$TMP_DIGESTS_BROKEN"
         done
       fi
+      # A rule whose constructor asks for a class the installed Rector does not
+      # ship (UseNodesToAddCollector, gone from Rector 2.9): Rector builds
+      # every registered rule first, so it would stop the whole pass too. Asked
+      # of that Rector (scripts/php/digests-check.php), in one run; no answer
+      # leaves every rule in.
+      _rt=""
+      if [[ -n "$_lint_files" ]] && { [[ -n "$DIGESTS_RUNNER" ]] || have_cmd php; }; then _rt="$(stage_runtime "$DRUPAL_ROOT" || true)"; fi
+      if [[ -n "$_rt" ]]; then
+        _list="$_rt/digests-check.$$.tsv"
+        jq -r --arg d "$_rel" '.kept[] | "\($d)/\(.file)\t\(.rule)"' <<< "$DIGESTS_FILTER" \
+          | awk -F'\t' -v d="$_rel/" 'FILENAME == ARGV[1] { bad[d $1] = 1; next } !($1 in bad)' "$TMP_DIGESTS_BROKEN" - > "$DRUPAL_ROOT/$_list"
+        _chk_cmd="php $_rt/digests-check.php < $_list"
+        if [[ -n "$DIGESTS_RUNNER" ]]; then
+          _bad="$(cd "$DRUPAL_ROOT" && $DIGESTS_RUNNER "$_chk_cmd" < /dev/null 2> /dev/null || true)"
+        else
+          _bad="$(cd "$DRUPAL_ROOT" && sh -c "$_chk_cmd" < /dev/null 2> /dev/null || true)"
+        fi
+        rm -f "$DRUPAL_ROOT/$_list"
+        while IFS=$'\t' read -r _b _miss; do
+          [[ -n "$_b" && -n "$_miss" ]] || continue
+          _b="${_b#"$_rel"/}"
+          _c="$(jq -r --arg f "$_b" '.kept[] | select(.file == $f) | .rule' <<< "$DIGESTS_FILTER" | sed -n '1p')"
+          [[ -n "$_c" ]] && printf '%s\t%s\t%s\n' "$_b" "$_c" "missing-class" >> "$TMP_DIGESTS_BROKEN"
+        done <<< "$_bad"
+      fi
       DIGESTS_FILTER="$(jq -c -R -s --argjson f "$DIGESTS_FILTER" '
         (split("\n") | map(select(length > 0) | split("\t") | {file: .[0], rule: .[1], reason: .[2]}) | sort_by(.rule)) as $b
         | $f + {broken: [$b[] | {rule, file, reason}]}
@@ -1102,7 +1128,18 @@ fi
 # The applying runs of one port (the same git base: the official pass, then
 # the digests pass, ...) accumulate: their files and their rule counts per
 # pass add up; a run on another base starts a new record.
-if [[ "$APPLY" == "1" && "$PASS1_RAN_OK" == "1" && "$COUNT" != "0" ]] && have_cmd jq; then
+# A run with nothing to add only records that it ran: an apply starts the
+# record of a port that has none ("0 files rewritten", not "n/a"), and a
+# digests pass that finished, a dry run too, sets digests_ran on the port's
+# record (the 1.1 site test: "Skipped" for a pass that had found nothing).
+_rec=0; _dran=false
+[[ "$DIGESTS_STATUS" == "ok" ]] && _dran=true
+if have_cmd jq && [[ "$PASS1_RAN_OK" == "1" ]]; then
+  if [[ "$APPLY" == "1" && "$COUNT" != "0" ]]; then _rec=1
+  elif [[ "$APPLY" == "1" && ! -f "$(rector_rules_file "$SUBJECT_ABS")" ]]; then _rec=1
+  elif [[ "$_dran" == "true" && -f "$(rector_rules_file "$SUBJECT_ABS")" ]]; then _rec=2; fi
+fi
+if [[ "$_rec" != "0" ]]; then
   _pb=""
   if git -C "$SUBJECT_ABS" rev-parse --git-dir > /dev/null 2>&1; then
     _pb="$(git -C "$SUBJECT_ABS" rev-parse --verify --quiet "$(git_port_base_ref "$SUBJECT_ABS" 2> /dev/null || printf HEAD)^{commit}" 2> /dev/null || true)"
@@ -1111,9 +1148,13 @@ if [[ "$APPLY" == "1" && "$PASS1_RAN_OK" == "1" && "$COUNT" != "0" ]] && have_cm
   if [[ -n "$_pb" && -f "$_rrf" ]] && jq -e --arg b "$_pb" 'type == "object" and .port_base == $b and (.files | type) == "array"' "$_rrf" > /dev/null 2>&1; then
     _prev="$(jq -c . "$_rrf")"
   fi
-  jq -n --arg s "$SUBJECT_ABS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson h "$RULE_HITS" \
-    --arg dsha "$DIGESTS_SHA" --arg fl "$CHANGED" --arg pb "$_pb" --argjson p "$_prev" \
-    --arg ofl "$(printf '%s\n%s' "$PASS1_FILES" "$PASS3_FILES")" --arg dfl "$PASS2_FILES" \
+  # A dry run's files and rules were only proposed.
+  _rh="$RULE_HITS"; _rc="$CHANGED"; _ro="$(printf '%s\n%s' "$PASS1_FILES" "$PASS3_FILES")"; _rd="$PASS2_FILES"
+  if [[ "$APPLY" != "1" ]]; then _rh='{}'; _rc=""; _ro=""; _rd=""; fi
+  # Nothing to add to another port's record: it stays as it is.
+  if [[ "$_rec" == "1" || "$_prev" != "{}" ]]; then jq -n --arg s "$SUBJECT_ABS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson h "$_rh" --argjson dran "$_dran" \
+    --arg dsha "$DIGESTS_SHA" --arg fl "$_rc" --arg pb "$_pb" --argjson p "$_prev" \
+    --arg ofl "$_ro" --arg dfl "$_rd" \
     'def lines: split("\n") | map(select(length > 0));
      (($fl | lines) + ($p.files // []) | unique) as $files
      # The official and compat passes apart from the digests pass, so the
@@ -1126,10 +1167,12 @@ if [[ "$APPLY" == "1" && "$PASS1_RAN_OK" == "1" && "$COUNT" != "0" ]] && have_cm
      | {tool: "run-rector", changed_files: ($files | length), files: $files,
         official_files: $ofiles, digests_files: $dfiles,
         port_base: (if $pb == "" then null else $pb end),
+        digests_ran: ($dran or (($p.digests_ran // false) == true)),
         digests_sha: (if $dsha == "" then ($p.digests_sha // null) else $dsha end), rule_hits: $hits,
         meta: {generated_at: $at, subject: $s}}' \
     > "$(project_state_dir "$SUBJECT_ABS")/rector-rules.json" 2>/dev/null \
     || log_warn "Could not record the applied Rector rules in $(rector_rules_file "$SUBJECT_ABS")."
+  fi
 fi
 
 # STDOUT: a JSON summary (--json) or the parseable changed-files list.

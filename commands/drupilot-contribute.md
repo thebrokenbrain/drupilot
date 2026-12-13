@@ -1,18 +1,26 @@
 ---
 description: Publish the ported contrib module/theme back to Drupal.org via an issue fork + Merge Request (or legacy patch), in semi (confirm each outward action) or auto mode, degrading gracefully when the GitLab API is blocked. User-invocable only. Never exposes the PAT.
 argument-hint: "[module-path] [issue-id]"
+arguments: [subject, issue]
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 disable-model-invocation: true
 ---
 
 # /drupilot-contribute — publish to Drupal.org (issue fork + MR, or patch)
 
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
 This command performs **outward-facing actions** (git push, opening a Merge
 Request). It is user-only by design (`disable-model-invocation: true`) and must
 never be triggered automatically. It applies **only to contrib projects** that
 exist on Drupal.org.
 
-Arguments: `$1` = subject path (fallback: cwd), `$2` = issue id (optional; asked
+Arguments: `$subject` = subject path (fallback: cwd), `$issue` = issue id (optional; asked
 for if missing).
 
 ## Step 0 — Gate (profile `contribute`) and prerequisite check
@@ -30,8 +38,8 @@ and whether the project exists on drupal.org:
 ```bash
 !bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; \
   SUBJECT="${1:-$PWD}"; echo "project=$(subject_machine_name "$SUBJECT" 2>/dev/null || echo "?")"' \
-  -- "$1"
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/check-prereqs.sh" --project "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; subject_machine_name "${1:-$PWD}"' -- "$1")"
+  -- "$subject"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/check-prereqs.sh" --project "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; subject_machine_name "${1:-$PWD}"' -- "$subject")"
 ```
 
 If `check-prereqs.sh` reports anything missing (no drupal.org account / GitLab
@@ -51,7 +59,7 @@ both modes.
 
 ## Step 2 — Ask for the issue and the mode
 
-- **Issue**: ask for the issue id (`$2` if provided) — an existing issue, or one
+- **Issue**: ask for the issue id (`$issue` if provided) — an existing issue, or one
   to create on drupal.org. If it must be created, guide the user to create it on
   the web (and to use "Create issue fork" + "Get push access" there). The issue
   can only be created on the web (no public issue API), so **generate the
@@ -62,7 +70,7 @@ both modes.
   ```
 
   This writes `<PROJECT>-issue-summary.md` and `<PROJECT>-issue-comment.md` and
-  prints the mandatory fields. Relay them: **Title** `Drupal 11 compatibility`,
+  prints the mandatory fields. Relay them: **Title** `Drupal <T> compatibility`,
   **Category** `Task`, **Priority** `Normal`, **Version** derived from the base
   branch (`4.0.x` → `4.0.x-dev`), **Component** `Code` (have the user verify it
   against the project's own, project-specific component list), **Assigned** to

@@ -115,7 +115,7 @@ else
   PHASE="$(jq -r '.phase' "$MAN")"
   case "$PHASE" in port|refactor) ;; *) PHASE="port";; esac
   REQ="$(subject_core_requirement "$SUBJECT" 2> /dev/null || true)"
-  TMAJ="$(resolve_target_major 2> /dev/null || true)"
+  TMAJ="$(subject_target_major "$SUBJECT")"
   GIT=0; git -C "$SUBJECT" rev-parse --git-dir > /dev/null 2>&1 && GIT=1
 
   # core-matrix: only a stale one, for a range that admits the previous major.

@@ -44,7 +44,8 @@
 #   --phase        'port' (default) or 'refactor' — drives the default Problem/
 #                  Proposed-resolution prose (a minimal port preserves behavior;
 #                  a refactor modernizes to the Drupal 11 way with a major bump).
-#   --title        issue title (default: DRUPILOT_ISSUE_TITLE).
+#   --title        issue title (default: DRUPILOT_ISSUE_TITLE, else
+#                  "Drupal <target> compatibility").
 #   --summary      one/two-line summary of what the port did (comment body).
 #   --problem      Problem/Motivation prose (default: a generic port rationale).
 #   --resolution   Proposed resolution prose (default: the minimal-port steps).
@@ -146,6 +147,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# The target major T, and the major before it (the one a kept range adds).
+TMAJ="$(subject_target_major "${SUBJECT:-$PWD}")"
+PMAJ=$((TMAJ - 1))
+
 # The default description names the target major (port-to-drupal-11 for T 11).
 if [[ -z "$DESCRIPTION" ]]; then
   _tr="$(find_drupal_root "${SUBJECT:-$PWD}" 2>/dev/null || true)"
@@ -174,7 +179,8 @@ MODULE_SLUG="$(patch_project_slug "$PROJECT")"
 # ---------------------------------------------------------------------------
 # Recommended field values (DRUPILOT_ISSUE_* defaults; env overrides win).
 # ---------------------------------------------------------------------------
-[[ -n "$TITLE" ]] || TITLE="$(config_get DRUPILOT_ISSUE_TITLE "Drupal 11 compatibility")"
+[[ -n "$TITLE" ]] || TITLE="$(config_get DRUPILOT_ISSUE_TITLE "")"
+[[ -n "$TITLE" ]] || TITLE="Drupal $TMAJ compatibility"
 CATEGORY="$(config_get DRUPILOT_ISSUE_CATEGORY "Task")"
 PRIORITY="$(config_get DRUPILOT_ISSUE_PRIORITY "Normal")"
 COMPONENT="$(config_get DRUPILOT_ISSUE_COMPONENT "Code")"
@@ -189,7 +195,7 @@ fi
 if [[ -n "$BASE" ]]; then
   VERSION="${BASE%-dev}-dev"
 else
-  VERSION="(set to the project's current Drupal 11 dev branch, e.g. 4.0.x-dev)"
+  VERSION="(set to the project's current Drupal $TMAJ dev branch, e.g. 4.0.x-dev)"
 fi
 
 # Patch name referenced by the comment.
@@ -213,7 +219,7 @@ fi
 if [[ -n "$BASE" ]]; then
   BASE_TEXT="$BASE"
 else
-  BASE_TEXT="the project's Drupal 11 dev branch"
+  BASE_TEXT="the project's Drupal $TMAJ dev branch"
 fi
 
 # ---------------------------------------------------------------------------
@@ -222,35 +228,36 @@ fi
 # should not always claim "no behavior change". Override any of these via flags.
 # ---------------------------------------------------------------------------
 case "$(lc "$PHASE")" in port|refactor) : ;; *) PHASE="port";; esac
+SYM="$(target_get "$TMAJ" ".minors[\"$(target_released_minor "$TMAJ")\"].symfony_major")"
 
-[[ -n "$PROBLEM" ]] || PROBLEM="\`$PROJECT\` is not yet compatible with Drupal 11. It uses APIs that were deprecated in Drupal 10 and removed in Drupal 11, and/or its \`*.info.yml\` \`core_version_requirement\` does not allow \`^11\`, so it cannot be installed or run on a Drupal 11 site."
+[[ -n "$PROBLEM" ]] || PROBLEM="\`$PROJECT\` is not yet compatible with Drupal $TMAJ. It uses APIs that were deprecated in Drupal $PMAJ and removed in Drupal $TMAJ, and/or its \`*.info.yml\` \`core_version_requirement\` does not allow \`^$TMAJ\`, so it cannot be installed or run on a Drupal $TMAJ site."
 
 if [[ -z "$RESOLUTION" ]]; then
   if [[ "$PHASE" == "refactor" ]]; then
-    RESOLUTION="Make \`$PROJECT\` Drupal 11 compatible AND modernize it to the Drupal 11 way, keeping the public behavior stable:
+    RESOLUTION="Make \`$PROJECT\` Drupal $TMAJ compatible AND modernize it to the Drupal $TMAJ way, keeping the public behavior stable:
 
 - Apply the automated \`drupal-rector\` fixes for the removed/deprecated APIs.
-- Update \`core_version_requirement\` to \`^11\` (a major version bump — see Remaining tasks).
-- Modernize: PHP 8 attributes for plugins, dependency injection, strict types, and current Symfony 7 / Twig 3 / Guzzle 7 idioms; zero deprecations; PHPStan clean at the refactor level.
+- Update \`core_version_requirement\` to \`^$TMAJ\` (a major version bump — see Remaining tasks).
+- Modernize: PHP 8 attributes for plugins, dependency injection, strict types, and current Symfony $SYM / Twig 3 / Guzzle 7 idioms; zero deprecations; PHPStan clean at the refactor level.
 
 This is a Phase 2 refactor: the public API/behavior is preserved (the test suite stays green), but the implementation is modernized."
   else
-    RESOLUTION="Make \`$PROJECT\` Drupal 11 compatible with the smallest possible change, preserving its current behavior:
+    RESOLUTION="Make \`$PROJECT\` Drupal $TMAJ compatible with the smallest possible change, preserving its current behavior:
 
 - Apply the automated \`drupal-rector\` fixes for the removed/deprecated APIs.
-- Update \`core_version_requirement\` to allow \`^11\` (keeping \`^10\` where the code stays backwards compatible).
-- Apply the remaining mechanical fixes Rector cannot make (Twig, CKEditor 5, jQuery UI, Symfony 7 where applicable).
+- Update \`core_version_requirement\` to allow \`^$TMAJ\` (keeping \`^$PMAJ\` where the code stays backwards compatible).
+- Apply the remaining mechanical fixes Rector cannot make (Twig, CKEditor 5, jQuery UI, Symfony $SYM where applicable).
 
 This is a Phase 1 minimal port: no architectural refactoring and no behavior change."
   fi
 fi
 
 [[ -n "$REMAINING" ]] || REMAINING="- [ ] Review the $KIND_TEXT.
-- [ ] Run the test suite on Drupal 11.
+- [ ] Run the test suite on Drupal $TMAJ.
 - [ ] Maintainer review and merge.
 - [ ] Assign credit in the Contribution Record."
 
-# Drupal 10 verification state from the core matrix (verify-core-matrix.sh):
+# The previous major's verification state (Drupal 10 for T 11) from the core matrix (verify-core-matrix.sh):
 # used only when it was computed on the subject's CURRENT sources.
 D10_MATRIX=""; D10_MATRIX_VERSIONS=""; D10_MATRIX_ISSUES=""
 if [[ -z "$CORE_MATRIX" && -n "$SUBJECT" && -d "$SUBJECT" ]]; then
@@ -264,28 +271,28 @@ if [[ -n "$CORE_MATRIX" && -r "$CORE_MATRIX" ]] && have_cmd jq \
   fi
   if [[ "$_fresh" == 1 ]]; then
     D10_MATRIX="$(jq -r '.d10_support // empty' "$CORE_MATRIX")"
-    D10_MATRIX_VERSIONS="$(jq -r '[.legs[]? | select(.core | test("^10(\\.|$)")) | (.version // .core)] | join(", ")' "$CORE_MATRIX")"
-    D10_MATRIX_ISSUES="$(jq -r '[.legs[]? | select(.core | test("^10(\\.|$)")) | (.phpstan.incompatible // 0) + ([.lint[]? | .errors // 0] | add // 0)] | add // 0' "$CORE_MATRIX")"
+    D10_MATRIX_VERSIONS="$(jq -r --arg p "$PMAJ" '[.legs[]? | select(.core | test("^\($p)(\\.|$)")) | (.version // .core)] | join(", ")' "$CORE_MATRIX")"
+    D10_MATRIX_ISSUES="$(jq -r --arg p "$PMAJ" '[.legs[]? | select(.core | test("^\($p)(\\.|$)")) | (.phpstan.incompatible // 0) + ([.lint[]? | .errors // 0] | add // 0)] | add // 0' "$CORE_MATRIX")"
   else
     log_warn "The core-matrix result in $CORE_MATRIX was computed on different sources; ignoring it (re-run verify-core-matrix.sh)."
   fi
 fi
 
-# When '^10 || ^11' is declared without verifying Drupal 10, make that an explicit
+# When '^10 || ^11' (T 11) is declared without verifying Drupal 10, make that an explicit
 # task so the dual-support claim is not silently trusted. A fresh static check
 # narrows the task to the runtime; a failed one adds a fix task.
 if [[ "$D10_MATRIX" == "failed" ]]; then
   REMAINING="$REMAINING
-- [ ] Fix the Drupal 10 incompatibilities the static core check found on Drupal $D10_MATRIX_VERSIONS ($D10_MATRIX_ISSUES finding(s): PHPStan / php -l), or drop '^10' from core_version_requirement."
+- [ ] Fix the Drupal $PMAJ incompatibilities the static core check found on Drupal $D10_MATRIX_VERSIONS ($D10_MATRIX_ISSUES finding(s): PHPStan / php -l), or drop '^$PMAJ' from core_version_requirement."
 elif [[ "$D10_UNVERIFIED" == "1" && "$D10_MATRIX" == "verified-static-above-floor" ]]; then
   REMAINING="$REMAINING
-- [ ] Verify the declared Drupal 10 floor ($(jq -r '.d10_floor // "10.0"' "$CORE_MATRIX")): the static core check is clean on Drupal $D10_MATRIX_VERSIONS only, so an API added after the floor would still fail there. Also run the test suite on Drupal 10 (the runtime was not tested)."
+- [ ] Verify the declared Drupal $PMAJ floor ($(jq -r '.d10_floor // empty' "$CORE_MATRIX")): the static core check is clean on Drupal $D10_MATRIX_VERSIONS only, so an API added after the floor would still fail there. Also run the test suite on Drupal $PMAJ (the runtime was not tested)."
 elif [[ "$D10_UNVERIFIED" == "1" && "$D10_MATRIX" == "verified-static" ]]; then
   REMAINING="$REMAINING
-- [ ] Run the test suite on Drupal 10 — Drupal 10 compatibility is verified statically only (PHPStan + php -l clean on Drupal $D10_MATRIX_VERSIONS); the runtime was not tested there."
+- [ ] Run the test suite on Drupal $PMAJ — Drupal $PMAJ compatibility is verified statically only (PHPStan + php -l clean on Drupal $D10_MATRIX_VERSIONS); the runtime was not tested there."
 elif [[ "$D10_UNVERIFIED" == "1" ]]; then
   REMAINING="$REMAINING
-- [ ] Verify Drupal 10 compatibility (install on a Drupal 10 site, or run the suite against Drupal 10) — the '^10 || ^11' support is declared but not verified."
+- [ ] Verify Drupal $PMAJ compatibility (install on a Drupal $PMAJ site, or run the suite against Drupal $PMAJ) — the '^$PMAJ || ^$TMAJ' support is declared but not verified."
 fi
 
 # The PHP window's constructs left for a person (the worklist, when its
@@ -308,7 +315,7 @@ $_rm"
   fi
 fi
 
-[[ -n "$SUMMARY" ]] || SUMMARY="It applies the automated \`drupal-rector\` fixes plus the minimal manual changes required for Drupal 11, and updates \`core_version_requirement\` accordingly."
+[[ -n "$SUMMARY" ]] || SUMMARY="It applies the automated \`drupal-rector\` fixes plus the minimal manual changes required for Drupal $TMAJ, and updates \`core_version_requirement\` accordingly."
 
 # ---------------------------------------------------------------------------
 # Render the templates. Tokens come from exported env vars; a literal,
@@ -330,6 +337,7 @@ render() {  # render <template_file>
       line = repl(line, "{{PROBLEM_MOTIVATION}}",  ENVIRON["T_PROBLEM"])
       line = repl(line, "{{PROPOSED_RESOLUTION}}", ENVIRON["T_RESOLUTION"])
       line = repl(line, "{{REMAINING_TASKS}}",     ENVIRON["T_REMAINING"])
+      line = repl(line, "{{TARGET_MAJOR}}",        ENVIRON["T_TARGET_MAJOR"])
       line = repl(line, "{{KIND}}",                ENVIRON["T_KIND"])
       line = repl(line, "{{SUMMARY}}",             ENVIRON["T_SUMMARY"])
       line = repl(line, "{{PATCH_NAME}}",          ENVIRON["T_PATCH_NAME"])
@@ -342,7 +350,7 @@ render() {  # render <template_file>
 
 export T_PROJECT="$PROJECT" T_PROBLEM="$PROBLEM" T_RESOLUTION="$RESOLUTION" \
        T_REMAINING="$REMAINING" T_KIND="$KIND_TEXT" T_SUMMARY="$SUMMARY" \
-       T_PATCH_NAME="$PATCH_NAME" T_BASE="$BASE_TEXT" T_ISSUE_URL="$ISSUE_URL"
+       T_TARGET_MAJOR="$TMAJ" T_PATCH_NAME="$PATCH_NAME" T_BASE="$BASE_TEXT" T_ISSUE_URL="$ISSUE_URL"
 
 TPL_DIR="$(plugin_root)/templates"
 SUMMARY_TPL="$TPL_DIR/issue-summary.md.tmpl"

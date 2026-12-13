@@ -1,6 +1,7 @@
 ---
 description: Verify all drupilot software requirements (git, jq, php/composer, Docker + daemon, DDEV, SSH/PAT for contribution) grouped by what each is for, plus report-only health checks for known pitfalls (generated configs, toolchain vs known-good, disk space, origin residue), with per-platform install instructions, then OPTIONALLY run assisted installation after explicit confirmation. Use for "/drupilot-doctor", "check my setup", "what do I need to install", or when a command reports a missing hard requirement.
 argument-hint: "[install]"
+arguments: [action]
 allowed-tools: Bash, Read, Skill, AskUserQuestion
 ---
 
@@ -20,7 +21,7 @@ afford it; the per-command gate and the SessionStart hook deliberately do not pa
 without the deprecated `drupal_root` at the Drupal root, the installed dev toolchain vs
 the known-good reference (from `composer.lock`, no PHP run), free disk space, and
 drupilot/DDEV residue in the subject's origin checkout. The subject is the current
-directory (`$1` here is `install`, never a path):
+directory (this command's one argument is `install`, never a path):
 
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile all --deep --extended`
 
@@ -28,7 +29,7 @@ directory (`$1` here is `install`, never a path):
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -84,8 +85,8 @@ For low disk space, point at `/drupilot-clean`.
 
 ## Step 4 — Offer assisted installation (opt-in only)
 
-Assisted install only runs when the user clearly asks for it — either the argument
-`$1` is `install`, or the user confirms after you offer. **Never install anything
+Assisted install only runs when the user clearly asks for it — either the first
+argument (here: "$action") is `install`, or the user confirms after you offer. **Never install anything
 without explicit confirmation.**
 
 **Decision point — let the developer choose what to install (G4/G5).** When there

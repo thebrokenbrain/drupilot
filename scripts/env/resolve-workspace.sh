@@ -17,7 +17,10 @@
 #      already inside a site) -> use it, placement 'in-place', loose=false.
 #      In place means the site's OWN core: it must already be on the target
 #      major or later (core_version; in_place_ok:false below it: a Drupal 10
-#      site for a Drupal 11 port, a Drupal 11 site for a Drupal 12 preview).
+#      site for a Drupal 11 port, a Drupal 11 site for a Drupal 12 one), and
+#      on the minor --target names, if it names one (11.5). A site on the
+#      target major but an older minor than its newest gets behind_minor, the
+#      newest one: the port can run there, but is only tested on the site's.
 #      For such a site, an explicit DRUPILOT_WORKSPACE_DIR / --workspace
 #      pointing elsewhere makes it a test-bed port instead (step 2).
 #      A Composer project root WITHOUT installed core (a monorepo clone: web/core
@@ -45,8 +48,9 @@
 #     --subject DIR  Module/theme directory (default: current directory).
 #     --workspace DIR  The test-bed root for a loose subject; the same as
 #                    DRUPILOT_WORKSPACE_DIR (the flag wins over the variable).
-#     --target N     The target major (default: the frozen plan of the
-#                    current root, else DRUPILOT_TARGET_MAJOR, 11): the
+#     --target N     The target major, or a minor of it such as 11.5 (default:
+#                    subject_target_major: the configured one, the subject's
+#                    root's frozen plan, else default_target_major): the
 #                    test-bed is '<name>-d<N>' (for N = 11 the name a drupilot
 #                    0.9 bed carries, CC-17), and an in-place site must run
 #                    Drupal N or later.
@@ -56,7 +60,7 @@
 #   { subject_src, machine_name, type, loose, drupal_root, drupal_root_exists,
 #     subject_dest_rel, subject_dest_abs, placement, already_placed,
 #     residue, residual_ddev, layout, project_root, origin_repo, origin_rel,
-#     shared_root, testbed_inside_origin, core_version, in_place_ok }
+#     shared_root, testbed_inside_origin, core_version, in_place_ok, behind_minor }
 # layout: in-place | project-no-core | repo-subdir | standalone. project_root:
 # the Composer project root without installed core (or a Drupal 10 site an
 # explicit workspace moves the port out of; null otherwise). origin_repo /
@@ -66,7 +70,9 @@
 # outside the repository. testbed_inside_origin: the chosen root lies inside the
 # subject's repository or project (only an explicit DRUPILOT_WORKSPACE_DIR can
 # do that; warned). core_version / in_place_ok: the installed core of an
-# in-place root and whether it is the target major or later (null otherwise).
+# in-place root and whether it is the target (major, or the minor asked for) or
+# later (null otherwise). behind_minor: the target major's newest released minor
+# when that core is an older one of the same major, else null.
 # residue lists untracked local-environment leftovers at the top of the subject
 # (.ddev/, vendor/, node_modules/, .phpstan-cache/, .drupilot/) and symlinks
 # whose target escapes it. residual_ddev is true when the Drupal "root" is the
@@ -114,8 +120,12 @@ SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
 
 MACHINE="$(subject_machine_name "$SUBJECT_ABS" 2>/dev/null || basename "$SUBJECT_ABS")"
 # The target major and its test-bed suffix: -d11 for Drupal 11 (CC-17).
-[[ -z "$TARGET_OPT" || "$TARGET_OPT" =~ ^[1-9][0-9]*$ ]] || die "Invalid --target '$TARGET_OPT' (expected an integer such as 11)." 1
-TARGET_T="$(target_names_major "$TARGET_OPT")"
+[[ -z "$TARGET_OPT" || "$TARGET_OPT" =~ ^[1-9][0-9]*(\.[0-9]+)?$ ]] || die "Invalid --target '$TARGET_OPT' (expected a major such as 11, or a minor such as 11.5)." 1
+TARGET_MINOR=""
+[[ "$TARGET_OPT" != *.* ]] || TARGET_MINOR="$TARGET_OPT"
+TARGET_T="${TARGET_OPT%%.*}"
+[[ -n "$TARGET_T" ]] || TARGET_T="$(subject_target_major "$SUBJECT_ABS")"
+TARGET_NAME="${TARGET_OPT:-$TARGET_T}"
 SUFFIX="$(target_workspace_suffix "$TARGET_T")"
 TYPE="$(subject_type "$SUBJECT_ABS" 2>/dev/null || echo module)"
 case "$TYPE" in
@@ -156,6 +166,7 @@ ALREADY="false"
 LAYOUT="standalone"
 CORE_VERSION=""
 IN_PLACE_OK="null"
+BEHIND_MINOR=""
 SHARED_ROOT=""
 PLACEMENT_NOTE=""
 
@@ -163,12 +174,17 @@ if [[ -n "$EXISTING_ROOT" ]]; then
   CORE_VERSION="$(drupal_core_version "$EXISTING_ROOT" 2>/dev/null || true)"
   if [[ "$CORE_VERSION" =~ ^([0-9]+)\. ]]; then
     if [[ "${BASH_REMATCH[1]}" -ge "$TARGET_T" ]]; then IN_PLACE_OK="true"; else IN_PLACE_OK="false"; fi
+    if [[ -n "$TARGET_MINOR" ]] && ! version_ge "$CORE_VERSION" "$TARGET_MINOR"; then IN_PLACE_OK="false"; fi
+    if [[ "${BASH_REMATCH[1]}" == "$TARGET_T" ]]; then
+      BEHIND_MINOR="$(target_released_minor "$TARGET_T")"
+      if [[ -z "$BEHIND_MINOR" ]] || version_ge "$CORE_VERSION" "$BEHIND_MINOR"; then BEHIND_MINOR=""; fi
+    fi
   fi
   # A site on an older major than the target cannot host the port in place (it
   # never upgrades the site's core): an explicit workspace elsewhere turns it
-  # into a test-bed port.
+  # into a test-bed port. The same for a site on an older minor of the target.
   _ws="$(config_get DRUPILOT_WORKSPACE_DIR "")"
-  if [[ "$IN_PLACE_OK" == "false" && -n "$_ws" ]]; then
+  if [[ ( "$IN_PLACE_OK" == "false" || -n "$BEHIND_MINOR" ) && -n "$_ws" ]]; then
     case "$_ws" in /*) : ;; *) _ws="$(dirname "$SUBJECT_ABS")/$_ws";; esac
     [[ -d "$_ws" ]] && _ws="$(cd "$_ws" && pwd)"
     if [[ "${_ws%/}" != "${EXISTING_ROOT%/}" ]]; then
@@ -304,7 +320,7 @@ JSON="$(jq -c -n \
   --arg layout "$LAYOUT" --arg project_root "$PROJECT_NOCORE" \
   --arg origin_repo "$ORIGIN_REPO" --arg origin_rel "$ORIGIN_REL" \
   --arg shared_root "$SHARED_ROOT" --argjson inside "$INSIDE" \
-  --arg core_version "$CORE_VERSION" --argjson in_place_ok "$IN_PLACE_OK" \
+  --arg core_version "$CORE_VERSION" --argjson in_place_ok "$IN_PLACE_OK" --arg behind "$BEHIND_MINOR" \
   'def n: if . == "" then null else . end;
    {subject_src:$subject_src, machine_name:$machine_name, type:$type, loose:$loose,
     drupal_root:$drupal_root, drupal_root_exists:$drupal_root_exists,
@@ -314,7 +330,8 @@ JSON="$(jq -c -n \
     layout:$layout, project_root:($project_root | n),
     origin_repo:($origin_repo | n), origin_rel:($origin_rel | n),
     shared_root:($shared_root | n), testbed_inside_origin:$inside,
-    core_version:($core_version | n), in_place_ok:$in_place_ok}')"
+    core_version:($core_version | n), in_place_ok:$in_place_ok,
+    behind_minor:($behind | n)}')"
 
 # Residue warnings are useful even in --json mode (they go to STDERR).
 if [[ "${#RESIDUE[@]}" -gt 0 ]]; then
@@ -331,8 +348,11 @@ if [[ "$INSIDE" == "true" ]]; then
   log_plain "  Point DRUPILOT_WORKSPACE_DIR outside it (the default is $_default)."
 fi
 if [[ "$IN_PLACE_OK" == "false" ]]; then
-  log_warn "The Drupal root $ROOT runs Drupal $CORE_VERSION: an in-place port needs the site on Drupal $TARGET_T first."
+  log_warn "The Drupal root $ROOT runs Drupal $CORE_VERSION: an in-place port needs the site on Drupal $TARGET_NAME first."
   log_plain "  Port in a Drupal $TARGET_T test-bed instead: set DRUPILOT_WORKSPACE_DIR (or --workspace) to a directory outside it."
+elif [[ -n "$BEHIND_MINOR" ]]; then
+  log_warn "The Drupal root $ROOT runs Drupal $CORE_VERSION and the newest is $BEHIND_MINOR: an in-place port is only tested on $CORE_VERSION."
+  log_plain "  To port for $BEHIND_MINOR, update the site's core first, or use a test-bed: --target $BEHIND_MINOR and DRUPILOT_WORKSPACE_DIR."
 fi
 
 if [[ "$JSON_ONLY" -eq 0 ]]; then
