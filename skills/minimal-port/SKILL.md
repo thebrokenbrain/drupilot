@@ -287,7 +287,8 @@ always applies the same digests rules.
 **Verdicts are recorded and replayed.** The `--json` dry-run's `digests_review`
 gives each rule's verdict (`accept`, `reject`, `pending`). Review only the
 pending ones; record every answer with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...>`.
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/digests-decisions.sh" --subject <path> --accept <Rule,...> --reject <Rule,...> --reason "<why>"`
+(the report shows the reason of a rejection).
 A later port of the same module with the same digests SHA has no pending rule
 and asks nothing; `digests-decisions.sh --clear` (or `/drupilot-clean`)
 forgets the verdicts. An autonomous run's recorded defaults are replayed only
@@ -442,8 +443,12 @@ Apply only the mechanical, behavior-preserving fixes:
   summary. Do not silently overwrite a `core_version_requirement` the user already
   hand-tuned — if it differs from the recommendation, say so and confirm.
 - **Twig 3:** removed filters/functions; the `{% spaceless %}` tag is gone (use
-  whitespace control, `{%- -%}` / `{{- -}}`; never the `spaceless` filter, which
-  is deprecated since Twig 3.12) — only when mechanical.
+  whitespace control, `{%- -%}` / `{{- -}}`; never the `spaceless` filter,
+  deprecated since Twig 3.12) — only when mechanical. Leave an existing
+  `{% apply spaceless %}` alone: it works on Drupal 11 and 12, and whitespace
+  control does not give the same HTML. Mention it in the report.
+  After a Twig edit rebuild the caches (`drush cache:rebuild`) before comparing
+  a rendered page: the old compiled template is served until then.
 - **CKEditor 5:** CKEditor 4 was removed in D10; migrate config/text-format
   references mechanically where possible.
 - **jQuery / jQuery UI:** `core/jquery.ui.*` libraries were removed/externalized;

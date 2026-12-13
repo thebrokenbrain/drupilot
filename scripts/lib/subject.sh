@@ -224,6 +224,14 @@ info_yml_value() {
   return 0
 }
 
+# subject_has_php <dir> -> 0 when the extension has a PHP file of its own; 1
+# for a theme of templates, CSS and JavaScript alone, which PHPStan refuses to
+# analyse ("No files found to analyse", exit 1).
+subject_has_php() {
+  [[ -n "$(find "$1" -type f \( -name '*.php' -o -name '*.module' -o -name '*.inc' -o -name '*.install' -o -name '*.theme' -o -name '*.profile' -o -name '*.engine' \) \
+      -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | sed -n '1p')" ]]
+}
+
 # info_yml_dependencies <info_file> -> the `dependencies:` entries of an
 # *.info.yml, one per line, normalized: quotes, a `(>=x)` version constraint and
 # comments stripped, the `project:module` form kept as written (`drupal:node`,

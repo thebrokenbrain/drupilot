@@ -1,6 +1,6 @@
 {
   "counts": {
-    "blocking": 1,
+    "blocking": 0,
     "by_lane": {
       "ai-free": 1,
       "deferred": 1,
@@ -16,7 +16,7 @@
         "src/Controller/StatusController.php"
       ],
       "anchor": "Drupal\\acme_api\\Controller\\StatusController::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -122,8 +122,8 @@
   ],
   "meta": {
     "findings_hash": "sha256:73a8e8baa85bd616c65e5a6f8fb6391f71449d2a521307887c371599d4118085",
-    "recipes_hash": "sha256:1ceb2890a40823e256ab681b1123d9fcfc267a49a36145ba8b006385c8faa334",
-    "worklist_hash": "sha256:f48f290a25eb42385d106b3c7b343dd34e04d82eff94b518fc6e7be0d8ec15aa"
+    "recipes_hash": "sha256:4b912d18e4e730aabe74fd43969078e01de438c21fa70f60f32045b1a8ce4cc7",
+    "worklist_hash": "sha256:e26deda14bb76dfc455bd5f79ceadd82709d7fca5130d55dc71ec814b5989d6f"
   },
   "schema": 1,
   "stage": "assess",

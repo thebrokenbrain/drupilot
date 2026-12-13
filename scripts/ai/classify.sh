@@ -219,7 +219,9 @@ jq -c --slurpfile rc "$TMP/recipes.json" --slurpfile asf "$TMP/actions.json" --a
          category: ($t.category // $h.class),
          explanation: ($t.why // $h.message),
          change_record_search_url: ($t.change_record_search_url // null),
-         blocking: ($h.c.lane != "deferred" and any($g[]; .severity == "error")),
+         # (new.static is how core writes create(): a port leaves it alone, and
+         # new self() there breaks subclasses, port-safety static-factory.)
+         blocking: ($h.c.lane != "deferred" and any($g[]; .severity == "error" and (.rule // "") != "new.static")),
          reason: ([$g[] | .c.reason | select(. != null)] | unique | if length == 0 then null else join("; ") end),
          status: (if $h.c.lane == "deferred" then "deferred" elif all($g[]; .c.applied == true) then "applied" else "open" end)})
   | sort_by([(.lane as $l | $order | index($l)), .file, .anchor])' "$FINDINGS" > "$TMP/items.json"

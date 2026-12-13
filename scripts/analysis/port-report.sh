@@ -420,6 +420,8 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   printf '### Digests layer (AI-generated, unlicensed)\n\n'
   if [[ "$(printf '%s' "$M" | jq -r '.digests.skipped // false' 2>/dev/null)" == "true" ]]; then
     printf '_Skipped._\n\n'
+  elif [[ "$(printf '%s' "$M" | jq -r '((.digests.applied // []) | length) + ((.digests.rejected // []) | length)' 2>/dev/null)" == "0" && "$(printf '%s' "$M" | jq -r '.digests.skipped' 2>/dev/null)" == "false" ]]; then
+    printf '_It ran and changed nothing._\n\n'
   else
     printf '**Applied rules:**\n\n'; mlist '.digests.applied' | bullets; printf '\n'
     printf '**Rejected rules (with reason):**\n\n'
@@ -674,7 +676,7 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   fi
 
   if [[ "$EXPLAINED_N" -gt 0 ]]; then
-    printf '## Drupal %s → %s changes, explained\n\n' "$([[ "$TMAJ" == 11 ]] && printf '9/10' || printf '%s' "$PMAJ")" "$TMAJ"
+    printf '## Core API changes on the way to Drupal %s, explained\n\n' "$TMAJ"
     printf '_A best-effort teaching aid: each recognized change with what moved, the fix, and a drupal.org change record. Not exhaustive — see the patch for the exact diff._\n\n'
     printf '%s' "$EXPLAINED" | jq -r --arg tm "$TMAJ" '
       ({"messenger":"Messenger","routing-url":"Routing & URLs","date":"Date & time formatting",
@@ -836,5 +838,15 @@ fi
 # a wrapper reads instead of this Markdown). Best effort: never fails the report.
 bash "$(dirname "${BASH_SOURCE[0]}")/port-summary.sh" --subject "$SUBJECT" --output "$OUT_ABS" --json >/dev/null 2>&1 \
   || log_warn "Could not refresh $OUT_ABS/port-summary.json (run port-summary.sh --subject $SUBJECT --write)."
+# The modules and themes of one site share its artifacts directory, where each
+# report overwrites the last one: the module's own copy stays.
+_mn="$(subject_machine_name "$SUBJECT" 2>/dev/null || true)"
+case "$OUT_ABS" in
+  */modules/*) :;;
+  *) if [[ -n "$_mn" && "$OUT_ABS" == "$(project_artifacts_dir "$SUBJECT")" ]]; then
+       { mkdir -p "$OUT_ABS/modules/$_mn" && cp "$REPORT" "$OUT_ABS/modules/$_mn/port-report.md"; } 2>/dev/null \
+         || log_warn "Could not keep $OUT_ABS/modules/$_mn/port-report.md."
+     fi;;
+esac
 printf '%s\n' "$REPORT"
 exit 0

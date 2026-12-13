@@ -1,13 +1,15 @@
 ---
 description: Port a SET of custom modules (a monorepo's web/modules/custom, a folder of modules) layer by layer. Computes the porting layers from info.yml + composer.json dependencies plus the dependencies the code really uses (classes, services, routes, libraries, plugins), reports cycles and undeclared dependencies with a proposed `<project>:<module>` entry, then — on request — ports each layer's modules one after another through the normal drupilot flow and writes a consolidated layer report. Use for "/drupilot-layers", "port all the custom modules", "in which order should I port these modules", "find undeclared dependencies in my modules".
 argument-hint: "<dir> [plan|run] [--layer N] [--edges all|declared]"
+arguments: [subject, mode]
 allowed-tools: Bash, Read, Edit, Task, AskUserQuestion
 ---
 
 # drupilot — layers (port a set of modules in dependency order)
 
-All output is in **English**. `$1` is the directory holding the modules (default:
-the current directory); `$2` is the mode: `plan` (default, read-only) or `run`.
+All output is in **English**. The first argument (here: "$subject") is the
+directory holding the modules (default: the current directory); the second
+(here: "$mode") is the mode: `plan` (default, read-only) or `run`.
 Other flags in `$ARGUMENTS`: `--layer N` (run one layer), `--edges all|declared`.
 
 Porting a set out of order is what breaks batch ports: a module ported before the
@@ -24,7 +26,7 @@ never edits an `info.yml` on its own and never does anything outward-facing.
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -84,7 +86,7 @@ N+1 prevents what layer N had to repair. Resolve it once for the set and use
 that path as `<catalog>` below:
 
 ```bash
-bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; patterns_file "$1"' _ <dir>
+bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; patterns_file "${1}"' _ <dir>
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/patterns.sh" list --catalog <catalog> --json
 ```
 
@@ -180,7 +182,7 @@ Adding the proposed dependencies is never pre-answered:
    Drupal root exists (the shared test-bed, after its setup):
 
    ```bash
-   bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR="$1" prefs_set DRUPILOT_LAYERS_SANDBOX "$2"' _ <drupal root> <per-module|shared>
+   bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR="${1}" prefs_set DRUPILOT_LAYERS_SANDBOX "${2}"' _ <drupal root> <per-module|shared>
    ```
 
    **Patches of a copied module.** The copy gets a git baseline (its own

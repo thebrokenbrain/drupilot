@@ -302,7 +302,10 @@ ext_scan_json() {
   : > "$work/decl.tsv"
   local m info e
   while IFS=$'\x1f' read -r m info; do
-    info_yml_dependencies "$dir/$info" | while IFS= read -r e; do printf '%s\t%s\t%s\n' "$m" "$e" "${e##*:}"; done >> "$work/decl.tsv"
+    # A theme's base theme is a dependency too: Drupal installs it first.
+    { info_yml_dependencies "$dir/$info"
+      sed -n -e "s/^['\"]\{0,1\}base theme['\"]\{0,1\}[[:space:]]*:[[:space:]]*['\"]\{0,1\}\([a-z0-9_]*\).*/\1/p" "$dir/$info" 2> /dev/null | grep -v '^false$' || true
+    } | while IFS= read -r e; do printf '%s\t%s\t%s\n' "$m" "$e" "${e##*:}"; done >> "$work/decl.tsv"
   done < <(awk -F'\t' '{ print $1 "\037" $4 }' "$work/ext.tsv")
   # Core modules: from a real core when given, else the built-in list.
   if [[ -n "${EXTSCAN_CORE_DIR:-}" && -d "${EXTSCAN_CORE_DIR}/modules" ]]; then

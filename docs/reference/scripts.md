@@ -526,9 +526,12 @@ only narrates it.
                  or anchors unavailable, never counts as covered), plus the
                  signature and port-safety findings of severity error, and
                  PHPStan's class.notFound outside tests/ for a class of
-                 Symfony or Drupal\Core / Drupal\Component: the bed always
-                 has them, so the class was removed (training run module
-                 13, log_entity: Symfony\Component\EventDispatcher\Event)
+                 Symfony, Drupal\Core / Drupal\Component or a module or
+                 theme of the bed's core: the bed always has them, so the
+                 class was removed or moved (training run module 13,
+                 log_entity: Symfony\Component\EventDispatcher\Event), and
+                 its arguments.count there with too few arguments for a
+                 callee of that core (a constructor that gained one)
                  (manual_items, each with its occurrences)
   hard_breaks    the categories of config/catalog/hard-breaks.json with at
                  least one matching file of the subject, plus the detectors
@@ -1155,11 +1158,14 @@ needs a new dry-run first.
 Usage:
   digests-decisions.sh --subject DIR --list [--json]
   digests-decisions.sh --subject DIR [--accept R[,R...]]... [--reject R[,R...]]...
-                       [--auto] [--json]
+                       [--reason TEXT] [--auto] [--json]
   digests-decisions.sh --subject DIR --clear
     --list     the rules of the last digests dry-run with their verdicts
     --accept   rules to apply (short class names, as digests_review names them)
     --reject   rules to leave out
+    --reason   why the --reject rules of this call are left out: the port
+               report shows it (else "rejected by the developer", or the
+               autonomous run's default)
     --auto     record them as an autonomous run's defaults (by "auto"), as
                DRUPILOT_AUTONOMOUS=true does; only an autonomous run
                (run-rector.sh --auto) replays them
@@ -1411,7 +1417,10 @@ extension nested in it (submodules; test modules only for submodule-core-req):
   services-class      a services.yml class in the extension's own namespace
                       whose src/ file does not exist (orphan service), or
                       exists only with a different letter case (a fatal on
-                      case-sensitive filesystems). error
+                      case-sensitive filesystems). error. Also a service
+                      reference ('@user.x') to a module of the installed core
+                      that no longer defines it: the container does not
+                      compile. error
   services-arity      `arguments:` count outside the class constructor's
                       [required, total] parameters: fewer is an
                       ArgumentCountError (error), more are silently ignored
@@ -2179,6 +2188,12 @@ render nobody edited (its sha256 is the one kept in the root's lock) follows
 the current upgrade plan: when the plan moved since it was rendered (the
 port's final freeze, a refactor), it is re-rendered first, after a backup,
 with its own profile (ADR 0020). A hand-edited one is used as it is.
+
+PHPStan never sees the functions of a core module's include files, which
+Drupal loads on demand (node_mass_update() in node.admin.inc): they would
+read "Function X not found.". When the subject calls one, the run goes
+through .drupilot/phpstan-include-files.neon, which includes that config and
+adds those files to scanFiles, so a deprecated one is reported as deprecated.
 
 Usage:
   run-phpstan.sh --subject DIR [--level N] [--json]
@@ -3890,7 +3905,9 @@ the four readiness booleans — either passed in by a caller that already ran
 emits the single recommended next step + a human reason.
 
 Ladder (PROMPT 4.4): doctor -> setup -> assess -> port -> [refactor] -> test
-                     -> [contribute]. refactor and contribute are opt-in.
+                     -> [contribute]. refactor and contribute are opt-in;
+                     contribute is left out for an extension versioned inside
+                     its Drupal site's own repository (the site's custom code).
 A directory that is not an extension but holds two or more (a folder of
 modules) gets `layers` (/drupilot-layers <dir> plan) instead: it is a set.
 
@@ -4593,6 +4610,9 @@ Usage:
                        of last-test.json. Take it before Rector touches the
                        code. A red baseline is expected and still exits 0 once
                        recorded (2 when the environment blocked the run).
+                       One of the same code on an older core, taken before a
+                       site's core update, is kept: what that update broke is
+                       then a regression, not a pre-existing failure.
   --baseline-from-last promote the current last-test.json (it must carry
                        per-test results) to the baseline without running
                        anything, e.g. the green post-port run before a refactor.
@@ -4671,8 +4691,8 @@ Exit codes:
         --baseline / --baseline-from-last: the baseline was recorded, even red.
   1  -> usage/internal error.
   2  -> a hard 'test' requirement is missing: the preflight gate failed, no
-        Drupal root was found, DDEV is down, or PHPUnit (drupal/core-dev) is
-        not installed.
+        Drupal root was found, DDEV is down, PHPUnit (drupal/core-dev) is
+        not installed, or the environment gives the tests no database.
   3  -> at least one test group failed (also when every failure is
         pre-existing: the suite is not green; read `preservation`).
 ```
@@ -4881,7 +4901,9 @@ Gates (in order; names are what --only/--skip/--allow-fail take):
                 renames or drops one)
   - bang-lint   no `!`...`` exec span in commands/*.md, skills/*/SKILL.md or
                 agents/*.md contains a <placeholder>: those spans run at command
-                load, before the model can substitute anything
+                load, before the model can substitute anything; and no
+                positional $N in them (Claude Code counts from 0: named
+                `arguments:` instead, `${1}` in a bash -c of their own)
   - templates   render every templates/*.tmpl with dummy values; each XML output
                 must pass `xmllint --noout` (skipped when xmllint is absent)
   - json        `jq empty` on config/*.json, hooks/*.json, .claude-plugin/*.json

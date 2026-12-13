@@ -32,7 +32,10 @@
 #   services-class      a services.yml class in the extension's own namespace
 #                       whose src/ file does not exist (orphan service), or
 #                       exists only with a different letter case (a fatal on
-#                       case-sensitive filesystems). error
+#                       case-sensitive filesystems). error. Also a service
+#                       reference ('@user.x') to a module of the installed core
+#                       that no longer defines it: the container does not
+#                       compile. error
 #   services-arity      `arguments:` count outside the class constructor's
 #                       [required, total] parameters: fewer is an
 #                       ArgumentCountError (error), more are silently ignored
@@ -446,6 +449,32 @@ if check_on services-class || check_on services-arity; then
         "Drop the extra argument(s), or restore the constructor parameter they were meant for."
     fi
   done < "$WORK/services.tsv"
+fi
+
+# The references to a service of a core module this core no longer defines
+# (the 1.1 site test: user.toolbar_link_builder, moved to toolbar in 11.5).
+# Only the '<core module>.' ids of a module that has a services.yml, never an
+# optional '@?' one, nor an id any file of that module names (a service
+# provider) or another services.yml of the root or the subject defines.
+if check_on services-class && [[ -n "$CORE_DIR" ]]; then
+  find "$SUBJECT" "$(dirname "$CORE_DIR")" \( -name vendor -o -name node_modules -o -name .git -o -name tests -o -name files \) -prune \
+      -o -name '*.services.yml' -type f -exec sed -n 's/^[[:space:]]\{1,\}\([A-Za-z0-9_.]*\):.*$/\1/p' {} + 2> /dev/null \
+    | LC_ALL=C sort -u > "$WORK/service-ids.txt" || true
+  while IFS=$'\x1f' read -r m d _ t _; do
+    [[ "$t" == "1" ]] && continue
+    rel="$m.services.yml"; [[ "$d" != "." ]] && rel="$d/$m.services.yml"
+    [[ -f "$SUBJECT/$rel" ]] || continue
+    while IFS=: read -r line id; do
+      id="${id#?@}"; cm="${id%%.*}"
+      [[ "$id" == *.* && -f "$CORE_DIR/modules/$cm/$cm.services.yml" ]] || continue
+      if grep_q -x -F -- "$id" "$WORK/service-ids.txt" || [[ -n "$(grep -rlF -- "$id" "$CORE_DIR/modules/$cm" 2> /dev/null || true)" ]]; then continue; fi
+      add_finding services-class error "$m" "$rel" "$line" \
+        "The argument '@$id' names a service this Drupal core does not define: the container cannot be compiled (ServiceNotFoundException)." \
+        "Use the service that replaced it (grep core's *.services.yml for its class), or pass '@?$id' where it is optional."
+    done < <(grep -v -n -E '^[[:space:]]*#' "$SUBJECT/$rel" 2> /dev/null | awk -F: '
+      { n = $1; s = substr($0, length(n) + 2)
+        while (match(s, /["\047]@[A-Za-z0-9_][A-Za-z0-9_.]*/)) { print n ":" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH) } }')
+  done < "$WORK/ext.tsv"
 fi
 
 # --- Check: submodule-core-req -------------------------------------------------

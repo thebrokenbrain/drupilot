@@ -358,13 +358,14 @@ rector_audit_cached() {
 # Rector installed there; nothing when there is no Rector or the audit cannot
 # run (no PHP): the compat pass then follows config/php/rules.json alone.
 rector_audit_ensure() {
-  local root="${1:-}" a
+  local root="${1:-}" a why
   [[ -n "$root" && -d "$root/vendor/rector/rector" ]] || return 0
   a="$(rector_audit_cached "$root")"
   if [[ -z "$a" ]]; then
-    "${BASH:-bash}" "$(plugin_root)/scripts/analysis/rector-rule-audit.sh" --root "$root" < /dev/null > /dev/null 2>&1 || true
+    why="$("${BASH:-bash}" "$(plugin_root)/scripts/analysis/rector-rule-audit.sh" --root "$root" 2>&1 > /dev/null < /dev/null || true)"
+    why="$(printf '%s\n' "$why" | sed -n '/[^[:space:]]/h;${x;p;}' | cut -c1-300)"
     a="$(rector_audit_cached "$root")"
-    [[ -n "$a" ]] || log_warn "No Rector rule audit for $root (scripts/analysis/rector-rule-audit.sh): the compat pass follows config/php/rules.json alone."
+    [[ -n "$a" ]] || log_warn "No Rector rule audit for $root (scripts/analysis/rector-rule-audit.sh): the compat pass follows config/php/rules.json alone. ${why:-}"
   fi
   [[ -z "$a" ]] || printf '%s' "$a"
   return 0

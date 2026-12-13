@@ -210,7 +210,8 @@ FunctionalJavascript tests need the Selenium add-on (v2), which supplies
 `MINK_DRIVER_ARGS_WEBDRIVER` (with `"w3c":true`) itself; ddev-drupal-contrib
 supplies `SIMPLETEST_BASE_URL=http://web` and the DB/browsertest vars, and
 drupilot's separate `.ddev/config.testing.yaml` adds only
-`SYMFONY_DEPRECATIONS_HELPER`. Do not override the MINK value there: Drupal
+`SYMFONY_DEPRECATIONS_HELPER` (cores up to 11.4) and
+`DRUPAL_DEPRECATION_FILTER_CONFIG` (11.5 and later). Do not override the MINK value there: Drupal
 11.4 forces `w3c` to false when it is missing and every JS session then fails
 with "No nodes support the capabilities in the request". If JS tests exist:
 

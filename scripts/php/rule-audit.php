@@ -9,8 +9,9 @@
  * the facts the compat pass is built from:
  *
  *   - rule: the rule class;
- *   - sets: the SetList constants that register it (PHP_52 ... PHP_86, and
- *     PHP_POLYFILLS);
+ *   - sets: the PHP sets that register it, by their SetList constant (PHP_52
+ *     ... PHP_86, and PHP_POLYFILLS); Rector 2.9 keeps the set files without
+ *     the constants, so there they are named after the files (php81.php);
  *   - min_php: its provideMinPhpVersion() as X.Y (the PHP version Rector's
  *     PhpVersionedFilter needs before it runs the rule), null when the rule
  *     is not version-bound;
@@ -19,9 +20,10 @@
  *   - interfaces: the Rector interfaces it implements.
  *
  * Each set config is imported into its own RectorConfig, as Rector does, and
- * read back from the rules it tagged RectorInterface (every Rector 2.x rule()
- * call tags its rule; 2.5.2 tags it again per set, hence array_unique); no
- * rule is run, and a rule is never constructed (min_php and polyfill are read
+ * read back from the rules it registered: getMainRectorClasses() where it
+ * exists (Rector 2.9, which dropped the container's tags), else the rules it
+ * tagged RectorInterface (2.5.2 tags a rule again per set, hence
+ * array_unique); no rule is run, and a rule is never constructed (min_php and polyfill are read
  * from an instance made without its constructor: both methods return a
  * constant). PHP's own notices go to STDERR, so STDOUT stays JSON.
  *
@@ -68,18 +70,33 @@ foreach ((new ReflectionClass($setList))->getConstants() as $name => $file) {
     $sets[$name] = $file;
   }
 }
+if ($sets === []) {
+  $dir = dirname((string) (new ReflectionClass($setList))->getFileName(), 4) . '/config/set';
+  foreach (glob($dir . '/php*.php') ?: [] as $file) {
+    if (preg_match('/^php(\d\d|-polyfills)\.php$/', basename($file), $m)) {
+      $sets[$m[1] === '-polyfills' ? 'PHP_POLYFILLS' : 'PHP_' . $m[1]] = $file;
+    }
+  }
+}
+if ($sets === []) {
+  fwrite(STDERR, "rule-audit: this Rector has no PHP set\n");
+  exit(2);
+}
 ksort($sets);
 
 $tag = 'Rector\\Contract\\Rector\\RectorInterface';
-try {
-  $tags = new ReflectionProperty($config, 'tags');
-}
-catch (ReflectionException $e) {
-  fwrite(STDERR, "rule-audit: " . $e->getMessage() . "\n");
-  exit(2);
-}
-if (PHP_VERSION_ID < 80100) {
-  $tags->setAccessible(TRUE);
+$tags = NULL;
+if (!method_exists($config, 'getMainRectorClasses')) {
+  try {
+    $tags = new ReflectionProperty($config, 'tags');
+  }
+  catch (ReflectionException $e) {
+    fwrite(STDERR, "rule-audit: " . $e->getMessage() . "\n");
+    exit(2);
+  }
+  if (PHP_VERSION_ID < 80100) {
+    $tags->setAccessible(TRUE);
+  }
 }
 $rules = [];
 foreach ($sets as $name => $file) {
@@ -91,7 +108,8 @@ foreach ($sets as $name => $file) {
     fwrite(STDERR, "rule-audit: set $name: " . $e->getMessage() . "\n");
     exit(2);
   }
-  foreach (array_unique($tags->getValue($rectorConfig)[$tag] ?? []) as $rule) {
+  $registered = $tags === NULL ? $rectorConfig->getMainRectorClasses() : ($tags->getValue($rectorConfig)[$tag] ?? []);
+  foreach (array_unique($registered) as $rule) {
     $rules[$rule]['sets'][] = $name;
   }
 }

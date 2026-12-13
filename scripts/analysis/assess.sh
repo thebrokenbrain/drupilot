@@ -16,9 +16,12 @@
 #                  or anchors unavailable, never counts as covered), plus the
 #                  signature and port-safety findings of severity error, and
 #                  PHPStan's class.notFound outside tests/ for a class of
-#                  Symfony or Drupal\Core / Drupal\Component: the bed always
-#                  has them, so the class was removed (training run module
-#                  13, log_entity: Symfony\Component\EventDispatcher\Event)
+#                  Symfony, Drupal\Core / Drupal\Component or a module or
+#                  theme of the bed's core: the bed always has them, so the
+#                  class was removed or moved (training run module 13,
+#                  log_entity: Symfony\Component\EventDispatcher\Event), and
+#                  its arguments.count there with too few arguments for a
+#                  callee of that core (a constructor that gained one)
 #                  (manual_items, each with its occurrences)
 #   hard_breaks    the categories of config/catalog/hard-breaks.json with at
 #                  least one matching file of the subject, plus the detectors
@@ -151,12 +154,20 @@ if [[ -n "$CUR_REQ" ]] && constraint_admits_major "$CUR_REQ" "$TMAJ"; then CUR_A
 THRESH="$(config_get DRUPILOT_VIABILITY_THRESHOLD medium)"
 POLICY="$(jq -r '.target.soft_policy // empty' "$FINDINGS")"; [[ -n "$POLICY" ]] || POLICY="$(config_get DRUPILOT_SOFT_DEPRECATIONS report)"
 
+# The namespaces of the bed's core: Core, Component and its extensions.
+CORE_NS="Core|Component"
+for _c in "$ROOT/web/core" "$ROOT/docroot/core" "$ROOT/core"; do
+  [[ -n "$ROOT" && -f "$_c/lib/Drupal.php" ]] || continue
+  CORE_NS="$CORE_NS$( (cd "$_c" && ls -d modules/*/ themes/*/ profiles/*/ 2> /dev/null || true) | sed -n 's#^[a-z]*/\([a-z0-9_]*\)/$#|\1#p' | tr -d '\n')"
+  break
+done
+
 DOC="$TMP/assess.json"
 jq -n -c --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TMP/cs.json" --slurpfile dp "$TMP/deps.json" \
   --slurpfile life "$(plugin_root)/config/deprecations.json" --argjson hb "$HB" --slurpfile cat "$CAT" \
   --arg mn "$MN" --arg type "$TYPE" --arg curreq "$CUR_REQ" --argjson admits "$CUR_ADMITS" --arg thr "$THRESH" \
   --arg policy "$POLICY" --arg dt "$(resolve_drupal_target)" --arg pt "$(resolve_php_target)" \
-  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" '
+  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg cns "$CORE_NS" '
   $f[0] as $F | $w[0] as $W | $cs[0] as $C | $dp[0] as $D
   | ($F.findings | map(select(.scope == "current"))) as $cur
   # The PHPStan occurrences a (merged) finding stands for, and those of the
@@ -171,11 +182,19 @@ jq -n -c --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TM
   | ([$cur[] | select((.tool == "phpstan" or ((.rule // "") | startswith("runtime-deprecation:"))) and (.class == "hard" or .class == "unknown")
                       and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: occ}]
      + [$cur[] | select((.class == "signature" or .class == "safety") and .severity == "error") | . + {n: 1}]
-     # A class of Symfony or of Drupal core (Core, Component) PHPStan cannot
-     # find in production code: the bed always has them, so it was removed.
+     # A class of Symfony or of Drupal core (its modules and themes too)
+     # PHPStan cannot find in production code: the bed always has them, so it
+     # was removed or moved.
      + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "class.notFound"
                         and ((.file // "") | test("(^|/)tests/") | not)
-                        and ((.message // "") | test("(unknown class|invalid type|[Cc]lass) \\\\?(Symfony|Drupal\\\\(Core|Component))\\\\"))) | . + {n: 1}]
+                        and ((.message // "") | test("(unknown class|invalid type|[Cc]lass) \\\\?(Symfony|Drupal\\\\(" + $cns + "))\\\\"))) | . + {n: 1}]
+     # Too few arguments for a function or method of that core: it gained a
+     # required one (one the signature catalog knows is counted above).
+     + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "arguments.count"
+                        and ((.file // "") | test("(^|/)tests/") | not))
+        | . as $x | select(any($cur[]; .class == "signature" and .severity == "error" and .file == $x.file and .anchor == $x.anchor) | not)
+        | select([(.message // "") | capture("\\\\?Drupal\\\\(" + $cns + ")\\\\.* invoked with (?<n>[0-9]+) parameters?, (at least )?(?<m>[0-9]+)")
+                  | (.n | tonumber) < (.m | tonumber)] == [true]) | . + {n: 1}]
      | sort_by([.file, .line // 0, .id])) as $man
   # The core removals (ADR 0031): rule removal:<detector>:<action>, the
   # removed name as the symbol.
@@ -218,8 +237,12 @@ jq -n -c --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TM
      deprecations_soft: ([$F.findings[] | select(.class == "soft") | occ] | add // 0),
      deprecations_unknown: ([$F.findings[] | select(.class == "unknown") | occ] | add // 0),
      soft_deprecations_policy: $policy,
+     # A symbol the catalog does not have takes the versions of its message.
      soft_deprecations: ([$F.findings[] | select(.class == "soft") | .symbol | strings] | unique
-       | map(. as $s | ($lc[$s] // {}) | {symbol: $s, deprecated_in: (.deprecated_in // null), removed_in: (.removed_in // null),
+       | map(. as $s
+              | ([$F.findings[] | select(.class == "soft" and .symbol == $s) | (.message // "")
+                  | capture("in (drupal:)?(?<deprecated_in>[0-9]+\\.[0-9]+(\\.[0-9]+)?) and [^.]*?(drupal:)?(?<removed_in>[0-9]+\\.[0-9]+(\\.[0-9]+)?)")] | .[0] // {}) as $mv
+              | ($lc[$s] // $mv) | {symbol: $s, deprecated_in: (.deprecated_in // null), removed_in: (.removed_in // null),
               effort: (.effort // null), replacement_since: (.replacement_since // null)})),
      auto_fixable: {rector_official_files: ([$cur[] | select(.tool == "rector") | .file] | unique | length),
                     rector_official_rules: ([$cur[] | select(.tool == "rector")] | group_by(.message)
@@ -290,6 +313,13 @@ render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viabil
   "RECTOR_RAW_OUTPUT=$(rawsum rector)" "DIGESTS_RAW_OUTPUT=_not run in the assessment_" "PHPSTAN_RAW_OUTPUT=$(rawsum phpstan)" \
   "PHPCS_RAW_OUTPUT=$(rawsum phpcs)" "UPGRADE_STATUS_RAW_OUTPUT=_not run_" \
   || die "Could not render viability-report.md." 1
+
+# The modules of one site share .drupilot/: each keeps its own copy, next to
+# its port report (the 1.1 site test: every module overwrote the last one's).
+if [[ -n "$ROOT" && "$ROOT" != "$SUBJECT" ]]; then
+  { mkdir -p "$ART/modules/$MN" && cp "$ART/viability-report.md" "$ART/modules/$MN/viability-report.md"; } 2> /dev/null \
+    || log_warn "Could not keep $ART/modules/$MN/viability-report.md."
+fi
 
 if [[ "$PROV" == "true" ]]; then
   log_warn "assess: $(j '.no_verdict | join(", ")') gave no verdict: the verdict is provisional (assess-provisional.json), and the assessed stage is not recorded."

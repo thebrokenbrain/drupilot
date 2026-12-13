@@ -142,8 +142,11 @@ fi
 report_path() { [[ -f "$1" ]] && printf '%s' "$1"; return 0; }
 R_PORT=""
 [[ -n "$OUTPUT" ]] && R_PORT="$(report_path "$(cd "$OUTPUT" 2>/dev/null && pwd || printf '%s' "$OUTPUT")/port-report.md")"
+[[ -n "$R_PORT" ]] || R_PORT="$(report_path "$ART_DIR/modules/$(subject_machine_name "$SUBJECT" 2>/dev/null || true)/port-report.md")"
 [[ -n "$R_PORT" ]] || R_PORT="$(report_path "$ART_DIR/port-report.md")"
-R_VIAB="$(report_path "$ART_DIR/viability-report.md")"
+# (A module of a site has its own copy: the one at the top is the last assessed.)
+R_VIAB="$(report_path "$ART_DIR/modules/$(subject_machine_name "$SUBJECT" 2>/dev/null || true)/viability-report.md")"
+[[ -n "$R_VIAB" ]] || R_VIAB="$(report_path "$ART_DIR/viability-report.md")"
 R_DEC="$(report_path "$ART_DIR/decisions.md")"
 SUMMARY_DIR="$ART_DIR"
 [[ -n "$OUTPUT" ]] && SUMMARY_DIR="$(cd "$OUTPUT" 2>/dev/null && pwd || printf '%s' "$OUTPUT")"

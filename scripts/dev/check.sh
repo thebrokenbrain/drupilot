@@ -100,7 +100,9 @@
 #                 renames or drops one)
 #   - bang-lint   no `!`...`` exec span in commands/*.md, skills/*/SKILL.md or
 #                 agents/*.md contains a <placeholder>: those spans run at command
-#                 load, before the model can substitute anything
+#                 load, before the model can substitute anything; and no
+#                 positional $N in them (Claude Code counts from 0: named
+#                 `arguments:` instead, `${1}` in a bash -c of their own)
 #   - templates   render every templates/*.tmpl with dummy values; each XML output
 #                 must pass `xmllint --noout` (skipped when xmllint is absent)
 #   - json        `jq empty` on config/*.json, hooks/*.json, .claude-plugin/*.json
@@ -668,10 +670,15 @@ gate_bang_lint() {
             printf "%s:%d: placeholder inside !-exec span: %s\n", F, NR, substr(span, 1, 120)
           line = substr(line, RSTART + RLENGTH)
         }
+        # Claude Code counts arguments from 0 and replaces $N anywhere in the
+        # text: $1 is the second argument, and stays "$1" (empty in a shell)
+        # when there is none.
+        if ($0 ~ /\$[0-9]/)
+          printf "%s:%d: a positional $N: declare `arguments: [name]` and write $name (a bash -c own parameter is ${1}): %s\n", F, NR, substr($0, 1, 120)
       }' "$f") >> "$out"
   done
   if [[ -s "$out" ]]; then
-    record bang-lint fail "$(wc -l < "$out" | tr -d ' ') !-exec span(s) with a <placeholder>" "$out"
+    record bang-lint fail "$(wc -l < "$out" | tr -d ' ') line(s) with a <placeholder> in a !-exec span or a positional \$N" "$out"
   else
     record bang-lint pass "${#files[@]} command/skill/agent files clean"
   fi

@@ -13,7 +13,7 @@ description: >-
   viability-report.md; the skill then narrates assess.json (the S/M/L/XL verdict
   and its rubric counts, manual items, hard breaks such as Twig 3, CKEditor 5,
   jQuery UI and Symfony 7, info.yml and core target, dependencies, hygiene) and
-  always writes a phased port-plan.md, even when the effort exceeds the
+  writes a phased port-plan.md for an M or larger verdict, even when the effort exceeds the
   configured threshold.
 allowed-tools: Bash, Read, Write, Grep, Glob
 user-invocable: true
@@ -69,8 +69,8 @@ the target major.
   drupilot's data dir, never in the project tree, so it cannot leak into a
   contribution); `/drupilot-status` and later steps read it so they do not
   recompute. Resolve each with
-  `bash -c '. "$1/scripts/lib/common.sh"; project_artifacts_dir "$2"' _ "$ROOT" "$SUBJECT"`
-  and `bash -c '. "$1/scripts/lib/common.sh"; project_state_dir "$2"' _ "$ROOT" "$SUBJECT"`.
+  `bash -c '. "${1}/scripts/lib/common.sh"; project_artifacts_dir "${2}"' _ "$ROOT" "$SUBJECT"`
+  and `bash -c '. "${1}/scripts/lib/common.sh"; project_state_dir "${2}"' _ "$ROOT" "$SUBJECT"`.
 - The field reference is `schemas/assess.schema.json`; the rubric's decision
   record is ADR 0025; the script's header documents its CLI.
 
@@ -99,7 +99,7 @@ path) and sit inside the Drupal root the stage runs in (the test-bed):
 
 ```bash
 SUBJECT="$(cd "${1:-$PWD}" && pwd)"
-bash -c '. "$1/scripts/lib/common.sh"; subject_project_root "$2"' _ "$ROOT" "$SUBJECT"   # the test-bed's root
+bash -c '. "${1}/scripts/lib/common.sh"; subject_project_root "${2}"' _ "$ROOT" "$SUBJECT"   # the test-bed's root
 ```
 
 When the subject is not under that root, `/drupilot-setup` placed a copy at
@@ -439,8 +439,9 @@ when provisional). Never edit either file. You write only the staged
 dir), from the fields of `assess.json` — its verdict, core target, auto-fixable
 count and hard-break files are the JSON's, never re-derived: stages, per-stage
 effort, risks, what preserves the original functionality without colliding with
-the target major (Phase 1), and what is **deferred to Phase 2**. The plan must
-exist even for an XL/above-threshold verdict; a provisional one is marked
+the target major (Phase 1), and what is **deferred to Phase 2**. An S verdict
+needs no plan file (the report has the phases); every larger one does, an
+XL/above-threshold verdict too; a provisional one is marked
 provisional, with the repair of the failing tool as its first step.
 
 Suggested phasing to encode in the plan:

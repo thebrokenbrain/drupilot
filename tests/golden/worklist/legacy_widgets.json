@@ -1,6 +1,6 @@
 {
   "counts": {
-    "blocking": 22,
+    "blocking": 15,
     "by_lane": {
       "ai-free": 12,
       "ai-templated": 5,
@@ -298,7 +298,7 @@
         "src/Controller/WidgetStatusController.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Controller\\WidgetStatusController::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -370,7 +370,7 @@
         "src/Form/SettingsForm.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Form\\SettingsForm::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -430,7 +430,7 @@
         "src/Form/WidgetImportForm.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Form\\WidgetImportForm::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -454,7 +454,7 @@
         "src/Plugin/Block/WidgetSummaryBlock.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Plugin\\Block\\WidgetSummaryBlock::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -478,7 +478,7 @@
         "src/Plugin/Condition/WidgetsEnabledCondition.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Plugin\\Condition\\WidgetsEnabledCondition::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -502,7 +502,7 @@
         "src/Plugin/Filter/WidgetSummaryFilter.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Plugin\\Filter\\WidgetSummaryFilter::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -526,7 +526,7 @@
         "src/Plugin/QueueWorker/WidgetReindexWorker.php"
       ],
       "anchor": "Drupal\\legacy_widgets\\Plugin\\QueueWorker\\WidgetReindexWorker::create",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -1090,8 +1090,8 @@
   ],
   "meta": {
     "findings_hash": "sha256:17050db757f62f040955c853686ae4eb33d56717f6b42ef14358b62223fe95f4",
-    "recipes_hash": "sha256:1ceb2890a40823e256ab681b1123d9fcfc267a49a36145ba8b006385c8faa334",
-    "worklist_hash": "sha256:5785fd2e413d6d1542d3c52f6e75068f544763cf807d534418ee242692daa1ef"
+    "recipes_hash": "sha256:4b912d18e4e730aabe74fd43969078e01de438c21fa70f60f32045b1a8ce4cc7",
+    "worklist_hash": "sha256:cccaf8c64ebc6cda7f8b9df5fdf664507abe502070ac09a8d47aa4a611063ff1"
   },
   "schema": 1,
   "stage": "assess",

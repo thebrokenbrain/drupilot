@@ -72,7 +72,8 @@ already runs on 11.4 to the newest 11.x. The plan has no hop:
 
 A module inside a site on an older minor (11.4) is ported in a test-bed when you
 name the minor or set `DRUPILOT_WORKSPACE_DIR`. With `--target 11` it stays in the site, and is then only tested
-on the site's own version: update the site's core first to test on the newest.
+on the site's own version: update the site's core first to test on the newest
+(see [Update a whole site](../guides/site-update.md)).
 
 ### Pre-releases
 

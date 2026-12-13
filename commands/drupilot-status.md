@@ -1,6 +1,7 @@
 ---
 description: Read-only status summary for a Drupal port - environment readiness, effective PHP target, DDEV state, current phase, last cached assessment, and last test result, plus the suggested next step; with --all, a portfolio table of every module/workspace drupilot has state for. No side effects (never mutates anything, never runs the toolchain). Use for "/drupilot-status", "where am I", "what's the state of this port", "status of all my ports".
 argument-hint: "[subject-path] | --all [dir|registry-file|everything]"
+arguments: [subject]
 allowed-tools: Bash, Read
 ---
 
@@ -51,7 +52,7 @@ drupilot has no state under that scope: say so and suggest a wider `--all`.
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -60,7 +61,7 @@ profile is report-only and always exits 0.
 
 ## Step 2 — Subject, Drupal/DDEV state, and effective PHP target
 
-!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "core_requirement=%s\n" "$(subject_core_requirement "$SUBJ" 2>/dev/null || echo -)"; printf "drupal_root=%s\n" "${ROOT:--}"; printf "ddev_config=%s\n" "$([[ -n "$ROOT" && -f "$ROOT/.ddev/config.yaml" ]] && echo yes || echo no)"; printf "ddev_running=%s\n" "$(ddev_running "$ROOT" 2>/dev/null && echo yes || echo no)"; printf "php_target=%s\n" "$(resolve_php_target)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$(resolve_php_target)" && echo yes || echo no)"; printf "deterministic=%s\n" "$(config_get DRUPILOT_DETERMINISTIC true)"; printf "state_dir=%s\n" "$(project_state_path "$SUBJ")"; printf "artifacts_dir=%s\n" "$(project_artifacts_path "$SUBJ")"; printf "lockfile=%s\n" "$(LF="$(lock_path "${ROOT:-$SUBJ}")"; [[ -f "$LF" ]] && echo "$LF" || echo -)"' _ "$1"`
+!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "core_requirement=%s\n" "$(subject_core_requirement "$SUBJ" 2>/dev/null || echo -)"; printf "drupal_root=%s\n" "${ROOT:--}"; printf "ddev_config=%s\n" "$([[ -n "$ROOT" && -f "$ROOT/.ddev/config.yaml" ]] && echo yes || echo no)"; printf "ddev_running=%s\n" "$(ddev_running "$ROOT" 2>/dev/null && echo yes || echo no)"; printf "php_target=%s\n" "$(resolve_php_target)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$(resolve_php_target)" && echo yes || echo no)"; printf "deterministic=%s\n" "$(config_get DRUPILOT_DETERMINISTIC true)"; printf "state_dir=%s\n" "$(project_state_path "$SUBJ")"; printf "artifacts_dir=%s\n" "$(project_artifacts_path "$SUBJ")"; printf "lockfile=%s\n" "$(LF="$(lock_path "${ROOT:-$SUBJ}")"; [[ -f "$LF" ]] && echo "$LF" || echo -)"' _ "$subject"`
 
 ## Step 3 — Cached assessment, phase, and last test result
 
@@ -87,7 +88,7 @@ Read these if they exist (do not recompute anything):
   `state.json` (only the plain-text `<state_dir>/phase` marker, or nothing).
   The merged, current view of the record, read-only:
 
-  !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/state.sh" show --subject "$1" --no-next --json 2>/dev/null || true`
+  !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/state.sh" show --subject "$subject" --no-next --json 2>/dev/null || true`
 - `@<state_dir>/last-test.json` — the last PHPUnit run: groups run, pass/fail counts,
   the **`preservation`** verdict (`verified` / `verified-partial` / `regression` /
   `pre-existing-failures` / `not-verified-unbaselined` / `not-verified-blocked` /
@@ -102,20 +103,20 @@ Read these if they exist (do not recompute anything):
   deterministic re-run reuses. Pretty-print the whole frozen toolchain so it is
   visible, not hidden:
 
-  !`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || echo "$SUBJ")"; DRUPILOT_PROJECT_DIR="$ROOT" lock_show || true' _ "$1"`
+  !`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || echo "$SUBJ")"; DRUPILOT_PROJECT_DIR="$ROOT" lock_show || true' _ "$subject"`
 - the core matrix — the last `verify-core-matrix.sh` result (static PHPStan +
   `php -l` per declared core; `d10_support` `verified-static` /
   `verified-static-above-floor` / `failed` / `declared-not-verified`), and whether it is still fresh (computed on the
   current sources). Read-only: this never runs the matrix.
 
-  !`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; core_matrix_summary "$(cd "$SUBJ" && pwd)"' _ "$1"`
+  !`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; core_matrix_summary "$(cd "$SUBJ" && pwd)"' _ "$subject"`
 - `@<state_dir>/port-manifest.json` and `@<artifacts_dir>/port-report.md` if present
   — the per-port "what changed and why" record and its human report card.
 - origin hygiene — whether drupilot left anything behind in the developer's origin
   checkout, compared with the baseline taken before placement (read-only; `clean` is
   `null` when no baseline was recorded):
 
-  !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/origin-hygiene.sh" --check --subject "$1" --json 2>/dev/null || true`
+  !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/origin-hygiene.sh" --check --subject "$subject" --json 2>/dev/null || true`
 
 If a file is absent, report that part as "not done yet" rather than inventing a value.
 
@@ -161,7 +162,7 @@ same single source of truth the router uses; it reads the readiness booleans fro
 preflight itself (`--from-preflight`), since a load-time line cannot take values
 substituted from Step 1 (this is read-only and never acts on the suggestion):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/next-step.sh" --subject "$1" --from-preflight --human`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/next-step.sh" --subject "$subject" --from-preflight --human`
 
 Relay its recommendation as a suggestion only. Add the same one-line aside as the
 router: once ported, `/drupilot-patch` produces a `.patch` any time (to test

@@ -1,6 +1,7 @@
 ---
 description: Phase 2 opt-in full refactor to the modern Drupal way — PHP 8 attributes for plugins, dependency injection, strict types, modern APIs, zero deprecations, PHPStan level 5-6, and clean Drupal+DrupalPractice, with the test suite kept green. Use only when the user explicitly opts into refactoring after a Phase 1 minimal port.
 argument-hint: "[module-or-theme-path]"
+arguments: [subject]
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
@@ -18,12 +19,12 @@ best practices. It is opt-in by design: only run it when the user explicitly ask
 It assumes Phase 1 (`/drupilot-port`) already left the subject D11-compatible with
 behavior intact.
 
-Subject path argument: `$1` (fallback: the current working directory).
+Subject path argument: `$subject` (fallback: the current working directory).
 
 ## Step 0 — Gate (profile `analyze`) and confirm intent
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$1" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/preflight.sh" --profile analyze --subject "$subject" && bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; copy_legacy_state_once'
 ```
 
 If it exits `2`, show the report, point to `/drupilot-doctor`, and STOP. The dev
@@ -46,7 +47,7 @@ stays reviewable.
   ROOT="$(find_drupal_root "$SUBJECT" 2>/dev/null || true)"; \
   echo "phpstan_level_refactor=$(DRUPILOT_PROJECT_DIR="$ROOT" config_get DRUPILOT_PHPSTAN_LEVEL_REFACTOR 6)"; \
   echo "refactor_scope=$(DRUPILOT_PROJECT_DIR="$ROOT" config_get DRUPILOT_REFACTOR_SCOPE "")"' \
-  -- "$1"
+  -- "$subject"
 ```
 
 The refactor PHPStan target is `DRUPILOT_PHPSTAN_LEVEL_REFACTOR` (default `6`),
@@ -58,7 +59,7 @@ Because a refactor introduces typed / `final` public APIs (a BC break),
 re-evaluate the core target in refactor mode:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/core-strategy.sh" --subject "$1" --phase refactor
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/core-strategy.sh" --subject "$subject" --phase refactor
 ```
 
 It recommends `^11` (drop Drupal 10) and a **major** version bump — plan a new
@@ -69,7 +70,7 @@ Then refreeze the final upgrade plan for the range you applied, so the PHP floor
 of `rector.php` and `phpstan.neon` follows it (ADR 0018, ADR 0020):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$1" --phase final --range "<the core_version_requirement you applied>" --root "<drupal_root>" --freeze --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$subject" --phase final --range "<the core_version_requirement you applied>" --root "<drupal_root>" --freeze --json
 ```
 
 Exit 2 (`final-changes-frozen`: another target, PHP target or test-bed) means the
@@ -102,8 +103,8 @@ Plus a single follow-up tab (header "PHPStan level") for the quality bar: **6**
 Pre-answers come first, also in an autonomous run — run both:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key REFACTOR_SCOPE --subject "$1" --persist --json
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key PHPSTAN_LEVEL --subject "$1" --persist --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key REFACTOR_SCOPE --subject "$subject" --persist --json
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key PHPSTAN_LEVEL --subject "$subject" --persist --json
 ```
 
 A non-null `value` answers that tab (a comma-separated subset of the keys above
@@ -146,14 +147,14 @@ behavior is preserved):
   is deliberately kept):
 
   ```bash
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$1" --mode strip --json
-  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$1" --mode strip --apply --json
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$subject" --mode strip --json
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/convert-attributes.sh" --subject "$subject" --mode strip --apply --json
   ```
 
   If `floor_ok` is false (a type's attribute class is newer than the declared
   floor, e.g. an entity type needs 11.1) and the run is not autonomous, ask with
   **AskUserQuestion** (header "Attribute floor"; default **Keep the annotation**;
-  a `value` from `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key ATTRIBUTE_FLOOR --subject "$1" --json`,
+  a `value` from `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key ATTRIBUTE_FLOOR --subject "$subject" --json`,
   `keep` or `raise-floor`, answers it without the tab, also in an autonomous run):
   **Keep the annotation for those types** (BC, nothing more to do) or **Strip
   them and raise the floor** to `recommended_requirement` (re-run with
@@ -211,21 +212,21 @@ Push static analysis to the refactor level and require clean coding standards:
 
 ```bash
 # Coding standards: autofix, then the result must be clean for Drupal + DrupalPractice:
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpcs.sh" --subject "$1" --fix
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpcs.sh" --subject "$subject" --fix
 # phpstan.neon's refactor profile (every phpstan-drupal rule; Phase 1's compat
 # profile leaves its opinion rules off). Exit 3 means the developer edited
 # phpstan.neon: it is kept, and PHPStan runs with it.
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/render-templates.sh" --subject "$1" --only phpstan --profile refactor
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/render-templates.sh" --subject "$subject" --only phpstan --profile refactor
 # Static analysis at the higher refactor level:
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$1" --level "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; config_get DRUPILOT_PHPSTAN_LEVEL_REFACTOR 6')"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/run-phpstan.sh" --subject "$subject" --level "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; config_get DRUPILOT_PHPSTAN_LEVEL_REFACTOR 6')"
 ```
 
 Then the deterministic port-safety gate (it must exit 0):
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/check-port-safety.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/check-port-safety.sh" --subject "$subject" --json
 # Core signature changes vs the declared core floor (gate):
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/scan-signature-changes.sh" --subject "$1" --json
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/scan-signature-changes.sh" --subject "$subject" --json
 ```
 
 Iterate until: zero deprecations, PHPStan clean at level 5-6, `phpcs
@@ -246,7 +247,7 @@ Drupal 10 core too — attributes, DI and new APIs are exactly what drifts past 
 Drupal 10 floor:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/verify-core-matrix.sh" --subject "$1" --json --level "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; config_get DRUPILOT_PHPSTAN_LEVEL_REFACTOR 6')"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/verify-core-matrix.sh" --subject "$subject" --json --level "$(bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; config_get DRUPILOT_PHPSTAN_LEVEL_REFACTOR 6')"
 ```
 
 Exit 3 = a leg failed (an `incompatible` finding, or `php -l` failing on the
@@ -263,7 +264,7 @@ Phase 2 changes more code, so regenerate the local preview patch to reflect the
 refactor (overwrites the Phase 1 one in place):
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/make-patch.sh" --local --subject "$1"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/make-patch.sh" --local --subject "$subject"
 ```
 
 It rewrites `MODULE-port-to-drupal-11.patch` next to the module. This stays a
@@ -334,7 +335,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ai/manifest.sh" --subject <path> --phase ref
 Then re-render:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-report.sh" --subject "$1" --manifest "<state_dir>/port-manifest.json" --changes-log "<state_dir>/change-log.txt"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-report.sh" --subject "$subject" --manifest "<state_dir>/port-manifest.json" --changes-log "<state_dir>/change-log.txt"
 ```
 
 `port-report.sh` defaults `--changes-log` to that path, so teeing the file is
@@ -349,7 +350,7 @@ beside the report (`port-summary.sh`; `manifest.sh` fills `files_changed`).
 **Unless the run is autonomous** (`DRUPILOT_AUTONOMOUS=true` — then print the
 recommendation and stop), offer a closing **AskUserQuestion** fork (header "Next
 step", default = recommended; a `value` from
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key NEXT_STEP --subject "$1" --json` answers
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key NEXT_STEP --subject "$subject" --json` answers
 it without the tab: `test`, `patch` or `done` — `refactor` does not apply here and
 is ignored, so ask): **Run the tests** (`/drupilot-test`), **Get the
 local patch** (`/drupilot-patch`), **Patch for a Drupal.org issue**

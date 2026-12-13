@@ -302,7 +302,7 @@ jq -n -c --slurpfile f "$F" --slurpfile w "$W" --slurpfile rr "$RR" --slurpfile 
   # applied, then rejected and reverted (training run 03) is rejected only.
   | ([($dd[0].decisions // [])[] | select($RR.digests_sha == null or .digests_sha == $RR.digests_sha)]
      | group_by(.rule) | map(max_by(.at // ""))) as $dlast
-  | ([$dlast[] | select(.verdict == "reject") | {rule, by: (.by // "developer")}]) as $drej
+  | ([$dlast[] | select(.verdict == "reject") | {rule, by: (.by // "developer"), why: (.reason // null)}]) as $drej
   | ([$drej[].rule]) as $drejr
   | {schema: 1, tool: "manifest", phase: $phase, machine_name: $mn, type: $type, subject: (if $subrel == "" then null else $subrel end),
      core_version_requirement: ($req | nz), require_php: ($rphp | nz), php_target: $pt,
@@ -311,8 +311,8 @@ jq -n -c --slurpfile f "$F" --slurpfile w "$W" --slurpfile rr "$RR" --slurpfile 
      rector_official_files: (if ($RR.official_files | type) == "array" then ($RR.official_files | length) else ($RR.changed_files // null) end),
      rector_rules: (if ($RR.rule_hits // null) == null and ($at[0].rule_hits // null) == null then null
                     else ($RR.rule_hits // {}) + ($at[0].rule_hits // {}) end),
-     digests: {applied: (($RR.rule_hits.digests // {}) | keys | map(select(. as $r | $drejr | index($r) | not))), rejected: [$drej[] | {rule: .rule, reason: (if .by == "auto" then "rejected by an autonomous run (its safe default)" else "rejected by the developer" end)}],
-               skipped: ((($RR.rule_hits.digests // {}) | length) == 0 and ($drej | length) == 0)},
+     digests: {applied: (($RR.rule_hits.digests // {}) | keys | map(select(. as $r | $drejr | index($r) | not))), rejected: [$drej[] | {rule: .rule, reason: (if .why != null then .why elif .by == "auto" then "rejected by an autonomous run (its safe default)" else "rejected by the developer" end)}],
+               skipped: (($RR.digests_ran // false) != true and (($RR.rule_hits.digests // {}) | length) == 0 and ($drej | length) == 0)},
      codemods: $codemods,
      manual_edits: (if $base == "" or $rfunknown then null
                     else [$diff[] | select(.path as $p | ($rfiles | index($p) | not) and ($cfiles | index($p) | not)) | {edit: .path, why: ($rat[.path] // null), change_record: null}] end),

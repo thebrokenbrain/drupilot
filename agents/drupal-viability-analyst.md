@@ -199,7 +199,8 @@ Follow the `viability-assessment` skill: its §3 is the field guide to
 
 1. **Viability report** — `assess.sh` renders `viability-report.md` into the
    visible `.drupilot/` dir from `assess.json`; read it, never rewrite it.
-2. **Staged port plan** — the only file you write: fill
+2. **Staged port plan** — the only file you write, for an M or larger or a
+   provisional verdict (an S port follows the report's phases): fill
    `${CLAUDE_PLUGIN_ROOT}/templates/port-plan.md.tmpl` into the same `.drupilot/`
    dir from the fields of `assess.json`: ordered stages, per-stage effort and
    risks, what preserves the original functionality without colliding with D11,

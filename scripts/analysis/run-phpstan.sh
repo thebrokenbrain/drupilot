@@ -14,6 +14,12 @@
 # port's final freeze, a refactor), it is re-rendered first, after a backup,
 # with its own profile (ADR 0020). A hand-edited one is used as it is.
 #
+# PHPStan never sees the functions of a core module's include files, which
+# Drupal loads on demand (node_mass_update() in node.admin.inc): they would
+# read "Function X not found.". When the subject calls one, the run goes
+# through .drupilot/phpstan-include-files.neon, which includes that config and
+# adds those files to scanFiles, so a deprecated one is reported as deprecated.
+#
 # Usage:
 #   run-phpstan.sh --subject DIR [--level N] [--json]
 #
@@ -213,8 +219,32 @@ if [[ -f "$DRUPAL_ROOT/phpstan.neon" ]]; then
 elif [[ -f "$DRUPAL_ROOT/phpstan.neon.dist" ]]; then
   CONFIG="phpstan.neon.dist"
 fi
+# core_include_files -> the include files of core modules that define a
+# function the subject calls (root-relative, sorted).
+core_include_files() {
+  local c
+  for c in web/core docroot/core core; do [[ -f "$c/lib/Drupal.php" ]] && break; done
+  [[ -d "$c/modules" ]] || return 0
+  { find "$SUBJECT_ABS" -type f \( -name '*.php' -o -name '*.module' -o -name '*.inc' -o -name '*.install' -o -name '*.theme' -o -name '*.profile' \) \
+      -not -path '*/vendor/*' -not -path '*/node_modules/*' -exec grep -hoE '[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(' {} + 2> /dev/null \
+      | sed -e 's/[[:space:]]*($//' -e 's/^/C /' || true
+    find "$c/modules" -type f -name '*.inc' -not -path '*/tests/*' -exec grep -HoE '^function [A-Za-z_][A-Za-z0-9_]*' {} + 2> /dev/null \
+      | sed -e 's/^\(.*\):function \(.*\)$/D \2 \1/' || true
+  } | awk '$1 == "C" { called[$2] = 1; next } ($2 in called) { print $3 }' | LC_ALL=C sort -u
+  return 0
+}
+
+INC_FILES="$(core_include_files || true)"
+INC_CONFIG=""
+if [[ -n "$INC_FILES" ]] && mkdir -p .drupilot 2> /dev/null; then
+  INC_CONFIG=".drupilot/phpstan-include-files.neon"
+  { [[ -z "$CONFIG" ]] || printf 'includes:\n  - ../%s\n' "$CONFIG"
+    printf 'parameters:\n  scanFiles:\n'
+    printf '%s\n' "$INC_FILES" | sed 's|^|    - ../|'; } > "$INC_CONFIG" 2> /dev/null || INC_CONFIG=""
+  [[ -z "$INC_CONFIG" ]] || log_info "Core include files the subject calls into, added to PHPStan: $(printf '%s' "$INC_FILES" | tr '\n' ' ')"
+fi
+[[ -z "${INC_CONFIG:-$CONFIG}" ]] || CMD+=(--configuration "${INC_CONFIG:-$CONFIG}")
 if [[ -n "$CONFIG" ]]; then
-  CMD+=(--configuration "$CONFIG")
   log_ok "Using $CONFIG at the Drupal root."
   # A drupilot-generated config from <= 0.8.4 still sets the deprecated
   # `drupal: drupal_root:` (ignored by phpstan-drupal >= 1.3, which prints a
@@ -242,6 +272,14 @@ set +e
 "${CMD[@]}" >"$OUT_F" 2>"$ERR_F"
 PHPSTAN_RC=$?
 set -e
+# A theme of templates and CSS alone has no file PHPStan reads, and PHPStan
+# calls that an error (exit 1): there is nothing to report, not a crash.
+if [[ "$PHPSTAN_RC" -ne 0 ]] && cat "$OUT_F" "$ERR_F" | grep_q 'No files found to analyse' \
+   && ! subject_has_php "$SUBJECT_ABS"; then
+  log_info "$SUBJECT_REL has no PHP file: PHPStan has nothing to analyse."
+  PHPSTAN_RC=0; : > "$ERR_F"
+  if [[ "$AS_JSON" == "1" ]]; then printf '{"totals":{"errors":0,"file_errors":0},"files":{},"errors":[]}\n' > "$OUT_F"; else : > "$OUT_F"; fi
+fi
 
 # Clean stderr: strip ANSI colors and DDEV's own "Failed to execute command"
 # wrapper line (it only repeats the exit status).
@@ -296,10 +334,50 @@ elif [[ -n "$OTHER_ERR" ]]; then
   printf '%s\n' "$OTHER_ERR" >&2
 fi
 
+# rtd_detectors CATALOG -> "FILE<TAB>LINE<TAB>ID<TAB>use" of the scan.detector
+# entries of the catalog (see runtime_deprecations).
+rtd_detectors() {
+  local names sid det f hit base
+  names="$(jq -r '[(.types + (.unsupported // []))[].annotation] | join("|")' "$(plugin_root)/config/plugin-attributes.json" 2> /dev/null || true)"
+  jq -r '(.lifecycle // [])[] | select((.scan.detector // "") != "" and (.scan.id // "") != "") | "\(.scan.detector)\t\(.scan.id)"' "$1" 2> /dev/null \
+  | while IFS=$'\t' read -r det sid; do
+      case "$det" in
+        plugin-annotation)
+          [[ -n "$names" ]] || continue
+          find "$SUBJECT_ABS" -type f -name '*.php' \( -path '*/src/Plugin/*' -o -path '*/src/Entity/*' \) \
+              -not -path '*/tests/src/*' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort \
+          | while IFS= read -r f; do
+              # The annotation in the class doc-block; the same name as an
+              # attribute in the file means it is kept for older cores only.
+              hit="$(AWKV_re="^[[:space:]]*[*][[:space:]]*@($names)[[:space:]]*[(]" awk '
+                BEGIN { re = ENVIRON["AWKV_re"] }
+                !d && $0 ~ re { d = NR; n = $0; sub(/^[^@]*@/, "", n); sub(/[^A-Za-z0-9_].*$/, "", n) }
+                END { if (d) print d "\t" n }' "$f")"
+              [[ -n "$hit" ]] || continue
+              grep_q -E "^[[:space:]]*#[[]([A-Za-z0-9_]*[\\])*${hit#*$'\t'}[[:space:]]*[(]" "$f" && continue
+              printf '%s\t%s\t%s\tuse\n' "${f#"$DRUPAL_ROOT"/}" "${hit%%$'\t'*}" "$sid"
+            done;;
+        theme-file)
+          find "$SUBJECT_ABS" -type f -name '*.theme' -not -path '*/tests/*' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort \
+          | while IFS= read -r f; do
+              base="${f%.theme}"
+              [[ -f "$base.info.yml" ]] || continue
+              hit="$(awk '!d && /^function[[:space:]]/ { d = NR } END { if (d) print d }' "$f")"
+              [[ -n "$hit" ]] || continue
+              printf '%s\t%s\t%s\tuse\n' "${f#"$DRUPAL_ROOT"/}" "$hit" "$sid"
+            done;;
+      esac
+    done
+  return 0
+}
+
 # runtime_deprecations -> the JSON array of the deprecations PHPStan cannot
 # see: every access to a magic property a lifecycle entry of
 # config/deprecations.json scans for (its scan block), with core's runtime
-# notice for the operation (DET-2: sorted).
+# notice for the operation, and what its scan.detector names: plugin-annotation
+# (a plugin or entity class with the annotation of a type of
+# config/plugin-attributes.json and without its attribute) and theme-file (a
+# theme's own .theme file that defines a function) (DET-2: sorted).
 runtime_deprecations() {
   local cat f rel sid prop depin line op
   cat="$(plugin_root)/config/deprecations.json"
@@ -326,6 +404,7 @@ runtime_deprecations() {
       done < "$OUT_F.rtcat" >> "$OUT_F.rt"
     done < "$OUT_F.rtfiles"
   fi
+  rtd_detectors "$cat" >> "$OUT_F.rt"
   jq -R -s -c --slurpfile c "$cat" '
     ([($c[0].lifecycle // [])[] | select((.scan.id // "") != "") | {key: .scan.id, value: .}] | from_entries) as $byid
     | split("\n") | map(select(length > 0) | split("\t") | . as $r | ($byid[$r[2]] // null) as $e

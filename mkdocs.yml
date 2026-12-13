@@ -69,6 +69,7 @@ nav:
       - upgrading/0.9-to-1.0.md
   - Guides:
       - guides/drupal-12.md
+      - guides/site-update.md
   - Concepts:
       - concepts/upgrade-paths.md
       - concepts/pipeline.md

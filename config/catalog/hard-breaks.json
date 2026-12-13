@@ -6,11 +6,11 @@
   "entries": [
     {
       "id": "twig3",
-      "label": "Twig 3 (removed filters/functions, spaceless)",
-      "src": "drupal/core 11.4.8 core/composer.json requires twig/twig ^3.28.0; twig 3.x ships no spaceless token parser (src/TokenParser), and its spaceless filter is deprecated since twig 3.12 (src/Extension/CoreExtension.php)",
+      "label": "Twig 3 (the {% spaceless %} tag is gone)",
+      "src": "drupal/core 11.4.8 core/composer.json requires twig/twig ^3.28.0; twig 3.x ships no spaceless token parser (src/TokenParser), while the spaceless filter ({% apply spaceless %}, |spaceless; deprecated since twig 3.12) and convert_encoding still work (src/Extension/CoreExtension.php, read on the Drupal 11.5 and 12.0 beds), so they are no break",
       "verified": true,
       "blocking": false,
-      "ere": "\\{%[-[:space:]]*spaceless|\\|[[:space:]]*(spaceless|convert_encoding)([^A-Za-z0-9_]|$)",
+      "ere": "\\{%[-~[:space:]]*spaceless([^A-Za-z0-9_]|$)",
       "globs": ["*.twig"]
     },
     {

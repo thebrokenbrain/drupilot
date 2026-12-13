@@ -397,6 +397,27 @@ t_run env PATH="$STUBS:$NONET" "$T_SH" "$T_REPO/scripts/env/clean.sh" --root "$R
 assert_eq "clean.sh: the digests verdicts are forgotten, the state kept" \
   "$T_RC|$([[ -e "$(digests_decisions_file "$R/$S")" ]] && echo kept || echo removed)|$([[ -f "$(subject_state_file "$R/$S")" ]] && echo state)" "0|removed|state"
 
+# The reason of a rejection reaches the decisions file.
+rr; _r="$(j '.digests_review.rules[0].rule' | tr -d '"')"
+dd --reject "$_r" --reason "its API needs 11.4, the floor is 10.3"
+assert_eq "--reason is kept with the rejected rule" \
+  "$T_RC|$(jq -r --arg r "$_r" '[.decisions[] | select(.rule == $r and .verdict == "reject") | .reason] | last' "$(digests_decisions_file "$R/$S")")" "0|its API needs 11.4, the floor is 10.3"
+dd --clear
+
+# What the record of the applied rules says of a pass that changed nothing
+# (the 1.1 site test: "n/a file(s) rewritten", digests "Skipped").
+REC="$(rector_rules_file "$R/$S")"; rm -f "$REC"; touch "$R/nohits"
+git -C "$R/$S" init -q; git -C "$R/$S" add -A; git -C "$R/$S" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm m
+rr
+assert_eq "a digests dry-run with no port recorded: no record" "$T_RC|$([[ -e "$REC" ]] && echo yes || echo no)" "0|no"
+t_run env PATH="$STUBS:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --apply --json
+assert_eq "an official apply that changes nothing: recorded as 0 files, the digests not run" \
+  "$T_RC|$(jq -c '[.official_files, .digests_ran]' "$REC" 2> /dev/null)" '0|[[],false]'
+rr
+assert_eq "then a digests dry-run that proposes nothing: it ran" "$T_RC|$(jq -c '[.official_files, .digests_ran, .rule_hits]' "$REC" 2> /dev/null)" '0|[[],true,{}]'
+rm -f "$R/nohits"; rr
+assert_eq "  one that proposes rules: none counts as applied" "$T_RC|$(jq -c '[.files, .digests_files, .digests_ran, (.rule_hits.digests // {} | length)]' "$REC" 2> /dev/null)" '0|[[],[],true,0]'
+
 # The helpers on their own.
 assert_eq "digests_rules: file, registered class and nid of each rule (not the code sample's class)" \
   "$(digests_rules "$DG/rector" | awk -F'\t' '{ printf "%s:%s ", $2, $3 }')" "ARuleRector:111 BRuleRector:222 CRuleRector:333 DRuleRector:444 ERuleRector:555 FRuleRector:666 "

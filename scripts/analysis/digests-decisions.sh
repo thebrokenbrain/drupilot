@@ -19,11 +19,14 @@
 # Usage:
 #   digests-decisions.sh --subject DIR --list [--json]
 #   digests-decisions.sh --subject DIR [--accept R[,R...]]... [--reject R[,R...]]...
-#                        [--auto] [--json]
+#                        [--reason TEXT] [--auto] [--json]
 #   digests-decisions.sh --subject DIR --clear
 #     --list     the rules of the last digests dry-run with their verdicts
 #     --accept   rules to apply (short class names, as digests_review names them)
 #     --reject   rules to leave out
+#     --reason   why the --reject rules of this call are left out: the port
+#                report shows it (else "rejected by the developer", or the
+#                autonomous run's default)
 #     --auto     record them as an autonomous run's defaults (by "auto"), as
 #                DRUPILOT_AUTONOMOUS=true does; only an autonomous run
 #                (run-rector.sh --auto) replays them
@@ -38,7 +41,7 @@ set -euo pipefail
 # shellcheck source=../lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-SUBJECT=""; MODE="record"; ACCEPT=""; REJECT=""; AS_JSON=0; AUTO_FLAG=0
+SUBJECT=""; MODE="record"; ACCEPT=""; REJECT=""; AS_JSON=0; AUTO_FLAG=0; REASON=""
 usage() { print_usage "${BASH_SOURCE[0]}"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -47,6 +50,7 @@ while [[ $# -gt 0 ]]; do
     --clear) MODE="clear"; shift;;
     --accept) ACCEPT="$ACCEPT,${2:-}"; shift 2 || die "--accept needs a value" 1;;
     --reject) REJECT="$REJECT,${2:-}"; shift 2 || die "--reject needs a value" 1;;
+    --reason) REASON="${2:-}"; shift 2 || die "--reason needs a value" 1;;
     --auto) AUTO_FLAG=1; shift;;
     --json) AS_JSON=1; shift;;
     -h|--help) usage; exit 0;;
@@ -84,11 +88,12 @@ if [[ "$MODE" == "record" ]]; then
   mkdir -p "$(dirname "$DF")" || die "Cannot create $(dirname "$DF")." 1
   base='{"schema": 1, "decisions": []}'
   [[ "$(digests_decisions_readable "$SUBJECT")" == "$DF" ]] && base="$(cat "$DF")"
-  jq -n -c --argjson b "$base" --argjson l "$LIST" --arg sha "$SHA" --arg inp "$INP" --arg by "$BY" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+  jq -n -c --argjson b "$base" --argjson l "$LIST" --arg why "$REASON" --arg sha "$SHA" --arg inp "$INP" --arg by "$BY" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     ($l | map({key: .rule, value: .verdict}) | from_entries) as $new
     | $b | .schema = 1
     | .decisions = ([(.decisions // [])[] | select((.digests_sha == $sha and .input_hash == $inp and ($new[.rule] != null)) | not)]
-                    + [$l[] | {rule, digests_sha: $sha, input_hash: $inp, verdict, by: $by, at: $at}]
+                    + [$l[] | {rule, digests_sha: $sha, input_hash: $inp, verdict, by: $by, at: $at}
+                       + (if $why != "" and .verdict == "reject" then {reason: $why} else {} end)]
                     | sort_by([.digests_sha, .input_hash, .rule]))' | canon_json > "$DF.tmp.$$" \
     && mv -f "$DF.tmp.$$" "$DF" || die "Could not write $DF." 1
   log_ok "Recorded $(jq 'length' <<< "$LIST") digests verdict(s) for $(basename "$SUBJECT")."

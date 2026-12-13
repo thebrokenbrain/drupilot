@@ -399,6 +399,19 @@ test_next_step() {
   run nst "$SH" "$REPO/scripts/env/state.sh" record --subject "$t" --stage tested
   run nst "$SH" "$REPO/scripts/env/next-step.sh" --subject "$t" --ready-analyze true --ready-setup false
   expect "tested only: next/phase" "$(jqo nst '[.next, .phase]')" '["contribute","tested"]'
+  # The site's own code (tracked by the repository of its Drupal root) has
+  # nothing to contribute upstream.
+  if have_cmd git; then
+    local si="$FX/stage_site" so
+    mkdir -p "$si/web/core/lib" "$si/web/modules/custom"
+    printf '{"require":{"drupal/core-recommended":"^11"}}\n' > "$si/composer.json"; printf '<?php\n' > "$si/web/core/lib/Drupal.php"
+    so="$si/web/modules/custom/legacy_widgets"; cp -R "$LW" "$so"; rm -rf "$so/.git"; git -C "$si" init -q
+    printf '{"verdict":"S"}\n' > "$(project_state_dir "$so")/assess.json"
+    printf '{"status":"passed","preservation":"verified"}\n' > "$(project_state_dir "$so")/last-test.json"
+    run nso "$SH" "$REPO/scripts/env/state.sh" record --subject "$so" --stage tested
+    run nso "$SH" "$REPO/scripts/env/next-step.sh" --subject "$so" --ready-analyze true --ready-setup false
+    expect "a site's own module, tested: nothing to contribute" "$(jqo nso '[.next, .command]')" '["done",""]'
+  fi
   # A folder of modules is a set: /drupilot-layers, not the single-subject flow.
   run nsl "$SH" "$REPO/scripts/env/next-step.sh" --subject "$CUSTOM" --ready-analyze true --ready-setup true
   expect "module set: next" "$(jqo nsl '.next')" '"layers"'
@@ -568,10 +581,10 @@ tree_snapshot() { find "$@" 2>/dev/null | LC_ALL=C sort; return 0; }
 test_status_probe() {
   # /drupilot-status is read-only: its load-time probes (the bang lines of
   # commands/drupilot-status.md) leave the subject tree and the data dir as
-  # they were. The probe is a `bash -c '<script>' _ "$1"` line.
+  # they were. The probe is a `bash -c '<script>' _ "$subject"` line.
   local c="$FX/status/legacy_widgets" probe before after
   mkdir -p "$FX/status"; cp -R "$LW" "$c"
-  probe="$(sed -n "s/^.\`bash -c '\(.*\)' _ \"\$1\"\`\$/\1/p" "$REPO/commands/drupilot-status.md" | sed -n '1p')"
+  probe="$(sed -n "s/^.\`bash -c '\(.*\)' _ \"\$subject\"\`\$/\1/p" "$REPO/commands/drupilot-status.md" | sed -n '1p')"
   expect "probe found" "$([[ -n "$probe" ]] && echo yes || echo no)" "yes"
   # Run them as a hook-style environment would (CLAUDE_PLUGIN_DATA exported):
   # neither the resolved data dir nor that old root may change.
@@ -922,13 +935,15 @@ test_matrix_classify() {
  {"file":"src/Bar.php","line":5,"identifier":"method.notFound","message":"Call to an undefined method Drupal\\acme_billing\\Bar::baz()."},
  {"file":"src/Fmt.php","line":7,"identifier":"varTag.nativeType","message":"PHPDoc tag @var with type Drupal\\acme_billing\\Item is not subtype of native type Drupal\\Core\\Field\\FieldItemInterface."},
  {"file":"src/Hook.php","line":9,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$original."},
- {"file":"src/Hook.php","line":11,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$label2."}]}
+ {"file":"src/Hook.php","line":11,"identifier":"property.notFound","message":"Access to an undefined property Drupal\\field\\Entity\\FieldConfig::$label2."},
+ {"file":"src/Hook.php","line":20,"identifier":"class.notFound","message":"Class Drupal\\Core\\Extension\\ModuleWeight not found."},
+ {"file":"src/Hook.php","line":30,"identifier":"class.notFound","message":"Class Drupal\\Core\\Extension\\ModuleWeight not found."}]}
 JSON
   run mc jq -c --argjson other '[]' --argjson own '["acme_billing"]' --argjson mods '[]' --argjson adv '[]' \
-    --argjson mp '["original"]' --argjson ref true "$prog" "$TMP/matrix-leg.json"
+    --argjson mp '["original"]' --argjson guards '[{"file":"src/Hook.php","first":18,"last":22}]' --argjson ref true "$prog" "$TMP/matrix-leg.json"
   expect "classifier: exit" "$RC" "0"
-  expect "classifier: kinds (a PHPDoc-only report advisory, a magic property core keeps tolerated, another missing property incompatible)" "$(jqo mc '[.[] | .kind]')" \
-    '["sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","incompatible","advisory","tolerated","incompatible"]'
+  expect "classifier: kinds (a PHPDoc-only report advisory, a magic property core keeps tolerated, another missing property incompatible, a missing class tolerated only inside a DeprecationHelper guard)" "$(jqo mc '[.[] | .kind]')" \
+    '["sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","sandbox_missing_dependency","incompatible","advisory","tolerated","incompatible","tolerated","incompatible"]'
   finish
 }
 

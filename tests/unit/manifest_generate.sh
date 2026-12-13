@@ -337,5 +337,14 @@ mf --no-write --json
 assert_eq "a digests-only change: the official pass changed 0 files; a rule rejected after it was applied is rejected only, one accepted after a rejection is not" \
   "$(jq -c '[.rector_official_files, .digests.applied, [.digests.rejected[].rule]]' "$T_OUT")" \
   '[0,[],["AddRunTestsInSeparateProcessesAttributeRector"]]'
+# The 1.1 site test: a digests pass that ran and changed nothing read
+# "Skipped"; a rejection with a reason read "rejected by the developer".
+jq -n '{tool: "run-rector", changed_files: 0, files: [], official_files: [], digests_files: [], digests_ran: true, digests_sha: "abc", rule_hits: {}, meta: {}}' > "$SD/rector-rules.json"
+printf '{"schema": 1, "decisions": []}\n' > "$SD/digests-decisions.json"
+mf --no-write --json
+assert_eq "both passes changed nothing: 0 files rewritten, the digests not skipped" "$(jq -c '[.rector_official_files, .digests.skipped]' "$T_OUT")" '[0,false]'
+jq -n '{schema: 1, decisions: [{at: "2026-01-01T00:00:02Z", by: "developer", digests_sha: "abc", input_hash: "h", rule: "X", verdict: "reject", reason: "needs 11.4"}]}' > "$SD/digests-decisions.json"
+mf --no-write --json
+assert_eq "a rejection shows its reason" "$(jq -c '.digests.rejected' "$T_OUT")" '[{"reason":"needs 11.4","rule":"X"}]'
 
 t_done

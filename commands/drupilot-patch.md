@@ -1,6 +1,7 @@
 ---
 description: Generate a .patch of the port WITHOUT contributing — offline, no push, no rebase, no contribution gate. Use it to test the change on another checkout now, or to attach to a Drupal.org issue comment, and contribute the Merge Request later. Two modes via a tabbed choice — a plain local-test patch, or one named with the Drupal.org issue-comment convention.
 argument-hint: "[subject-path] [issue-id]"
+arguments: [subject, issue]
 allowed-tools: Bash, Read, AskUserQuestion
 ---
 
@@ -20,16 +21,16 @@ separate thing produced by `/drupilot-contribute`.
 
 ## Step 1 — Resolve the subject
 
-Resolve the subject directory: use `$1` if it points at a Drupal extension,
+Resolve the subject directory: use `$subject` if it points at a Drupal extension,
 otherwise detect it from the current directory. Confirm the machine name:
 
-!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; printf "subject_dir=%s\n" "$SUBJ"; printf "is_extension=%s\n" "$(is_drupal_extension_dir "$SUBJ" && echo yes || echo no)"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "under_git=%s\n" "$(git -C "$SUBJ" rev-parse --is-inside-work-tree >/dev/null 2>&1 && echo yes || echo no)"' _ "$1"`
+!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; printf "subject_dir=%s\n" "$SUBJ"; printf "is_extension=%s\n" "$(is_drupal_extension_dir "$SUBJ" && echo yes || echo no)"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "under_git=%s\n" "$(git -C "$SUBJ" rev-parse --is-inside-work-tree >/dev/null 2>&1 && echo yes || echo no)"' _ "$subject"`
 
 **The upgrade plan.** Every version this command needs (target major, test-bed
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -53,7 +54,7 @@ A pre-answer skips the tab: when
 returns a `value` (`local` → Test locally, `issue` → Drupal.org issue comment),
 use it and say so in one line.
 
-If the developer picks the issue-comment option, ask for the **issue id** (`$2`
+If the developer picks the issue-comment option, ask for the **issue id** (`$issue`
 if provided) and, optionally, the **comment number** (default `1`) — these only
 affect the filename and the generated comment, nothing is sent anywhere.
 

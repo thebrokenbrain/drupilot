@@ -1,6 +1,7 @@
 ---
 description: drupilot router and main entry point for porting. Detects the current state of a Drupal module/theme port (environment, cached assessment, phase). When the user asks to PORT/upgrade/modernize a module ('port this module to Drupal 11', 'upgrade this to D12', 'move it from Drupal 9 to 10'), it RUNS the full setup->assess->port->[refactor]->test flow via the drupal-port-orchestrator — guided with confirmations, or hands-off with the `auto` mode word / DRUPILOT_AUTONOMOUS=true (which writes the local patch and never performs outward-facing contribution). For an exploratory ask or a bare '/drupilot' ('what's next', 'where am I', 'status'), it instead summarizes and recommends the single next step. Use it whenever the user wants to port a module/theme to Drupal 10, 11 or 12 or asks what to do next.
 argument-hint: "[subject-path | --subject DIR] [full|auto|status|next] [--no-confirm] [--workspace DIR] [--target N] [--json]"
+arguments: [subject, second]
 allowed-tools: Bash, Read, Task, AskUserQuestion
 ---
 
@@ -98,7 +99,7 @@ anything:
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash -c 'S="${1:-}"; case "$S" in --subject) S="${2:-}";; --subject=*) S="${S#--subject=}";; esac; exec bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$S"' _ "$1" "$2" 2>/dev/null || true`
+!`bash -c 'S="${1:-}"; case "$S" in --subject) S="${2:-}";; --subject=*) S="${S#--subject=}";; esac; exec bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$S"' _ "$subject" "$second" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -106,12 +107,12 @@ From that object read `php_target` and `ready.{analyze,setup,test,contribute}`.
 
 ## Step 2 — Detect the subject and the Drupal/DDEV state
 
-Resolve the subject directory: use `$1` (or the `DIR` of a leading
+Resolve the subject directory: use `$subject` (or the `DIR` of a leading
 `--subject DIR`) if it points at a Drupal extension, otherwise detect it from the
 current directory. Then collect facts via common.sh helpers and the
 detect-php script (all read-only):
 
-!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-}"; case "$SUBJ" in --subject) SUBJ="${2:-}";; --subject=*) SUBJ="${SUBJ#--subject=}";; esac; [[ -n "$SUBJ" && -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "subject_dir=%s\n" "$SUBJ"; printf "is_extension=%s\n" "$(is_drupal_extension_dir "$SUBJ" && echo yes || echo no)"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "core_requirement=%s\n" "$(subject_core_requirement "$SUBJ" 2>/dev/null || echo -)"; printf "drupal_root=%s\n" "${ROOT:--}"; printf "ddev_config=%s\n" "$([[ -n "$ROOT" && -f "$ROOT/.ddev/config.yaml" ]] && echo yes || echo no)"; printf "ddev_running=%s\n" "$(ddev_running "$ROOT" 2>/dev/null && echo yes || echo no)"; printf "state_dir=%s\n" "$(project_state_path "$SUBJ")"; printf "artifacts_dir=%s\n" "$(project_artifacts_path "$SUBJ")"; printf "lockfile=%s\n" "$(LF="$(lock_path "${ROOT:-$SUBJ}")"; [[ -f "$LF" ]] && echo "$LF" || echo -)"' _ "$1" "$2"`
+!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-}"; case "$SUBJ" in --subject) SUBJ="${2:-}";; --subject=*) SUBJ="${SUBJ#--subject=}";; esac; [[ -n "$SUBJ" && -d "$SUBJ" ]] || SUBJ="$PWD"; ROOT="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "subject_dir=%s\n" "$SUBJ"; printf "is_extension=%s\n" "$(is_drupal_extension_dir "$SUBJ" && echo yes || echo no)"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "core_requirement=%s\n" "$(subject_core_requirement "$SUBJ" 2>/dev/null || echo -)"; printf "drupal_root=%s\n" "${ROOT:--}"; printf "ddev_config=%s\n" "$([[ -n "$ROOT" && -f "$ROOT/.ddev/config.yaml" ]] && echo yes || echo no)"; printf "ddev_running=%s\n" "$(ddev_running "$ROOT" 2>/dev/null && echo yes || echo no)"; printf "state_dir=%s\n" "$(project_state_path "$SUBJ")"; printf "artifacts_dir=%s\n" "$(project_artifacts_path "$SUBJ")"; printf "lockfile=%s\n" "$(LF="$(lock_path "${ROOT:-$SUBJ}")"; [[ -f "$LF" ]] && echo "$LF" || echo -)"' _ "$subject" "$second"`
 
 Then detect the effective PHP target and whether it is confirmed:
 
@@ -155,7 +156,7 @@ restate the ladder here — use the single source of truth. It runs at load (bef
 you can substitute anything), so it reads the readiness booleans from preflight
 itself (`--from-preflight`, one ~0.5 s run):
 
-!`bash -c 'S="${1:-}"; case "$S" in --subject) S="${2:-}";; --subject=*) S="${S#--subject=}";; -*) S="";; esac; exec bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/next-step.sh" --subject "${S:-$PWD}" --from-preflight' _ "$1" "$2"`
+!`bash -c 'S="${1:-}"; case "$S" in --subject) S="${2:-}";; --subject=*) S="${S#--subject=}";; -*) S="";; esac; exec bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/next-step.sh" --subject "${S:-$PWD}" --from-preflight' _ "$subject" "$second"`
 
 Relay its `command` + `reason`. The ladder it encodes is
 `doctor → setup → assess → port → [refactor] → test → [contribute]`; `refactor`

@@ -361,6 +361,10 @@ Idempotent: if the site is already up and configured, report state and skip.
 
 ### Stage 2 — assess (gate: `analyze`) -> delegate
 
+Where this session cannot start a subagent (you are one yourself, as in a layer
+run), do the stage's work here with the same scripts. That is the flow, for this
+stage and the test stage: do not log it as a deviation.
+
 This is a static, non-destructive analysis in the test-bed Stage 1 built.
 **Delegate to `drupal-viability-analyst`** via the Task tool. It runs
 `scripts/analysis/assess.sh --subject <path> --json`, which computes the whole

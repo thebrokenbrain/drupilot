@@ -1,6 +1,7 @@
 ---
 description: Provision a Drupal DDEV environment for the target major (10, 11 or 12) for porting a module/theme - start DDEV, install the contrib (+ Selenium) add-ons, install the Composer dev toolchain (drupal-rector, PHPStan + extensions, coder, drush 13, drupal/core-dev for PHPUnit), and write rector.php / phpstan.neon / phpcs.xml.dist / testing web_environment from templates. Idempotent. Use for "/drupilot-setup", "set up the environment", "spin up DDEV for this module".
 argument-hint: "[subject-path] [--php X.Y] [--target N|N.M]"
+arguments: [subject]
 allowed-tools: Bash, Read, Skill, Task, AskUserQuestion
 ---
 
@@ -22,7 +23,7 @@ missing, the script prints an actionable report and exits non-zero — in that c
 core, declared range, PHP floor and target, Rector sets, names) comes from it,
 never from the examples in this text (AR-26):
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$1" 2>/dev/null || true`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show --subject "$subject" 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
@@ -31,12 +32,12 @@ report and recommend `/drupilot-doctor`.
 
 ## Step 2 — Resolve subject, target major and PHP target
 
-Determine the subject directory (`$1` if it is a Drupal extension, else detect from the
+Determine the subject directory (`$subject` if it is a Drupal extension, else detect from the
 cwd), its type (module/theme), the target major and the effective PHP target (the
 target's own default unless one is set; `target_set` / `php_set` say whether a value
 was set in the environment or `.drupilot.json`):
 
-!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; T="$(subject_target_major "$SUBJ")"; P="$(resolve_php_target_for "$T")"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "target_major=%s\n" "$T"; printf "target_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_TARGET_MAJOR)" ]] && echo yes || echo no)"; printf "suggested_target=%s\n" "$(suggest_target_major "$SUBJ")"; printf "target_statuses=%s\n" "$(target_statuses)"; printf "allow_prerelease=%s\n" "$(config_bool DRUPILOT_ALLOW_PRERELEASE 0 && echo true || echo false)"; printf "php_target=%s\n" "$P"; printf "php_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_PHP_TARGET)" ]] && echo yes || echo no)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$P" && echo yes || echo no)"; printf "drupal_target=%s\n" "$(resolve_drupal_target)"; R="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "site_core=%s\n" "$(drupal_core_version "${R:-/nonexistent}" 2>/dev/null || true)"; printf "newest_minors=%s\n" "$(for m in $(target_statuses | sed "s/:[a-z-]*//g"); do printf "%s " "$(target_released_minor "$m")"; done)"' _ "$1"`
+!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; T="$(subject_target_major "$SUBJ")"; P="$(resolve_php_target_for "$T")"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "target_major=%s\n" "$T"; printf "target_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_TARGET_MAJOR)" ]] && echo yes || echo no)"; printf "suggested_target=%s\n" "$(suggest_target_major "$SUBJ")"; printf "target_statuses=%s\n" "$(target_statuses)"; printf "allow_prerelease=%s\n" "$(config_bool DRUPILOT_ALLOW_PRERELEASE 0 && echo true || echo false)"; printf "php_target=%s\n" "$P"; printf "php_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_PHP_TARGET)" ]] && echo yes || echo no)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$P" && echo yes || echo no)"; printf "drupal_target=%s\n" "$(resolve_drupal_target)"; R="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "site_core=%s\n" "$(drupal_core_version "${R:-/nonexistent}" 2>/dev/null || true)"; printf "newest_minors=%s\n" "$(for m in $(target_statuses | sed "s/:[a-z-]*//g"); do printf "%s " "$(target_released_minor "$m")"; done)"' _ "$subject"`
 
 Nothing is persisted in this step until the draft upgrade plan below resolves
 (D30). A `--target N` / `--php X.Y` flag in `$ARGUMENTS` wins over every other
@@ -90,7 +91,7 @@ line. drupilot never updates the site's core.
 from the version data:
 
 ```bash
-bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; target_get "$1" .status' _ <T>
+bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; target_get "${1}" .status' _ <T>
 ```
 
 When it is `supported` or `eol`, go on: there is nothing to opt into. When it is
@@ -324,10 +325,14 @@ working directory may be the original checkout, which is not the DDEV project,
 or may no longer exist after a `move`):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/ddev-add-ons.sh" --contrib --selenium --dir "<drupal_root>"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/ddev-add-ons.sh" --contrib --dir "<drupal_root>"
 ```
 
-Installs `ddev/ddev-drupal-contrib` and (for JS tests) `ddev/ddev-selenium-standalone-chrome`
+Add `--selenium` only when the subject has FunctionalJavascript tests (a
+`tests/src/FunctionalJavascript/` directory in it or in a submodule). Without
+them leaving Selenium out is the flow, not a deviation: do not log it.
+
+Installs `ddev/ddev-drupal-contrib` and, with `--selenium`, `ddev/ddev-selenium-standalone-chrome`
 (v2), then restarts. It detects already-installed add-ons and soft-warns (does not fail)
 if Selenium cannot install — note that FunctionalJavascript tests will be skipped in
 that case.

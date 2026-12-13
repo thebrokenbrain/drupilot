@@ -402,7 +402,8 @@ it merges with what the add-ons already provide: ddev-drupal-contrib
 (`SIMPLETEST_DB`, `SIMPLETEST_BASE_URL=http://web`, `BROWSERTEST_*`, `DTT_*`)
 and the Selenium add-on (`MINK_DRIVER_ARGS_WEBDRIVER` with `"w3c":true`,
 `DRUPAL_TEST_WEBDRIVER_*`). The template adds only
-`SYMFONY_DEPRECATIONS_HELPER=disabled`. It deliberately does NOT set
+`SYMFONY_DEPRECATIONS_HELPER=disabled` and its replacement from Drupal 11.5 on,
+`DRUPAL_DEPRECATION_FILTER_CONFIG`. It deliberately does NOT set
 `MINK_DRIVER_ARGS_WEBDRIVER`: DDEV loads `config.testing.yaml` after the add-on's
 `config.selenium-standalone-chrome.yaml`, so an override replaces the add-on's
 working value, and Drupal 11.4's `WebDriverTestBase::getMinkDriverArgs()` forces

@@ -613,6 +613,10 @@ write_neon() {
 # -> writes {status, findings:[{file,line,identifier,message}]} to <out json>.
 run_phpstan() {
   local dir="$1" cfg="$2" prefix="$3" out="$4" raw="$TMP/phpstan-raw.json" err="$TMP/phpstan-err.txt" rc=0 status json
+  if ! subject_has_php "$SUBJECT_PHYS"; then
+    printf '{"status":"clean","findings":[]}\n' > "$out"
+    return 0
+  fi
   set +e
   ( cd "$ROOT" && ddev exec -d "$dir" "vendor/bin/phpstan analyse --no-progress --error-format=json --memory-limit=2G -c $cfg" </dev/null ) >"$raw" 2>"$err"
   rc=$?

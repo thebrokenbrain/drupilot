@@ -341,3 +341,38 @@ testbed_kind() {
   printf 'none'
   return 0
 }
+
+# ddev_test_env ROOT KIND -> the NAME=VALUE lines a PHPUnit run of ROOT needs
+# through DDEV on top of the web container's environment (nothing for a host
+# run). KIND is js (FunctionalJavascript) or web (the other groups).
+# SIMPLETEST_BASE_URL: the add-ons' http://web is for Selenium, in another
+# container; the other groups reach the site at http://localhost. When the
+# container has no SIMPLETEST_DB (a site that never went through the setup) and
+# web/core/phpunit.xml gives none, DDEV's own database and the variables the
+# setup renders: without them no Kernel or Functional test starts.
+ddev_test_env() {
+  local root="${1:-}" kind="${2:-web}" runner env base db fam
+  runner="$(drupal_runner "$root")"
+  [[ -n "$runner" ]] || return 0
+  # shellcheck disable=SC2086  # intentional word-split: runner is a command prefix.
+  env="$(cd "$root" && $runner printenv < /dev/null 2> /dev/null | tr -d '\r' || true)"
+  base="$(printf '%s\n' "$env" | sed -n 's/^SIMPLETEST_BASE_URL=//p')"
+  db="$(printf '%s\n' "$env" | sed -n 's/^SIMPLETEST_DB=//p')"
+  fam="$(printf '%s\n' "$env" | sed -n 's/^DDEV_DATABASE_FAMILY=//p')"
+  if [[ "$kind" != "js" && "$base" == "http://web" ]]; then printf 'SIMPLETEST_BASE_URL=http://localhost\n'; fi
+  [[ -z "$db" ]] || return 0
+  grep -qE 'name="SIMPLETEST_DB"[[:space:]]+value="[^"]' "$root/web/core/phpunit.xml" 2> /dev/null && return 0
+  case "$fam" in
+    mysql) db="mysql://db:db@db/db";;
+    postgres) db="pgsql://db:db@db/db";;
+    *) return 0;;
+  esac
+  printf 'SIMPLETEST_DB=%s\n' "$db"
+  if [[ -z "$base" ]]; then
+    if [[ "$kind" == "js" ]]; then printf 'SIMPLETEST_BASE_URL=http://web\n'; else printf 'SIMPLETEST_BASE_URL=http://localhost\n'; fi
+  fi
+  printf '%s\n' "$env" | grep_q '^SYMFONY_DEPRECATIONS_HELPER=' || printf 'SYMFONY_DEPRECATIONS_HELPER=disabled\n'
+  printf '%s\n' "$env" | grep_q '^DRUPAL_DEPRECATION_FILTER_CONFIG=' \
+    || printf 'DRUPAL_DEPRECATION_FILTER_CONFIG={"enableProjectIgnores":false,"enableDebugClassLoader":false}\n'
+  return 0
+}

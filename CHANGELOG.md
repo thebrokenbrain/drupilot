@@ -34,6 +34,13 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   `.theme` files. A hook in `<module>.views.inc`, `<module>.tokens.inc` or
   another include stops running with no error. The check also reports
   `hook_hook_info()` and `hook_module_implements_alter()`.
+- The soft deprecations list the plugin annotations (`@Block`, removed in
+  Drupal 13) and a theme's `.theme` file (deprecated in 11.5), which PHPStan
+  cannot see: a module with two of them read "0 soft deprecations".
+- `digests-decisions.sh --reason TEXT`: the port report shows why a digests
+  rule was rejected, not always "rejected by the developer".
+- `docs/guides/site-update.md`: the order of work, and a prompt, to take a
+  whole site from 11.4 to 11.5 with drupilot porting its custom code.
 - `verify-core-matrix.sh --json` has `prev_major`, the major its `d10_*` keys
   are about; `core-strategy.sh` answers for any target.
 
@@ -78,6 +85,57 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   the call was guarded with `DeprecationHelper::backwardsCompatibleCall()`, as
   drupal-rector writes it: a correct port to Drupal 12 read "failed" on 11.4.
   Such a finding is now `tolerated`.
+- The viability assessment counts as manual work a class that a module or theme
+  of core no longer has and a call that gives core too few arguments, not only
+  the classes of `Drupal\Core`: a module broken by both read "S, 0 manual".
+- `lint-extension-metadata.sh` (`services-class`) reports a reference to a core
+  module's service that the installed core no longer defines.
+- The port report says that the digests layer ran and changed nothing, and that
+  Rector rewrote 0 files, instead of "Skipped" and "n/a".
+- `run-phpunit.sh --baseline` names the groups that crashed: "0 failing before
+  the port" hid them.
+- Test runs on Drupal 11.5 and 12 set `DRUPAL_DEPRECATION_FILTER_CONFIG`:
+  11.5 deprecates `SYMFONY_DEPRECATIONS_HELPER` and 12 ignores it, so its
+  deprecation handler ran. An untouched `.ddev/config.testing.yaml` is
+  regenerated; it needs a `ddev restart`.
+- `run-phpunit.sh --baseline` keeps a baseline of the same code taken on an
+  older core: after a site's core update, a test the update broke counted as
+  failing before the port.
+- The viability assessment counts only the `{% spaceless %}` tag as a Twig
+  break: the `spaceless` and `convert_encoding` filters still work on Drupal 11
+  and 12. It gives the versions of a soft deprecation its catalog does not have
+  (they were `?`).
+- `new static()` in a `create()` method is no longer a blocking worklist item:
+  drupilot's own rules say to leave it.
+- The modules of one site each keep their `viability-report.md`
+  (`.drupilot/modules/<module>/`); each assessment overwrote the last one.
+- `next-step.sh` no longer proposes contributing a module that lives in its
+  site's own repository.
+- Selenium is installed only for a module with FunctionalJavascript tests, and
+  `port-plan.md` is written only for a verdict of M or larger: every port
+  skipped both and logged it as a deviation.
+- `run-phpunit.sh` runs on a DDEV site that never went through the setup: it
+  gives PHPUnit DDEV's database and the site's address when the container has
+  no `SIMPLETEST_DB`. Before, every test failed on it, and `--baseline` recorded
+  them as failing before the port, which hid real regressions. A group whose
+  tests could not start for that reason is now blocked (exit 2).
+- **A command ignored the path it was given.** Claude Code counts arguments
+  from 0, so `$1` in the commands was the second one: with
+  `/drupilot-port <path>` the checks run when the command loads worked on the
+  current directory, and with `<path> --no-confirm` the steps showed
+  `--no-confirm` as the path. The commands use named arguments now, and
+  `check.sh` refuses a `$N` in them.
+- A theme with no PHP file (templates and CSS only) can be ported: PHPStan's "No
+  files found to analyse" stopped its assessment and its port as a crash, and
+  left its core matrix not verified.
+- A theme's base theme is no longer reported as an undeclared dependency.
+- The modules and themes of one site each keep their `port-report.md` too.
+- The Rector rule audit failed with Rector 2.9, so on every current bed (all
+  the toolchain cells but `11`) the compat pass ran on the shipped rule list
+  alone. It reads Rector 2.9's rules now, and a failure says its reason.
+- PHPStan now sees the functions of a core module's include files:
+  `node_mass_update()` (`node.admin.inc`, deprecated in 11.3) read "function
+  not found", and its deprecation was missing from the assessment.
 - `drupilot.sh plan show` says why no plan resolves, instead of only naming the
   script that does.
 - The port report counted the files Rector rewrote as changed even when every

@@ -13,7 +13,9 @@
 # emits the single recommended next step + a human reason.
 #
 # Ladder (PROMPT 4.4): doctor -> setup -> assess -> port -> [refactor] -> test
-#                      -> [contribute]. refactor and contribute are opt-in.
+#                      -> [contribute]. refactor and contribute are opt-in;
+#                      contribute is left out for an extension versioned inside
+#                      its Drupal site's own repository (the site's custom code).
 # A directory that is not an extension but holds two or more (a folder of
 # modules) gets `layers` (/drupilot-layers <dir> plan) instead: it is a set.
 #
@@ -268,7 +270,19 @@ else
     *)
       STATE_NOTE="Ported and green — behavior preservation is verified.";;
   esac
-  if [[ "$IS_EXT" == "true" ]]; then
+  # An extension tracked by the repository of the Drupal root that holds it is
+  # the site's own code: there is nothing to contribute upstream.
+  SITE_OWN="false"
+  if [[ "$IS_EXT" == "true" && -n "$ROOT" && "$ROOT" != "$SUBJECT" ]]; then
+    _top="$(git -C "$SUBJECT" rev-parse --show-toplevel 2>/dev/null || true)"
+    if [[ -n "$_top" ]]; then
+      case "$(cd "$ROOT" && pwd -P)/" in "$(cd "$_top" && pwd -P)"/*) SITE_OWN="true";; esac
+    fi
+  fi
+  if [[ "$SITE_OWN" == "true" ]]; then
+    NEXT="done"; CMD=""
+    REASON="$STATE_NOTE It is this site's own code: review the diff and commit it in the site's repository."
+  elif [[ "$IS_EXT" == "true" ]]; then
     NEXT="contribute"; CMD="/drupilot-contribute"
     REASON="$STATE_NOTE Contributing upstream is opt-in — or get a patch any time with /drupilot-patch."
   else
