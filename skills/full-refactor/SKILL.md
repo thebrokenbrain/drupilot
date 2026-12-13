@@ -1,9 +1,9 @@
 ---
 name: full-refactor
 description: >-
-  Use this skill for Phase 2 — the opt-in "Drupal 11 way" refactor — i.e. when
+  Use this skill for Phase 2 — the opt-in "modern Drupal way" refactor — i.e. when
   running /drupilot-refactor or when the user explicitly asks to "modernize",
-  "refactor to Drupal 11 best practices", "convert annotations to PHP 8
+  "refactor to Drupal 11 / 12 best practices", "convert annotations to PHP 8
   attributes", "add dependency injection / strict types", or "reach PHPStan
   level 6 / clean PHPCS". It rewrites the already-ported module to modern APIs:
   PHP 8 attributes for plugins, constructor dependency injection, strict types
@@ -15,7 +15,7 @@ description: >-
 allowed-tools: Bash, Read, Edit, Write
 ---
 
-# Phase 2 — full refactor ("Drupal 11 way")
+# Phase 2 — full refactor ("the modern Drupal way")
 
 Opt-in second phase. It assumes Phase 1 (`minimal-port`) already left the module
 **compiling on Drupal 11 with no blocking deprecations**. The goal now is
@@ -31,6 +31,12 @@ names no module, or a module other than the subject, run `plan show --subject <s
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 ## 0. Golden rules
 

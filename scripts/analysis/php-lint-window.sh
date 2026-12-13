@@ -50,7 +50,7 @@ done
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
 [[ -n "$WINDOW" ]] || WINDOW="$(plan_get_own "$SUBJECT" '.php.window | join(" ")')"
-[[ -n "$WINDOW" ]] || WINDOW="$(resolve_php_target)"
+[[ -n "$WINDOW" ]] || WINDOW="$(resolve_php_target "$SUBJECT")"
 WINDOW="$(printf '%s' "$WINDOW" | tr ',' ' ')"
 for v in $WINDOW; do
   [[ "$v" =~ ^[0-9]+\.[0-9]+$ ]] || die "A window minor is a PHP version X.Y (got '$v')." 1

@@ -13,6 +13,7 @@
 #   says so; one whose constraint admits one does not.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
+export DRUPILOT_TARGET_MAJOR=11  # the cases below are Drupal 11 ports (the default is 12, ADR 0034)
 DS="$T_REPO/scripts/analysis/deps-status.sh"
 FEEDS="$T_TMP/feeds"; mkdir -p "$FEEDS"
 feed() { printf '<?xml version="1.0"?>\n<project><short_name>%s</short_name>%s<releases>%s</releases></project>\n' "$1" "$2" "$3" > "$FEEDS/$1.xml"; }

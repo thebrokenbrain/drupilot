@@ -323,8 +323,8 @@ testbed_record_subject() {
 # testbed_kind <root> -> "marker" (drupilot built it: .drupilot_testbed.created_by
 # is set), "legacy" (built before the marker existed: its .drupilot.json pins
 # DRUPILOT_WORKSPACE_DIR to the root itself, which only place-subject.sh does
-# for a loose subject's test-bed, AND it has the default '<name>-d11' or
-# '<name>-d11-N' sibling name) or "none" (anything else: the user's own site).
+# for a loose subject's test-bed, AND it has the default '<name>-d<T>' or
+# '<name>-d<T>-N' sibling name) or "none" (anything else: the user's own site).
 # Always returns 0.
 testbed_kind() {
   local root="${1:-}" f by ws base
@@ -334,7 +334,7 @@ testbed_kind() {
     if [[ -n "$by" ]]; then printf 'marker'; return 0; fi
     ws="$(jq -r '.DRUPILOT_WORKSPACE_DIR // empty' "$f" 2>/dev/null || true)"
     base="$(basename "$root")"
-    if [[ -n "$ws" && "${ws%/}" == "${root%/}" && "$base" =~ -d11(-[0-9]+)?$ ]]; then
+    if [[ -n "$ws" && "${ws%/}" == "${root%/}" && "$base" =~ -d1[0-9](-[0-9]+)?$ ]]; then
       printf 'legacy'; return 0
     fi
   fi

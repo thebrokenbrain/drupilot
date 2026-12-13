@@ -259,7 +259,7 @@ elif [[ -n "$RS_FILE" && -n "$(phpcs_ruleset_value "$RS_FILE" config testVersion
 elif [[ -n "$RS_FILE" && -n "$(phpcs_ruleset_value "$RS_FILE" property testVersion)" ]]; then
   TV="$(phpcs_ruleset_value "$RS_FILE" property testVersion)"; TV_SRC="ruleset-property"
 else
-  TV="$(resolve_php_target)-"; TV_SRC="php-target"
+  TV="$(resolve_php_target "$SUBJECT_ABS")-"; TV_SRC="php-target"
 fi
 
 # standard_args -> fill the global STD_ARGS for the resolved ruleset.

@@ -175,7 +175,7 @@ export DRUPILOT_PROJECT_DIR="$DRUPAL_ROOT"
   || die "vendor/bin/rector is missing. Install the toolchain first (/drupilot-setup)." 2
 RULE_SRC="$DRUPAL_ROOT/vendor/palantirnet/drupal-rector/src/Drupal10/Rector/Deprecation/AnnotationToAttributeRector.php"
 [[ -f "$RULE_SRC" ]] \
-  || die "The installed palantirnet/drupal-rector has no AnnotationToAttributeRector (needs 0.20+; the known-good toolchain ships 1.1.x)." 2
+  || die "The installed palantirnet/drupal-rector has no AnnotationToAttributeRector (needs 0.20+; the known-good toolchain ships 1.x)." 2
 
 CORE_VER="$(drupal_core_version "$DRUPAL_ROOT")"
 CORE_MM="$(printf '%s' "$CORE_VER" | grep -oE '^[0-9]+\.[0-9]+' || true)"

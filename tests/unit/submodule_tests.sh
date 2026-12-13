@@ -70,6 +70,9 @@ f=""; [ "$p" = "$STUB_FAIL" ] && f='<failure>x</failure>'
 x=""; [ "$p" = "$STUB_NEW" ] && x="<testcase name=\"testNew\" class=\"Drupal\\Tests\\$e\\$g\\NewTest\">
 <failure>new</failure>
 </testcase>"
+# PHPUnit 9 writes its log after core's bootstrap changed to the docroot: a
+# relative path would land there.
+cd web
 printf '<testsuites><testsuite>\n<testcase name="testIt" class="%s">\n%s\n</testcase>\n%s\n</testsuite></testsuites>\n' "$c" "$f" "$x" > "$log"
 [ -n "$f$x" ] && exit 1
 exit 0

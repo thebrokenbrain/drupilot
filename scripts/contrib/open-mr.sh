@@ -168,7 +168,7 @@ log_ok "Pushed '$BRANCH' to '$ISSUE_REMOTE'."
 #    The Drupal Association blocks the GitLab API by default (PROMPT 3.5):
 #    treat ANY failure as "degrade to the manual URL".
 # ---------------------------------------------------------------------------
-MR_TITLE="Issue #$ISSUE: port to Drupal 11"
+MR_TITLE="Issue #$ISSUE: port to Drupal $(subject_target_major)"
 MR_WEB_URL=""
 API_DONE=0
 

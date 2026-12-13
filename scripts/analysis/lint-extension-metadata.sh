@@ -125,6 +125,7 @@ case "$SUBJECT" in *"<"*">"*) die "--subject looks like an unsubstituted placeho
 [[ -d "$SUBJECT" ]] || die "Subject directory not found: $SUBJECT" 1
 have_cmd jq || die "jq is required for lint-extension-metadata.sh." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+TMAJ="$(subject_target_major "$SUBJECT")"
 is_drupal_extension_dir "$SUBJECT" || die "No *.info.yml in $SUBJECT: not a Drupal extension directory." 1
 if [[ -n "$CHECKS" ]]; then
   for c in $(printf '%s' "$CHECKS" | tr ',' ' '); do
@@ -458,9 +459,9 @@ if check_on submodule-core-req; then
       [[ "$pkg" == "Testing" ]] && continue
       add_finding submodule-core-req error "$m" "$info" 1 \
         "$what '$m' has no core_version_requirement: core throws InfoParserException ('The core_version_requirement key must be present')." "$sugg"
-    elif ! core_requirement_admits "$req" 11; then
+    elif ! core_requirement_admits "$req" "$TMAJ"; then
       add_finding submodule-core-req warn "$m" "$info" "${line:-1}" \
-        "$what '$m' declares core_version_requirement: $req, which does not admit Drupal 11: core marks it incompatible and it cannot be installed$( [[ "$t" == "1" ]] && printf ' (tests that enable it fail)')." "$sugg"
+        "$what '$m' declares core_version_requirement: $req, which does not admit Drupal $TMAJ: core marks it incompatible and it cannot be installed$( [[ "$t" == "1" ]] && printf ' (tests that enable it fail)')." "$sugg"
     elif printf '%s' "$req" | grep_q -E '(^|[^0-9.])(\^|~|>=?)?[89](\.|[[:space:]]|$|\|)'; then
       add_finding submodule-core-req info "$m" "$info" "${line:-1}" \
         "$what '$m' still lists Drupal 8/9 in core_version_requirement: $req (harmless, but stale)." "$sugg"

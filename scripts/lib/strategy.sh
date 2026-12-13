@@ -345,9 +345,11 @@ core_matrix_legs() {
 #    repl_why, code_floor (the higher of api_floor and repl_floor), core_floor,
 #    d10_dropped, target_compatible (true|false|null), req, composer,
 #    require_php, effective_floor, d10_support, kc_raised, kc_decl_floor,
-#    req_prev, kc_dropped, current_has_eol}
-# recommend_core_target renders core-strategy.sh's 0.9 JSON from it (T = 11,
-# byte for byte), and scripts/analysis/upgrade-path.sh builds the plan's range
+#    req_prev, kc_dropped, current_has_eol, default_floor and keep_range (the
+#    target's default keep-previous range and its floor), prev_php_min and
+#    own_php_min (the PHP minimum of the kept previous-major minor and of T.0)}
+# recommend_core_target renders core-strategy.sh's 0.9 JSON from it (for
+# T = 11 byte for byte), and scripts/analysis/upgrade-path.sh builds the plan's range
 # from it (any T). For T the ranges come from config/targets/<T>.json
 # .default_ranges (keep-previous / target-only: '^10 || ^11' / '^11' for 11),
 # the "older major" signals are the majors 8..T-1, P is resolve_php_target_for
@@ -419,7 +421,8 @@ strategy_decide() {
 
   # --- resolve `auto` into a concrete strategy ----------------------------
   local resolved prev_eol=0
-  [[ "$(target_get "$prev" '.status')" == "eol" ]] && prev_eol=1
+  # A major below the oldest one the data holds (Drupal 9) is end-of-life too.
+  if [[ "$(target_get "$prev" '.status')" == "eol" || ! -r "$(version_data_dir)/targets/$prev.json" ]]; then prev_eol=1; fi
   if [[ "$strat" == "auto" ]]; then
     if [[ "$bc_break" == "1" ]]; then
       resolved="d11-only"
@@ -476,6 +479,9 @@ strategy_decide() {
   prev_php_min="$(target_get "$prev" ".minors[\"${core_floor}\"].php_min")"
   [[ -n "$prev_php_min" ]] || prev_php_min="$(target_get "$prev" ".minors[\"$prev.0\"].php_min")"
   [[ -n "$prev_php_min" ]] || prev_php_min="8.1"
+  # The target's own: what its core enforces by itself.
+  local own_php_min
+  own_php_min="$(target_get "$t" ".minors[\"$t.0\"].php_min")"
 
   # --- target compatibility of the detected floor -------------------------
   local target_compat="null"
@@ -525,6 +531,11 @@ strategy_decide() {
     req="$to_range"
     if [[ "${core_floor%%.*}" == "$t" && "$core_floor" != "$t.0" ]]; then req="^$core_floor"; fi
     composer="$req"
+    # A target whose core runs below the PHP the code needs (Drupal 10 from
+    # 8.1, code with PHP 8.2 constructs) declares it, as a kept range does.
+    if [[ -n "$detected_floor" && -n "$own_php_min" && "$target_compat" == "true" ]] && ! version_ge "$own_php_min" "$detected_floor"; then
+      effective_floor="$detected_floor"; require_php=">=$detected_floor"
+    fi
   fi
 
   local v1
@@ -542,6 +553,7 @@ strategy_decide() {
     --arg require_php "$require_php" --arg effective_floor "$effective_floor" --arg d10_support "$d10_support" \
     --argjson kc_raised "$kc_raised" --arg kc_decl_floor "$kc_decl_floor" --argjson req_prev "$req_pre11" \
     --argjson kc_dropped "$kc_dropped" --argjson eol "$current_has_eol" \
+    --arg default_floor "$default_floor" --arg kp_range "$kp_range" --arg prev_php_min "$prev_php_min" --arg own_php_min "$own_php_min" \
     '{target: $t, php_target: $php_target, current: $current, floor_strategy: $floor_strategy,
       detected_floor: $detected_floor, has_composer: $has_composer, strategy_input: $strat,
       legacy_note: $legacy_note, had_prev: ($had_prev == 1), current_has_target: ($has_t == 1),
@@ -551,7 +563,8 @@ strategy_decide() {
       core_floor: $core_floor, d10_dropped: ($d10_dropped == 1), target_compatible: $target_compat,
       req: $req, composer: $composer, require_php: $require_php, effective_floor: $effective_floor,
       d10_support: $d10_support, kc_raised: ($kc_raised == 1), kc_decl_floor: $kc_decl_floor,
-      req_prev: ($req_prev == 1), kc_dropped: ($kc_dropped == 1), current_has_eol: ($eol == 1)}'
+      req_prev: ($req_prev == 1), kc_dropped: ($kc_dropped == 1), current_has_eol: ($eol == 1),
+      default_floor: $default_floor, keep_range: $kp_range, prev_php_min: $prev_php_min, own_php_min: $own_php_min}'
 }
 
 # strategy_persist_name VALUE [T] -> the name to write for a configured
@@ -599,7 +612,10 @@ core_version_bump() {
   return 0
 }
 
-# recommend_core_target <subject> [phase] [bc_override] -> recommendation JSON:
+# recommend_core_target <subject> [phase] [bc_override] [T] -> recommendation JSON
+# for a port to the major T (default subject_target_major). strategy carries the
+# 0.9 names for T = 11 and the 1.0 ones for another T (CC-07); d10_support is
+# the previous major's (T - 1):
 #   { strategy, phase, current_core_version_requirement,
 #     recommended_core_version_requirement, composer_core_constraint,
 #     require_php (string|null), version_bump (major|minor|patch),
@@ -607,7 +623,7 @@ core_version_bump() {
 #     rationale:[...], warnings:[...] }
 #   verify_cores: the core legs scripts/analysis/verify-core-matrix.sh checks for
 #   the recommended requirement (core_matrix_legs), e.g. ["10.0","10","11"].
-#   The recommended requirement never lowers a declared Drupal 10 minor floor
+#   The recommended requirement never lowers a declared previous-major floor
 #   ('^10.3' -> '^10.3 || ^11') and never goes below the floor of a plugin
 #   attribute class the code uses (subject_attribute_floor; one that exists only
 #   in Drupal 11 turns keep-d10 into d11-only, e.g. '^11.1'), nor below the
@@ -617,8 +633,10 @@ core_version_bump() {
 recommend_core_target() {
   local subject="${1:-$PWD}" phase="${2:-port}" bc_override="${3:-auto}"
   have_cmd jq || { printf '{}\n'; return 1; }
-  local rec
-  rec="$(strategy_decide "$subject" 11 "$phase" "$bc_override")" || { printf '{}\n'; return 1; }
+  local rec t="${4:-}" pv kp pphp ophp dfloor label
+  [[ "$t" =~ ^[0-9]+$ ]] || t="$(subject_target_major "$subject")"
+  pv=$((t - 1))
+  rec="$(strategy_decide "$subject" "$t" "$phase" "$bc_override")" || { printf '{}\n'; return 1; }
   # The decision, field by field (one jq call; @sh keeps every value literal).
   local php_target current_req floor_strategy detected_floor has_composer legacy_note
   local branch resolved d10_decl_floor api_floor api_attr repl_floor repl_why code_floor dec_t core_floor d10_dropped target_compat
@@ -633,15 +651,21 @@ recommend_core_target() {
     req=\(.req) composer=\(.composer) require_php=\(.require_php)
     effective_floor=\(.effective_floor) d10_support=\(.d10_support) kc_raised=\(.kc_raised)
     kc_decl_floor=\(.kc_decl_floor) req_pre11=\(.req_prev) kc_dropped=\(.kc_dropped)
-    current_has_eol=\(.current_has_eol) current_has_11=\(.current_has_target) bc_break=\(.bc_break)"')"
+    current_has_eol=\(.current_has_eol) current_has_11=\(.current_has_target) bc_break=\(.bc_break)
+    kp=\(.keep_range) pphp=\(.prev_php_min) ophp=\(.own_php_min) dfloor=\(.default_floor)"')"
+  # A minor floor to show as an example, above the default one.
+  local ex="$pv.3"
+  if version_ge "$dfloor" "$ex"; then ex="$pv.$((${dfloor#*.} + 1))"; fi
+  # The names this target's outputs carry (CC-07).
+  label="$(strategy_persist_name "$resolved" "$t")"
   local -a rationale=() warnings=() suggested=()
 
   if [[ "$target_compat" == "false" ]]; then
-    warnings+=("The code uses PHP $detected_floor-only constructs but DRUPILOT_PHP_TARGET is $php_target — it will fatal on a Drupal 11 site running PHP $php_target. Raise DRUPILOT_PHP_TARGET to $detected_floor (confirm it is supported on the target Drupal 11 branch) or remove the construct.")
+    warnings+=("The code uses PHP $detected_floor-only constructs but DRUPILOT_PHP_TARGET is $php_target — it will fatal on a Drupal $t site running PHP $php_target. Raise DRUPILOT_PHP_TARGET to $detected_floor (confirm it is supported on the target Drupal $t branch) or remove the construct.")
   fi
 
   if [[ "$branch" == "keep-current" ]]; then
-    rationale+=("The module already declares a Drupal 11-compatible requirement ('$current_req'); keeping it unchanged (minimal change). Use the core-target choice to narrow it if you want.")
+    rationale+=("The module already declares a Drupal $t-compatible requirement ('$current_req'); keeping it unchanged (minimal change). Use the core-target choice to narrow it if you want.")
     if [[ "$kc_raised" == "true" ]]; then
       if [[ -n "$api_floor" && "$code_floor" == "$api_floor" ]]; then
         rationale+=("The code uses $api_attr, which exists only from core $api_floor: the declared floor $kc_decl_floor is raised ('$current_req' -> '$req').")
@@ -651,64 +675,69 @@ recommend_core_target() {
     fi
     if [[ "$kc_dropped" == "true" ]]; then
       if [[ -n "$api_floor" && "$code_floor" == "$api_floor" ]]; then
-        warnings+=("Drupal 10 cannot be kept: the code uses $api_attr, which exists only from core $api_floor (PHPStan reports the unknown class on Drupal 10). Keep the annotation instead of the attribute to stay on '$current_req'.")
+        warnings+=("Drupal $pv cannot be kept: the code uses $api_attr, which exists only from core $api_floor (PHPStan reports the unknown class on Drupal $pv). Keep the annotation instead of the attribute to stay on '$current_req'.")
       else
         warnings+=("Drupal $((dec_t - 1)) cannot be kept: $repl_why.")
       fi
     fi
     if [[ "$req_pre11" == "true" ]]; then
-      warnings+=("The kept requirement still allows Drupal 10 ('$req'); its Drupal 10 compatibility is DECLARED, not verified — run verify-core-matrix.sh (static check on a Drupal 10 core) and install/test on Drupal 10 before relying on it.")
+      warnings+=("The kept requirement still allows Drupal $pv ('$req'); its Drupal $pv compatibility is DECLARED, not verified — run verify-core-matrix.sh (static check on a Drupal $pv core) and install/test on Drupal $pv before relying on it.")
     fi
     if [[ "$current_has_eol" == "true" ]]; then
-      suggested+=("The requirement still lists EOL Drupal 8/9 ('$current_req'); narrow it (e.g. to '^10 || ^11' or '^11') via the core-target choice if you no longer support them.")
+      suggested+=("The requirement still lists EOL Drupal 8/9 ('$current_req'); narrow it (e.g. to '$kp' or '^$t') via the core-target choice if you no longer support them.")
     fi
   elif [[ "$branch" == "keep-d10" ]]; then
-    rationale+=("Strategy: keep-d10 ('$req')${legacy_note:+ ($legacy_note)}.")
-    if [[ "$core_floor" != "10.0" ]]; then
+    rationale+=("Strategy: $label ('$req')${legacy_note:+ ($legacy_note)}.")
+    if [[ "$core_floor" != "$dfloor" ]]; then
       if [[ -n "$api_floor" && "$core_floor" == "$api_floor" && "$api_floor" != "$d10_decl_floor" ]]; then
-        rationale+=("Drupal 10 floor $core_floor: the code uses $api_attr, which exists only from core $api_floor.")
+        rationale+=("Drupal $pv floor $core_floor: the code uses $api_attr, which exists only from core $api_floor.")
       elif [[ -n "$repl_floor" && "$core_floor" == "$repl_floor" && "$repl_floor" != "$d10_decl_floor" ]]; then
         rationale+=("Drupal ${core_floor%%.*} floor $core_floor: $repl_why.")
       else
-        rationale+=("Drupal 10 floor $core_floor: the declared minor floor ('$current_req') is kept, never lowered.")
+        rationale+=("Drupal $pv floor $core_floor: the declared minor floor ('$current_req') is kept, never lowered.")
       fi
     fi
     if [[ "$floor_strategy" == "detect" && -n "$detected_floor" ]]; then
       if [[ "$effective_floor" != "$php_target" ]]; then
-        rationale+=("Detected PHP floor is $effective_floor (heuristic scan), below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal 10 (PHP $effective_floor) support.")
-        warnings+=("require.php was lowered to \">=$effective_floor\" from a best-effort syntactic scan. CONFIRM with PHPCompatibility (testVersion $effective_floor-) before release: a missed newer construct would let a Drupal 10 + PHP<$php_target site install and then fatal at runtime. Set DRUPILOT_REQUIRE_PHP_FLOOR=target to keep the conservative \">=$php_target\".")
+        rationale+=("Detected PHP floor is $effective_floor (heuristic scan), below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal $pv (PHP $effective_floor) support.")
+        warnings+=("require.php was lowered to \">=$effective_floor\" from a best-effort syntactic scan. CONFIRM with PHPCompatibility (testVersion $effective_floor-) before release: a missed newer construct would let a Drupal $pv + PHP<$php_target site install and then fatal at runtime. Set DRUPILOT_REQUIRE_PHP_FLOOR=target to keep the conservative \">=$php_target\".")
       else
         rationale+=("PHP floor is the target ($php_target): the scan found PHP 8.2/8.3-only constructs (or the detected floor equals the target).")
       fi
     else
-      rationale+=("PHP floor is the target ($php_target); keeping Drupal 10 declares composer require.php \">=$php_target\". (Set DRUPILOT_REQUIRE_PHP_FLOOR=detect to derive a narrower, code-based floor.)")
+      rationale+=("PHP floor is the target ($php_target); keeping Drupal $pv declares composer require.php \">=$php_target\". (Set DRUPILOT_REQUIRE_PHP_FLOOR=detect to derive a narrower, code-based floor.)")
     fi
-    warnings+=("Drupal 10's own minimum is PHP 8.1, but this port's floor is ${effective_floor:-$php_target}. require.php \"$require_php\" blocks D10 sites below that floor at install time (composer) rather than fataling at runtime. If you do not need the D10 transition window, drop to '^11'.")
+    warnings+=("Drupal $pv's own minimum is PHP $pphp, but this port's floor is ${effective_floor:-$php_target}. require.php \"$require_php\" blocks D$pv sites below that floor at install time (composer) rather than fataling at runtime. If you do not need the D$pv transition window, drop to '^$t'.")
     if [[ "$has_composer" != "true" ]]; then
-      warnings+=("This module has no composer.json, so require.php cannot be declared anywhere — an info.yml-only '^10 || ^11' module has NO way to enforce the PHP floor, and a D10 + low-PHP site would install and fatal. Either add a composer.json with \"require\": { \"php\": \"$require_php\" }, or declare '^11' only.")
-      suggested+=("Add a composer.json declaring \"require\": { \"php\": \"$require_php\" } (or drop to '^11'), so the PHP floor of the '^10 || ^11' declaration is actually enforced.")
+      warnings+=("This module has no composer.json, so require.php cannot be declared anywhere — an info.yml-only '$kp' module has NO way to enforce the PHP floor, and a D$pv + low-PHP site would install and fatal. Either add a composer.json with \"require\": { \"php\": \"$require_php\" }, or declare '^$t' only.")
+      suggested+=("Add a composer.json declaring \"require\": { \"php\": \"$require_php\" } (or drop to '^$t'), so the PHP floor of the '$kp' declaration is actually enforced.")
     fi
     local digests_note=""
     if config_bool DRUPILOT_USE_DIGESTS_RULES 1; then
-      digests_note=" The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal 10.0, so a raised minor (e.g. '^10.3 || ^11') is more likely — check it."
+      digests_note=" The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal $dfloor, so a raised minor (e.g. '^$ex || ^$t') is more likely — check it."
     fi
-    warnings+=("Drupal 10 compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal 10 (deprecation contract), but this was not checked here. If the port uses an API added in a later 10.x minor, set core_version_requirement to e.g. '^10.3 || ^11'; if it uses an API absent from Drupal 10, drop to '^11'.$digests_note")
-    suggested+=("Verify Drupal 10 compatibility before relying on the '^10 || ^11' declaration: verify-core-matrix.sh runs PHPStan + php -l against a Drupal 10 core (static); install on a Drupal 10 site or run the test suite against Drupal 10 for runtime proof.")
+    warnings+=("Drupal $pv compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal $pv (deprecation contract), but this was not checked here. If the port uses an API added in a later $pv.x minor, set core_version_requirement to e.g. '^$ex || ^$t'; if it uses an API absent from Drupal $pv, drop to '^$t'.$digests_note")
+    suggested+=("Verify Drupal $pv compatibility before relying on the '$kp' declaration: verify-core-matrix.sh runs PHPStan + php -l against a Drupal $pv core (static); install on a Drupal $pv site or run the test suite against Drupal $pv for runtime proof.")
   else
-    rationale+=("Strategy: d11-only ('$req')${legacy_note:+ ($legacy_note)}.")
+    rationale+=("Strategy: $label ('$req')${legacy_note:+ ($legacy_note)}.")
     if [[ "$d10_dropped" == "true" ]]; then
       if [[ -n "$api_floor" && "$code_floor" == "$api_floor" ]]; then
-        warnings+=("Drupal 10 cannot be kept: the code uses $api_attr, which exists only from core $api_floor (PHPStan reports the unknown class on Drupal 10). Keep the annotation instead of the attribute to stay on '^10 || ^11'.")
+        warnings+=("Drupal $pv cannot be kept: the code uses $api_attr, which exists only from core $api_floor (PHPStan reports the unknown class on Drupal $pv). Keep the annotation instead of the attribute to stay on '$kp'.")
       else
         warnings+=("Drupal $((dec_t - 1)) cannot be kept: $repl_why.")
       fi
     fi
-    rationale+=("Drupal 11 enforces PHP $php_target itself, so no composer require.php is needed.")
+    [[ -n "$ophp" ]] || ophp="$php_target"
+    if [[ -n "$require_php" ]]; then
+      rationale+=("The code needs PHP $effective_floor and Drupal $t runs from PHP $ophp: composer require.php \"$require_php\" keeps it off the older ones.")
+    else
+      rationale+=("Drupal $t enforces PHP $ophp itself, so no composer require.php is needed.")
+    fi
   fi
 
   # --- version bump (SemVer for Drupal contrib) ---------------------------
   # drops_major: the recommended requirement no longer supports a core major the
-  # current one did (e.g. '^8 || ^9' -> '^10 || ^11' drops 8 AND 9). Dropping a
+  # current one did (e.g. '^8 || ^9' -> '$kp' drops 8 AND 9). Dropping a
   # previously-supported core major is backwards-incompatible -> MAJOR,
   # regardless of the strategy.
   local drops_major=0 version_bump
@@ -718,7 +747,7 @@ recommend_core_target() {
     [[ "$drops_major" == "1" ]] && rationale+=("Dropping a previously-supported Drupal core major (current '${current_req:-none}' -> '$req') is backwards-incompatible -> MAJOR (cut a new N+1.0.x branch).")
     [[ "$bc_break" == "true" ]] && rationale+=("Phase 2 refactor / asserted public-API BC break -> MAJOR.")
   elif [[ "$version_bump" == "minor" ]]; then
-    rationale+=("Adding Drupal 11 support without dropping a supported core major -> MINOR.")
+    rationale+=("Adding Drupal $t support without dropping a supported core major -> MINOR.")
   else
     rationale+=("No core-major change and no API break -> PATCH.")
   fi
@@ -730,7 +759,7 @@ recommend_core_target() {
 
   # --- emit JSON ----------------------------------------------------------
   jq -n \
-    --arg strategy "$resolved" \
+    --arg strategy "$label" \
     --arg phase "$phase" \
     --arg current "$current_req" \
     --arg req "$req" \

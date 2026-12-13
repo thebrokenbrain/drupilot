@@ -6,8 +6,8 @@
 # keep-d10 alias, target-only and its d11-only alias, P 8.3 / 8.4, the final
 # phase with its recorded PHPStan output) and T 12 (refused without the
 # opt-in, a preview with it), d11_for_d12 for T 12 (its core removals and
-# hard breaks: T-M6-01, ADR 0031), the D9, D8 and D7 fixtures, a PHP-only move
-# (d11_php_only at 8.5), a kept three-major declaration (keep_current), and
+# hard breaks: T-M6-01, ADR 0031), the D9, D8 and D7 fixtures, the
+# update inside Drupal 11 (d11_php_only at 8.5, S = T: no hop), a kept three-major declaration (keep_current), and
 # the refusals of acme_api (W = {8.5}) and php_floor_signals (L 8.4 > P 8.3).
 # Capture (only on purpose, then golden.sh --update, in its own commit):
 #   bash tests/unit/upgrade_path_goldens.sh --capture

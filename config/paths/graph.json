@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-10-04",
+  "as_of": "2026-12-13",
   "edges": [
     {
       "id": "7-11",
@@ -83,6 +83,52 @@
       "test_conversions": [
         "phpunit-annotations-to-attributes"
       ]
+    }
+  ],
+  "set_families": [
+    {
+      "family": "Drupal8SetList",
+      "major": 8,
+      "sets": [
+        "DRUPAL_80",
+        "DRUPAL_81",
+        "DRUPAL_82",
+        "DRUPAL_83",
+        "DRUPAL_84",
+        "DRUPAL_85",
+        "DRUPAL_86",
+        "DRUPAL_87",
+        "DRUPAL_88"
+      ],
+      "src": "https://raw.githubusercontent.com/palantirnet/drupal-rector/1.3.1/src/Set/Drupal8SetList.php (the same constants at 1.1.3)",
+      "verified": true
+    },
+    {
+      "family": "Drupal9SetList",
+      "major": 9,
+      "sets": [
+        "DRUPAL_90",
+        "DRUPAL_91",
+        "DRUPAL_92",
+        "DRUPAL_93",
+        "DRUPAL_94"
+      ],
+      "src": "https://raw.githubusercontent.com/palantirnet/drupal-rector/1.3.1/src/Set/Drupal9SetList.php (the same constants at 1.1.3)",
+      "verified": true
+    },
+    {
+      "family": "Drupal10SetList",
+      "major": 10,
+      "sets": null,
+      "src": "config/targets/10.json rector_sets",
+      "verified": true
+    },
+    {
+      "family": "Drupal11SetList",
+      "major": 11,
+      "sets": null,
+      "src": "config/targets/11.json rector_sets",
+      "verified": true
     }
   ],
   "forbidden": [

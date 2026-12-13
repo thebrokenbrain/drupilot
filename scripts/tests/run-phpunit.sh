@@ -224,6 +224,17 @@ fi
 # shellcheck disable=SC2206,SC2207  # intentional word-split: runner is a command prefix.
 RUNNER=( $(drupal_runner "$DRUPAL_ROOT") )
 
+# The root as PHPUnit sees it (the container's path through DDEV), for the
+# files PHPUnit writes: core's test bootstrap changes the working directory to
+# the docroot, and PHPUnit 9 (Drupal 10) resolves a relative output path only
+# after that, so its JUnit log landed under web/ and every test looked not
+# executed (lab v110, custom_tokens on 10.6.23).
+RUN_ROOT="$DRUPAL_ROOT"
+if [[ ${#RUNNER[@]} -gt 0 ]]; then
+  RUN_ROOT="$("${RUNNER[@]}" pwd < /dev/null 2> /dev/null | tr -d '\r' | sed -n '1p' || true)"
+fi
+case "$RUN_ROOT" in /*) RUN_ROOT="$RUN_ROOT/";; *) RUN_ROOT="";; esac
+
 # The base URL of the non-JavaScript groups: the add-ons set
 # SIMPLETEST_BASE_URL=http://web for the whole container, which Selenium (in
 # another container) needs; a Unit, Kernel or Functional test then reaches the
@@ -420,7 +431,7 @@ if [[ "$COVERAGE" == "1" && "$COV_DRIVER" != "none" ]]; then
   if [[ ${#RUNNER[@]} -gt 0 ]]; then
     # Inside the container: a path relative to the Drupal root.
     mkdir -p "$DRUPAL_ROOT/$COV_HTML_REL" 2>/dev/null || true
-    COVERAGE_ARGS=(--coverage-text "--coverage-html=$COV_HTML_REL")
+    COVERAGE_ARGS=(--coverage-text "--coverage-html=$RUN_ROOT$COV_HTML_REL")
     log_info "Coverage HTML will be written under: $DRUPAL_ROOT/$COV_HTML_REL"
   else
     # Host run: the absolute artifacts dir (project_artifacts_dir resolves the
@@ -564,7 +575,7 @@ run_group() {
     # not redirect or swallow its output. --log-junit only adds the per-test file.
     junit="$JUNIT_REL/junit-$$-$group-$i.xml"
     rm -f "$DRUPAL_ROOT/$junit" 2>/dev/null || true
-    local -a cmd=(${RUNNER[@]+"${RUNNER[@]}"} ${genv[@]+"${genv[@]}"} ${COVERAGE_ENV[@]+"${COVERAGE_ENV[@]}"} "${PHPUNIT[@]}" --log-junit "$junit" ${COVERAGE_ARGS[@]+"${COVERAGE_ARGS[@]}"} ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"} "$path")
+    local -a cmd=(${RUNNER[@]+"${RUNNER[@]}"} ${genv[@]+"${genv[@]}"} ${COVERAGE_ENV[@]+"${COVERAGE_ENV[@]}"} "${PHPUNIT[@]}" --log-junit "$RUN_ROOT$junit" ${COVERAGE_ARGS[@]+"${COVERAGE_ARGS[@]}"} ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"} "$path")
 
     # Temporarily relax errexit around the test run so a failing group does not
     # abort the script before we summarise it. Through DDEV, `ddev exec`'s red

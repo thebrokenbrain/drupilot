@@ -4,6 +4,25 @@
 
 The known-good development toolchain matrix `scripts/env/install-toolchain.sh` installs from `config/toolchain-reference.json` when the project lock does not pin the whole set. A test-bed uses the cell its installed Drupal core major names (`toolchain_cell` in `config/targets/<major>.json`); only a verified cell is pinned, an unverified one resolves from the `.packages` ranges of `config/defaults.json`. A version enters a cell only after it was installed and verified together in a DDEV test-bed.
 
+## Cell 10 (verified)
+
+Verified on 2026-12-13: Drupal core 10.6.23, PHP 8.3, DDEV 1.25.4.
+Source: docs/contributing/adr/0034-drupal-12-and-10-targets.md.
+
+| Package | Version |
+|---|---|
+| `palantirnet/drupal-rector` | `1.3.1` |
+| `rector/rector` | `2.9.4` |
+| `phpstan/phpstan` | `2.4.0` |
+| `phpstan/extension-installer` | `1.4.4` |
+| `mglaman/phpstan-drupal` | `2.5.0` |
+| `phpstan/phpstan-deprecation-rules` | `2.0.7` |
+| `drupal/coder` | `9.0.1` |
+| `drush/drush` | `13.8.1` |
+| `drupal/upgrade_status` | `5.1.0` |
+
+drupal/core-dev 10 requires PHPStan 1 and Coder 8, which drupal-rector 1.x excludes: the bed requires its test packages one by one instead (test_packages, from drupal/core-dev 10.6.23), next to the same toolchain as a Drupal 11.5 bed.
+
 ## Cell 11 (verified)
 
 Verified on 2026-10-04: Drupal core 11.4.8, PHP 8.3, 8.5, DDEV 1.25.4, with tests/fixtures/legacy_widgets and drupal/autologout 8.x-1.4 (2895b8c1c26d1b9604c87fbc01990866c588ba32).
@@ -21,22 +40,41 @@ Source: docs/contributing/adr/0001-toolchain-pins.md (spike AR-38).
 | `drush/drush` | `13.8.0` |
 | `drupal/upgrade_status` | `4.3.10` |
 
+## Cell 11.5 (verified)
+
+Verified on 2026-12-13: Drupal core 11.5.0, PHP 8.3, DDEV 1.25.4.
+Source: docs/contributing/adr/0034-drupal-12-and-10-targets.md.
+
+| Package | Version |
+|---|---|
+| `palantirnet/drupal-rector` | `1.3.1` |
+| `rector/rector` | `2.9.4` |
+| `phpstan/phpstan` | `2.4.0` |
+| `phpstan/extension-installer` | `1.4.4` |
+| `mglaman/phpstan-drupal` | `2.5.0` |
+| `phpstan/phpstan-deprecation-rules` | `2.0.7` |
+| `drupal/coder` | `9.0.1` |
+| `drush/drush` | `13.8.1` |
+| `drupal/upgrade_status` | `5.1.0` |
+
+From Drupal 11.5 on: drupal/core-dev 11.5 requires Coder 9. Beds on 11.4 and earlier keep cell 11 (Coder 8).
+
 ## Cell 12 (verified)
 
-Verified on 2026-10-18: Drupal core 12.0.0-beta2, PHP 8.5, DDEV 1.25.4, with tests/fixtures/d11_for_d12 and tests/fixtures/legacy_widgets (on 12.0.0-beta1) and drupal/autologout 8.x-1.4 (2895b8c1c26d1b9604c87fbc01990866c588ba32; on 12.0.0-beta1).
+Verified on 2026-12-13: Drupal core 12.0.0, PHP 8.5, DDEV 1.25.4, with tests/fixtures/d11_for_d12 and tests/fixtures/legacy_widgets (on 12.0.0-beta1) and drupal/autologout 8.x-1.4 (2895b8c1c26d1b9604c87fbc01990866c588ba32; on 12.0.0-beta1).
 Source: docs/contributing/adr/0004-d12-bed.md (spike AR-42; re-verified on 12.0.0-beta2, T-M6-02).
 
 | Package | Version |
 |---|---|
-| `palantirnet/drupal-rector` | `1.1.3` |
-| `rector/rector` | `2.6.1` |
-| `phpstan/phpstan` | `2.2.16` |
-| `phpstan/extension-installer` | `1.4.3` |
-| `mglaman/phpstan-drupal` | `2.2.2` |
-| `phpstan/phpstan-deprecation-rules` | `2.0.5` |
+| `palantirnet/drupal-rector` | `1.3.1` |
+| `rector/rector` | `2.9.4` |
+| `phpstan/phpstan` | `2.4.0` |
+| `phpstan/extension-installer` | `1.4.4` |
+| `mglaman/phpstan-drupal` | `2.5.0` |
+| `phpstan/phpstan-deprecation-rules` | `2.0.7` |
 | `drupal/coder` | `9.0.1` |
 | `drush/drush` | not installed |
-| `drupal/upgrade_status` | `5.0.0-alpha3` |
+| `drupal/upgrade_status` | `5.1.0` |
 
 No drush release installs on Drupal 12 (drush 13 needs guzzle ^7; drush 14 is only a dev branch): the bed requires no drush, and Upgrade Status, which analyses through drush, is skipped. drupilot installs no site on a bed (kernel and functional tests install their own); the lab installed one with core's install_drupal() and enabled extensions with vendor/bin/dr ex:install. drupal/core is installed from source: its dist export-ignores tests. Composer refuses coder 8.3.31 and phpstan 2.2.2 next to drupal/core-dev 12 (coder ^9.0, phpstan ^2.2.14).
 

@@ -241,7 +241,8 @@ for file in "$DATA"/targets/*.json; do
        symfony_major: $g.symfony_major, twig_major: $g.twig_major, phpunit_constraint: $g.phpunit_constraint,
        coder_constraint: $g.coder_constraint, phpstan_constraint: $g.phpstan_constraint,
        phpstan_drupal_constraint: $g.phpstan_drupal_constraint, polyfills: $g.polyfills, src: $g.src, php_src: ($o.php_src // null),
-       verified: (if $o | has("verified") then $o.verified else true end), checked_at: ($o.checked_at // $asof)}')"
+       verified: (if $o | has("verified") then $o.verified else true end), checked_at: ($o.checked_at // $asof)}
+      + (if $o.toolchain_cell then {toolchain_cell: $o.toolchain_cell} else {} end)')"
     diffs="$(jq -n -c --argjson o "$old" --argjson n "$new" --argjson k "$GEN_KEYS" --arg f "$rel" --arg m "$minor" \
       '$k[] | select(($o[.] // null) != $n[.]) | {file: $f, path: ".minors[\"\($m)\"].\(.)", from: ($o[.] // null), to: $n[.]}')"
     [[ -n "$diffs" ]] || continue

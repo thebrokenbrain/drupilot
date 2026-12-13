@@ -1,8 +1,8 @@
 ---
 name: viability-assessment
 description: >-
-  Produce a Drupal 9/10 to Drupal 11 viability report and a phased port plan for
-  a module or theme. USE THIS when assessing portability before porting (the
+  Produce a viability report (target Drupal 10, 11 or 12) and a phased port plan
+  for a module or theme. USE THIS when assessing portability before porting (the
   /drupilot-assess flow, the drupal-viability-analyst agent), when the user asks
   "is this worth porting / how big is the effort / what will break", or whenever
   you need an effort estimate (S/M/L/XL) before touching code. Runs
@@ -36,6 +36,12 @@ names no module, or a module other than the subject, run `plan show --subject <s
 !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show 2>/dev/null || true`
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
+
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
 
 The gate decision (PROMPT 0.2) is: drupilot **never refuses**. If the effort is
 above `DRUPILOT_VIABILITY_THRESHOLD` it says so loudly, but it still produces a

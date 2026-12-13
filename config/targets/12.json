@@ -1,33 +1,33 @@
 {
   "schema_version": 1,
-  "as_of": "2026-10-18",
+  "as_of": "2026-12-12",
   "major": 12,
-  "status": "pre-release",
+  "status": "supported",
   "status_src": {
     "url": "https://updates.drupal.org/release-history/drupal/current",
     "verified": true,
-    "checked_at": "2026-10-18",
-    "note": "The newest 12.x release is 12.0.0-beta2 (2026-10-14); there is no stable 12.0.0."
+    "checked_at": "2026-12-12",
+    "note": "12.0.0 (2026-12-11) is stable; supported_branches lists 12.0."
   },
   "released": {
-    "planned": "2026-12-07/week",
-    "actual": null,
-    "src": "https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1, read 2026-10-03)",
+    "planned": null,
+    "actual": "2026-12-11",
+    "src": "https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes)",
     "verified": true
   },
   "eol": {
     "date": null,
-    "text": null,
-    "src": "https://www.drupal.org/about/core/policies/core-release-cycles/schedule (02-F1: unknown)",
+    "text": "early December 2030",
+    "src": "https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12)",
     "verified": true
   },
   "upgrade_from_min": {
-    "value": "11.3",
-    "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): updates added prior to Drupal 11.3.0 have been removed and the update system will refuse to update from Drupal 11.2 or earlier",
+    "value": "11.5",
+    "src": "https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes): sites must update to Drupal 11.5 or higher before upgrading to Drupal 12; the minimum is no longer 11.3, because the extensions moved to contrib require 11.5",
     "verified": true
   },
   "ddev_type": "drupal12",
-  "composer_stability_while_prerelease": "beta",
+  "composer_stability_while_prerelease": null,
   "toolchain_cell": "12",
   "php_defaults": {
     "env": "8.5",
@@ -35,13 +35,13 @@
   },
   "default_ranges": {
     "target-only": "^12",
-    "keep-previous": "^11.3 || ^12",
-    "widest": "^11.3 || ^12"
+    "keep-previous": "^11.4 || ^12",
+    "widest": "^11.4 || ^12"
   },
   "minors": {
     "12.0": {
-      "latest": "12.0.0-beta2",
-      "released": null,
+      "latest": "12.0.0",
+      "released": "2026-12-11",
       "php_min": "8.5",
       "php_recommended": "8.5",
       "php_supported": [
@@ -57,15 +57,15 @@
       "twig_major": 3,
       "phpunit_constraint": "^12.5.22",
       "coder_constraint": "^9.0",
-      "phpstan_constraint": "^2.2.14",
-      "phpstan_drupal_constraint": "^2.2.1",
+      "phpstan_constraint": "^2.3.7",
+      "phpstan_drupal_constraint": "^2.5.0",
       "polyfills": [
         "symfony/polyfill-php86"
       ],
-      "src": "https://git.drupalcode.org/project/drupal/-/raw/12.0.0-beta2/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
+      "src": "https://git.drupalcode.org/project/drupal/-/raw/12.0.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
       "php_src": "https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)",
       "verified": true,
-      "checked_at": "2026-10-18"
+      "checked_at": "2026-12-12"
     }
   },
   "removed_extensions": [
@@ -77,13 +77,9 @@
       "replacement_project": "ban",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "contact",
@@ -93,13 +89,9 @@
       "replacement_project": "contact",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "field_layout",
@@ -109,13 +101,9 @@
       "replacement_project": "field_layout",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "note": "The deprecated-and-obsolete page says 11.4; field_layout.info.yml is lifecycle: experimental at 11.2.14 and deprecated from 11.3.0."
     },
     {
@@ -126,13 +114,9 @@
       "replacement_project": "history",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "search",
@@ -142,13 +126,9 @@
       "replacement_project": "search",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "settings_tray",
@@ -158,13 +138,9 @@
       "replacement_project": "settings_tray",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "shortcut",
@@ -174,13 +150,9 @@
       "replacement_project": "shortcut",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "telephone",
@@ -190,13 +162,9 @@
       "replacement_project": "telephone",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "note": "The deprecated-and-obsolete page says 11.4.0, but telephone.info.yml has no lifecycle at 11.4.8; the 11.5.x branch marks it deprecated (as search, settings_tray, shortcut, claro and olivero)."
     },
     {
@@ -207,13 +175,9 @@
       "replacement_project": "toolbar",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "claro",
@@ -223,13 +187,9 @@
       "replacement_project": "claro",
       "replacement_available": null,
       "rewrite": "base-theme",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "core_alternative": "default_admin"
     },
     {
@@ -240,13 +200,9 @@
       "replacement_project": "olivero",
       "replacement_available": null,
       "rewrite": "base-theme",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "stable9",
@@ -256,13 +212,9 @@
       "replacement_project": "stable9",
       "replacement_available": null,
       "rewrite": "base-theme",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: present at 11.4.8, absent at 12.0.0-beta1 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta1/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ]
+      "verified_at": "12.0.0"
     },
     {
       "name": "migrate_drupal",
@@ -272,13 +224,9 @@
       "replacement_project": null,
       "replacement_available": null,
       "rewrite": "hard-break",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 ; core tree: lifecycle: obsolete at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "state_at_removal": "obsolete",
       "note": "Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed). Deprecated from 11.4.0 (lifecycle: deprecated at 11.4.0, none at 11.3.18); the page's sentence names Migrate Drupal UI by mistake but gives the same 11.4.0."
     },
@@ -290,13 +238,9 @@
       "replacement_project": null,
       "replacement_available": null,
       "rewrite": "hard-break",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes): removed from core and not moved to a contributed project ; core tree: lifecycle deprecated at 11.4.8, lifecycle obsolete at 12.0.0-beta1 ; core tree: lifecycle: obsolete at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "state_at_removal": "obsolete",
       "note": "Still in the 12.0.0-beta1 tree as lifecycle: obsolete (cannot be installed)."
     },
@@ -308,13 +252,9 @@
       "replacement_project": "text_with_summary",
       "replacement_available": null,
       "rewrite": "dependency",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions): the field type moves to a core module text_with_summary in 11.5.0 and is removed in 12.0 ; core tree: no core/modules/text_with_summary and no TextWithSummaryItem at 12.0.0-beta1 (TextWithSummaryItem is in core/modules/text at 11.4.8) ; https://updates.drupal.org/release-history/text_with_summary/current: 1.0.0, core_compatibility ^11.5 || ^12",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions): the field type moves to a core module text_with_summary in 11.5.0 and is removed in 12.0 ; core tree: no core/modules/text_with_summary and no TextWithSummaryItem at 12.0.0-beta1 (TextWithSummaryItem is in core/modules/text at 11.4.8) ; https://updates.drupal.org/release-history/text_with_summary/current: 1.0.0, core_compatibility ^11.5 || ^12 ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "introduced_in": "11.5",
       "note": "On 11.4 and earlier the field type lives in the text module; the core module text_with_summary exists only from 11.5.0."
     },
@@ -328,13 +268,9 @@
       "rewrite": "hard-break",
       "introduced_in": "11.3",
       "info_path": "core/modules/node/modules/node_storage_body_field/node_storage_body_field.info.yml",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden), absent at 12.0.0-beta1",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden), absent at 12.0.0-beta1 ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "note": "A configuration placeholder (the node body field storage) added in 11.3.0 as deprecated; sites copy its field.storage.node.body.yml instead."
     },
     {
@@ -347,13 +283,9 @@
       "rewrite": "hard-break",
       "introduced_in": "11.3",
       "info_path": "core/modules/block_content/modules/block_content_storage_body_field/block_content_storage_body_field.info.yml",
-      "src": "core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden; its lifecycle_link points at https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions)), absent at 12.0.0-beta1",
+      "src": "core tree: absent at 11.2.14, present at 11.3.0 and 11.4.8 (lifecycle: deprecated, hidden; its lifecycle_link points at https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions)), absent at 12.0.0-beta1 ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "note": "A configuration placeholder (the block_content body field storage), the twin of node_storage_body_field."
     },
     {
@@ -361,38 +293,30 @@
       "kind": "module",
       "removed_in": "12.0",
       "deprecated_in": null,
-      "replacement_project": null,
+      "replacement_project": "search",
       "replacement_available": null,
-      "rewrite": "hard-break",
+      "rewrite": "dependency",
       "introduced_in": "11.4",
       "info_path": "core/modules/search/modules/search_help/search_help.info.yml",
-      "src": "core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module)",
+      "src": "core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) ; core tree: present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
-      "note": "A submodule of search, added in 11.4.0. Whether the contributed Search project carries it on is not verified."
+      "verified_at": "12.0.0",
+      "note": "A submodule of search, added in 11.4.0. The contributed Search project carries it on (modules/search_help at 1.0.0)."
     },
     {
       "name": "search_node",
       "kind": "module",
       "removed_in": "12.0",
       "deprecated_in": null,
-      "replacement_project": null,
+      "replacement_project": "search",
       "replacement_available": null,
-      "rewrite": "hard-break",
+      "rewrite": "dependency",
       "introduced_in": "11.4",
       "info_path": "core/modules/search/modules/search_node/search_node.info.yml",
-      "src": "core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module)",
+      "src": "core tree: absent at 11.3.18, present at 11.4.0 and 11.4.8, absent at 12.0.0-beta1 (removed with the search module) ; core tree: present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules",
       "verified": true,
-      "verified_at": "12.0.0-beta1",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
-      "note": "A submodule of search, added in 11.4.0. Whether the contributed Search project carries it on is not verified."
+      "verified_at": "12.0.0",
+      "note": "A submodule of search, added in 11.4.0. The contributed Search project carries it on (modules/search_node at 1.0.0)."
     },
     {
       "name": "navigation_top_bar",
@@ -403,14 +327,52 @@
       "replacement_available": null,
       "rewrite": "hard-break",
       "info_path": "core/modules/navigation/modules/navigation_top_bar/navigation_top_bar.info.yml",
-      "src": "https://www.drupal.org/api-d7/node.json?nid=3630974 (drupal 12.0.0-beta2 release notes: the obsolete Navigation Top Bar module has been removed from core) ; core tree: present at 10.3.0 (lifecycle: experimental) and from 11.2.0 lifecycle: obsolete, present at 11.4.10 and 12.0.0-beta1, absent at 12.0.0-beta2 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta2/core)",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3630974 (drupal 12.0.0-beta2 release notes: the obsolete Navigation Top Bar module has been removed from core) ; core tree: present at 10.3.0 (lifecycle: experimental) and from 11.2.0 lifecycle: obsolete, present at 11.4.10 and 12.0.0-beta1, absent at 12.0.0-beta2 (https://git.drupalcode.org/project/drupal/-/tree/12.0.0-beta2/core) ; core tree: present at 11.5.0, absent at 12.0.0",
       "verified": true,
-      "verified_at": "12.0.0-beta2",
-      "reverify_at": [
-        "12.0.0-rc1",
-        "12.0.0"
-      ],
+      "verified_at": "12.0.0",
       "note": "A submodule of navigation, obsolete since 11.2.0 (its functionality moved into the navigation module). Removed in 12.0.0-beta2 (#3627057), after beta1: sites uninstall it before updating."
+    },
+    {
+      "name": "search_user",
+      "kind": "module",
+      "removed_in": "12.0",
+      "deprecated_in": null,
+      "replacement_project": "search",
+      "replacement_available": null,
+      "rewrite": "dependency",
+      "introduced_in": "11.5",
+      "info_path": "core/modules/search/modules/search_user/search_user.info.yml",
+      "src": "core tree: absent at 11.4.14, present at 11.5.0, absent at 12.0.0 ; https://git.drupalcode.org/project/search/-/tree/1.0.0/modules",
+      "verified": true,
+      "verified_at": "12.0.0",
+      "note": "A submodule of search, added in 11.5.0. The contributed Search project carries it on (modules/search_user at 1.0.0)."
+    },
+    {
+      "name": "sdc",
+      "kind": "module",
+      "removed_in": "12.0",
+      "deprecated_in": null,
+      "replacement_project": null,
+      "replacement_available": null,
+      "rewrite": "hard-break",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: lifecycle: obsolete at 11.5.0, absent at 12.0.0",
+      "verified": true,
+      "verified_at": "12.0.0",
+      "note": "Single-Directory Components: obsolete since 10.3, when its functionality moved into core; a dependency on it is dropped, with no replacement."
+    },
+    {
+      "name": "layout_builder_expose_all_field_blocks",
+      "kind": "module",
+      "removed_in": "12.0",
+      "deprecated_in": "10.3.0",
+      "replacement_project": null,
+      "replacement_available": null,
+      "rewrite": "hard-break",
+      "info_path": "core/modules/layout_builder/modules/layout_builder_expose_all_field_blocks/layout_builder_expose_all_field_blocks.info.yml",
+      "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: lifecycle: deprecated at 11.5.0, obsolete at 12.0.0",
+      "verified": true,
+      "verified_at": "12.0.0",
+      "note": "Still in the 12.0.0 tree as lifecycle: obsolete (cannot be installed). A feature flag module of Layout Builder: a dependency on it is dropped."
     }
   ],
   "removed_libraries": [
@@ -418,7 +380,7 @@
       "name": "core/internal.backbone",
       "removed_in": "12.0",
       "deprecated_in": null,
-      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes)",
+      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; present at 11.5.0, absent at 12.0.0",
       "verified": true,
       "note": "Internal since 10.0 (the public core/backbone was removed in 10.0)."
     },
@@ -426,7 +388,7 @@
       "name": "core/internal.underscore",
       "removed_in": "12.0",
       "deprecated_in": null,
-      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes)",
+      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; https://www.drupal.org/api-d7/node.json?nid=3627048 (drupal 12.0.0-beta1 release notes) ; present at 11.5.0, absent at 12.0.0",
       "verified": true,
       "note": "Internal since 10.0 (the public core/underscore was removed in 10.0)."
     },
@@ -434,7 +396,7 @@
       "name": "core/js-cookie",
       "removed_in": "12.0",
       "deprecated_in": "10.1.0",
-      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1",
+      "src": "core/core.libraries.yml: present at 11.4.8, absent at 12.0.0-beta1 ; present at 11.5.0, absent at 12.0.0",
       "verified": true,
       "note": "Its deprecation message announced removal in 11.0.0; it was removed in 12.0."
     }
@@ -451,7 +413,7 @@
     "own_major": [
       "Drupal12SetList::DRUPAL_120"
     ],
-    "src": "https://raw.githubusercontent.com/palantirnet/drupal-rector/1.1.3/src/Set/Drupal12SetList.php (absent at 0.21.2)",
+    "src": "https://raw.githubusercontent.com/palantirnet/drupal-rector/1.3.1/src/Set/Drupal12SetList.php",
     "verified": true
   },
   "hand_sources": [
@@ -467,27 +429,19 @@
     {
       "id": "deprecated-and-obsolete",
       "url": "https://www.drupal.org/api-d7/node.json?nid=3223395",
-      "changed": "2026-09-21",
+      "changed": "2026-11-28",
       "fields": [
         "removed_extensions"
       ]
     },
     {
-      "id": "release-12.0.0-beta1",
-      "url": "https://www.drupal.org/api-d7/node.json?nid=3627048",
-      "changed": "2026-10-14",
+      "id": "release-12.0.0",
+      "url": "https://www.drupal.org/api-d7/node.json?nid=3645774",
+      "changed": "2026-12-11",
       "fields": [
         "upgrade_from_min",
         "removed_extensions",
         "removed_libraries"
-      ]
-    },
-    {
-      "id": "release-12.0.0-beta2",
-      "url": "https://www.drupal.org/api-d7/node.json?nid=3630974",
-      "changed": "2026-10-14",
-      "fields": [
-        "removed_extensions"
       ]
     }
   ]

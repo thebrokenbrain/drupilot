@@ -145,6 +145,8 @@ gen_core_strategy_keys() {
 }
 
 gen_names() {
+  # The frozen 0.9 names are those of a Drupal 11 port (CC-16, CC-17).
+  local -x DRUPILOT_TARGET_MAJOR=11
   local m="$TMP/names/legacy_widgets" p1 p2 ws1 ws2 br r="$TMP/names/repo"
   mkdir -p "$TMP/names"; cp -R "$LW" "$m"
   "${G[@]}" -C "$m" init -q && "${G[@]}" -C "$m" add -A && "${G[@]}" -C "$m" commit -qm base

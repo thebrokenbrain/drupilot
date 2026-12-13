@@ -114,7 +114,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "from_ns", "to_ns", "introduced_in", "rewrite", "src", "verified", "verified_as", "reverify_at"],
+        "required": ["name", "from_ns", "to_ns", "introduced_in", "rewrite", "src", "verified"],
         "additionalProperties": false,
         "properties": {
           "name": {"type": "string"},
@@ -178,6 +178,7 @@
       "required": ["latest", "released", "php_min", "php_recommended", "php_supported", "php_unsupported", "symfony_major", "twig_major", "phpunit_constraint", "coder_constraint", "phpstan_constraint", "phpstan_drupal_constraint", "src", "php_src", "verified", "checked_at"],
       "additionalProperties": false,
       "properties": {
+        "toolchain_cell": {"description": "Hand: the toolchain cell of the test-beds on this minor and on the later ones, when it differs from the major's (drupal/core-dev 11.5 requires Coder 9, 11.4 Coder 8).", "type": "string", "minLength": 1},
         "latest": {"description": "Generated: the newest tag of this minor (a pre-release only for a pre-release major).", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-(alpha|beta|rc)[0-9]+)?$"},
         "released": {"description": "Generated: the date of the minor's .0 release, null while it is a pre-release.", "anyOf": [{"type": "null"}, {"$ref": "#/$defs/date"}]},
         "php_min": {"description": "Generated: core/composer.json require.php at the latest tag.", "anyOf": [{"type": "null"}, {"$ref": "#/$defs/php"}]},

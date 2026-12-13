@@ -367,16 +367,32 @@ req_version() { config_json ".requirements.${1}" "${2:-}"; }
 # ---------------------------------------------------------------------------
 # PHP / Drupal target resolution
 # ---------------------------------------------------------------------------
-resolve_php_target()    { config_get DRUPILOT_PHP_TARGET "8.3"; }
+# resolve_php_target [SUBJECT] -> P: an explicit DRUPILOT_PHP_TARGET (env, .drupilot.json),
+# else the php.final of the plan frozen for the project when it is of the same
+# target major, else the target's default (resolve_php_target_for: 8.3 for
+# Drupal 11, 8.5 for 12). The project is DRUPILOT_PROJECT_DIR, else SUBJECT's
+# Drupal root, else the working directory's.
+resolve_php_target() {
+  local v t r="${DRUPILOT_PROJECT_DIR:-}"
+  [[ -n "$r" ]] || r="$(find_drupal_root "${1:-$PWD}" 2> /dev/null || true)"
+  v="$(DRUPILOT_PROJECT_DIR="$r" config_get_explicit DRUPILOT_PHP_TARGET)"
+  if [[ -z "$v" ]]; then
+    t="$(DRUPILOT_PROJECT_DIR="$r" subject_target_major "${1:-${r:-$PWD}}")"
+    if [[ -n "$r" && "$(plan_get .target.major "$r" 2> /dev/null || true)" == "$t" ]]; then v="$(plan_get .php.final "$r" 2> /dev/null || true)"; fi
+    [[ -n "$v" ]] || v="$(resolve_php_target_for "$t")"
+  fi
+  printf '%s' "$v"
+}
 # resolve_drupal_target -> the core constraint of the test-bed's Drupal
-# (DRUPILOT_DRUPAL_TARGET, default ^11). Without one set, an explicit
-# DRUPILOT_TARGET_MAJOR gives ^T (X12).
+# (an explicit DRUPILOT_DRUPAL_TARGET), else ^T for the target major
+# (resolve_target_major; X12).
 resolve_drupal_target() {
   local v t
   v="$(config_get_explicit DRUPILOT_DRUPAL_TARGET)"
   if [[ -z "$v" ]]; then
-    t="$(config_get_explicit DRUPILOT_TARGET_MAJOR)"
-    if [[ "$t" =~ ^[1-9][0-9]*$ ]]; then v="^$t"; else v="$(config_get DRUPILOT_DRUPAL_TARGET "^11")"; fi
+    t="$(resolve_target_major)"
+    [[ "$t" =~ ^[1-9][0-9]*$ ]] || t="$(default_target_major)"
+    v="^$t"
   fi
   printf '%s' "$v"
 }
@@ -583,8 +599,30 @@ config_get_explicit() { _config_resolve "$1" "" 1 1; }
 # boolean is not a strategy someone set, AR-27).
 config_get_explicit_noalias() { _config_resolve "$1" "" 0 1; }
 
+# default_target_major [ROOT] -> the target major when nothing names one (ADR
+# 0034): the default of config/defaults.json (12), but
+# - an older one when ROOT (default DRUPILOT_PROJECT_DIR, else the working
+#   directory's Drupal root) already runs a major that is still supported: a
+#   module of a Drupal 11 site is ported to the Drupal that site runs, and a
+#   test-bed an earlier drupilot built keeps its target;
+# - never a major without a stable release: the newest supported one below.
+default_target_major() {
+  local d m r="${1:-${DRUPILOT_PROJECT_DIR:-}}"
+  d="$(config_json .DRUPILOT_TARGET_MAJOR)"
+  [[ "$d" =~ ^[1-9][0-9]*$ ]] || d=12
+  m="$d"
+  while [[ "$m" -gt 10 && "$(target_get "$m" .status)" != "supported" ]]; do m=$((m - 1)); done
+  if [[ "$(target_get "$m" .status)" == "supported" ]]; then d="$m"; fi
+  [[ -n "$r" ]] || r="$(find_drupal_root 2> /dev/null || true)"
+  if [[ -n "$r" ]]; then
+    m="$(drupal_core_version "$r" 2> /dev/null | sed -n 's/^v\{0,1\}\([1-9][0-9]*\)\..*/\1/p')"
+    if [[ -n "$m" && "$m" -lt "$d" && "$(target_get "$m" .status)" == "supported" ]]; then d="$m"; fi
+  fi
+  printf '%s' "$d"
+}
+
 # resolve_target_major -> T, the target Drupal major (DRUPILOT_TARGET_MAJOR,
-# default 11 for all of 1.0.x, OD-10). Without it set, an explicit
+# else default_target_major). Without it set, an explicit
 # DRUPILOT_DRUPAL_TARGET names it: ^N -> N, another constraint -> the highest
 # major it admits (constraint_top_major; X12).
 resolve_target_major() {
@@ -599,7 +637,7 @@ resolve_target_major() {
       [[ -n "$t" ]] || t="$(constraint_top_major "$c")"
     fi
   fi
-  printf '%s' "${t:-$(config_get DRUPILOT_TARGET_MAJOR "11")}"
+  printf '%s' "${t:-$(default_target_major)}"
 }
 
 # resolve_php_target_for T -> P for target major T: an explicit
@@ -609,7 +647,7 @@ resolve_target_major() {
 resolve_php_target_for() {
   local p d
   p="$(config_get_explicit DRUPILOT_PHP_TARGET)"
-  if [[ -z "$p" ]]; then d="$(target_get "${1:-11}" '.php_defaults.env')"; p="${d:-$(resolve_php_target)}"; fi
+  if [[ -z "$p" ]]; then d="$(target_get "${1:-11}" '.php_defaults.env')"; p="${d:-$(config_get DRUPILOT_PHP_TARGET "8.3")}"; fi
   printf '%s' "$p"
   return 0
 }

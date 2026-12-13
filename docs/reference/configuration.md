@@ -10,7 +10,7 @@ A setting resolves as **environment variable > the project's `.drupilot.json` (a
 
 ### `DRUPILOT_ALLOW_PRERELEASE`
 
-Allow a target major that has no stable release yet (Drupal 12 before its 12.0.0): the plan then targets its newest pre-release (preview). Without it the plan refuses such a target and offers this key as a choice.
+Allow a target major that has no stable release yet (none today: Drupal 12.0.0 is out): the plan then targets its newest pre-release (preview). Without it the plan refuses such a target and offers this key as a choice.
 
 - **Default:** `false`
 - **Type:** bool
@@ -81,7 +81,7 @@ Oldest cached base core `auto` reuses when no core version is frozen yet (`0` = 
 
 ### `DRUPILOT_CORE_TARGET_STRATEGY`
 
-Core compatibility decision: `auto` (keep `^10 || ^11` while backwards-compatible, switch to `^11` on a BC break / refactor), `d11-only`, or `keep-d10`. The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.
+Core compatibility decision: `auto` (keep `^10 || ^11` while backwards-compatible, switch to `^11` on a BC break / refactor), `d11-only`, or `keep-d10`. For another target the names are `target-only` (`^T`) and `keep-previous` (the major before T as well: `^11.4 || ^12`, `^9.5 || ^10`). The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.
 
 - **Default:** `auto`
 - **Type:** enum — one of `auto`, `d11-only`, `keep-d10`, `target-only`, `keep-previous`, `widest`
@@ -110,9 +110,9 @@ Commit/tag of the `drupal-digests` repo, for reproducibility.
 
 ### `DRUPILOT_DRUPAL_TARGET`
 
-Target core range.
+Target core range. The shipped default applies only when nothing else names the target (see DRUPILOT_TARGET_MAJOR).
 
-- **Default:** `^11`
+- **Default:** `^12`
 - **Type:** string
 - **See:** [concepts/php-and-core-target.md](../concepts/php-and-core-target.md)
 
@@ -297,9 +297,9 @@ The stage a port has reached (`state.json` in drupilot's state dir: setup &lt; a
 
 ### `DRUPILOT_TARGET_MAJOR`
 
-The Drupal major the port targets (T): 11 for all of 1.0.x. The upgrade plan (scripts/analysis/upgrade-path.sh) reads it; a pre-release major also needs DRUPILOT_ALLOW_PRERELEASE.
+The Drupal major the port targets (T): 10, 11 or 12, from any older major or from the same one (the update to its newest minor). Not set: 12, or the major a module's site already runs while that one is supported (a Drupal 11 site is never upgraded). The upgrade plan (scripts/analysis/upgrade-path.sh) reads it; `/drupilot --target N` or the setup's Target major tab sets it. A pre-release major also needs DRUPILOT_ALLOW_PRERELEASE.
 
-- **Default:** `11`
+- **Default:** `12`
 - **Type:** string
 - **See:** [concepts/php-and-core-target.md](../concepts/php-and-core-target.md)
 

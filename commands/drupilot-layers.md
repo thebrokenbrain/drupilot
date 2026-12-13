@@ -28,6 +28,12 @@ never from the examples in this text (AR-26):
 
 If no "drupilot plan" block appears above, run: bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show
 
+> **T is the target major** of the port: 10, 11 or 12, from the plan block above
+> (`target.major`), with the range it declares. An example below that names
+> Drupal 11 or `^10 || ^11` is the Drupal 11 one: read T and the plan's range in
+> its place. A fact with its own version ("needs Drupal 11.3", "removed in
+> 11.0") stays as written.
+
 If `ready.analyze` is false, print the actionable report and stop (no side effects).
 Read the autonomy flag:
 
@@ -69,7 +75,7 @@ Present, concisely:
    The detection is a heuristic (line-based, no PHP/YAML parser): review the
    evidence, never treat it as proof.
 5. **Outside the set** — core and contrib modules the set needs (run
-   `deps-status.sh --subject <module dir>` for a contrib module's Drupal 11 readiness).
+   `deps-status.sh --subject <module dir>` for a contrib module's readiness for the target major).
 
 **Learned patterns.** The set shares ONE pattern catalog (`patterns.sh`): the
 pitfalls a module's port hit, with a detector and the fix, recorded at the end

@@ -1,10 +1,17 @@
 ---
-description: Phase 2 opt-in full refactor to the modern Drupal 11 way — PHP 8 attributes for plugins, dependency injection, strict types, modern APIs, zero deprecations, PHPStan level 5-6, and clean Drupal+DrupalPractice, with the test suite kept green. Use only when the user explicitly opts into refactoring after a Phase 1 minimal port.
+description: Phase 2 opt-in full refactor to the modern Drupal way — PHP 8 attributes for plugins, dependency injection, strict types, modern APIs, zero deprecations, PHPStan level 5-6, and clean Drupal+DrupalPractice, with the test suite kept green. Use only when the user explicitly opts into refactoring after a Phase 1 minimal port.
 argument-hint: "[module-or-theme-path]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
-# /drupilot-refactor — Phase 2: full "Drupal 11 way" refactor (opt-in)
+# /drupilot-refactor — Phase 2: full "modern Drupal way" refactor (opt-in)
+
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
 
 This is the **optional** second phase. It rewrites the subject to modern Drupal 11
 best practices. It is opt-in by design: only run it when the user explicitly asks.
@@ -44,7 +51,7 @@ stays reviewable.
 
 The refactor PHPStan target is `DRUPILOT_PHPSTAN_LEVEL_REFACTOR` (default `6`),
 higher than the Phase 1 deprecation level. The PHP target still derives from
-`DRUPILOT_PHP_TARGET` (default `8.3`); PHP 8.5 needs Drupal 11.3 or later and
+the frozen plan (`DRUPILOT_PHP_TARGET` overrides the target's default); PHP 8.5 needs Drupal 11.3 or later and
 has no assumed Rector `php85` set — branch on the runtime check.
 
 Because a refactor introduces typed / `final` public APIs (a BC break),

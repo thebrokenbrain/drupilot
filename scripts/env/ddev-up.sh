@@ -2,7 +2,8 @@
 # =============================================================================
 # drupilot — scripts/env/ddev-up.sh
 # Create (if absent) and start a DDEV project of the target major (the root's
-# frozen upgrade plan, else DRUPILOT_TARGET_MAJOR: Drupal 11 by default),
+# frozen upgrade plan, else DRUPILOT_TARGET_MAJOR, else
+# default_target_major: Drupal 12),
 # parameterized by the effective PHP target: --php, else an explicit
 # DRUPILOT_PHP_TARGET (the environment, or the root's .drupilot.json), else the
 # frozen plan's php.final, else the target's default (resolve_php_target_for).
@@ -181,7 +182,7 @@ mkdir -p "$PROJECT_DIR"
 PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd)"
 
 # The target major of this root: its frozen upgrade plan, else
-# DRUPILOT_TARGET_MAJOR (Drupal 11 by default). An explicit
+# DRUPILOT_TARGET_MAJOR (else default_target_major). An explicit
 # DRUPILOT_TARGET_MAJOR that the frozen plan does not name is refused: the
 # setup re-plans before it builds the bed.
 BED_MAJOR="$(DRUPILOT_PROJECT_DIR="$PROJECT_DIR" target_names_major)"
@@ -215,7 +216,7 @@ fi
 if [[ "$PHP_NEEDS_DDEV" == "1" ]]; then
   log_warn "Drupal $BED_MAJOR needs PHP $PHP_TARGET, which an older DDEV may not provide: upgrade DDEV if 'ddev start' fails."
 elif php_target_unconfirmed "$PHP_TARGET"; then
-  log_warn "DDEV may not provide a PHP $PHP_TARGET image. Consider 8.3 (default) or 8.4 if 'ddev start' fails."
+  log_warn "DDEV may not provide a PHP $PHP_TARGET image. Consider 8.3 or 8.4 if 'ddev start' fails."
 fi
 
 # bed_core_major_check ADVICE -> dies (exit 1) when this root's installed core

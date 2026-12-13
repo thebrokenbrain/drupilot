@@ -163,7 +163,7 @@ if [[ -n "$_det1" ]]; then
   fi
   die "$_det1" 3
 fi
-PHP_TARGET="$(resolve_php_target)"
+PHP_TARGET="$(resolve_php_target "$SUBJECT_ABS")"
 
 log_info "Drupal root : $DRUPAL_ROOT"
 log_info "Subject     : $SUBJECT_REL"

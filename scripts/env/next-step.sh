@@ -108,6 +108,7 @@ if [[ ! -d "$SUBJECT" ]]; then
   SUBJECT="$PWD"
 fi
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+TMAJ="$(subject_target_major "$SUBJECT")"
 
 # --- Readiness ---------------------------------------------------------------
 # Fill the values not given (or unparseable) from one preflight run when asked
@@ -225,16 +226,16 @@ elif [[ "$R_SETUP" == "true" && "$ENV_REMOVED" == "true" ]]; then
   REASON="The environment was removed (${ENV_LEVEL:-clean}) — re-run setup to rebuild it: vendor/ comes back from composer.lock, the core version from the lockfile."
 elif [[ "$R_SETUP" == "true" && "$DDEV_CONFIGURED" == "false" ]]; then
   NEXT="setup"; CMD="/drupilot-setup"
-  REASON="No DDEV environment yet — provision Drupal 11 + the toolchain so the port and tests can run."
+  REASON="No DDEV environment yet — provision Drupal $TMAJ + the toolchain so the port and tests can run."
 elif [[ "$ASSESSED" == "false" ]]; then
   NEXT="assess"; CMD="/drupilot-assess"
   REASON="Not assessed yet — measure the effort and get a phased plan before touching code."
 elif [[ "$PORTED" == "false" ]]; then
   NEXT="port"; CMD="/drupilot-port"
-  REASON="Assessed but not ported — apply the minimal Drupal 11 compatibility port."
+  REASON="Assessed but not ported — apply the minimal Drupal $TMAJ compatibility port."
 elif [[ "$WANT_REFACTOR" == "true" && "$REFACTORED" == "false" ]]; then
   NEXT="refactor"; CMD="/drupilot-refactor"
-  REASON="Ported, and you opted into the full Drupal 11 way — run the refactor (opt-in)."
+  REASON="Ported, and you opted into the full Drupal $TMAJ way — run the refactor (opt-in)."
 elif [[ "$TESTS" == "failed" && "$PRESERVATION" == "not-verified-unbaselined" ]]; then
   NEXT="test"; CMD="/drupilot-test"
   REASON="The last run is red on tests the pre-port baseline never meaningfully ran (their group crashed, or the un-ported module could not be installed) — they may be regressions: fix them in the code (never the test)."
@@ -246,7 +247,7 @@ elif [[ "$TESTS" == "failed" ]]; then
   REASON="The last test run was red — fix the code (never the test) until the suite is green."
 elif [[ "$TESTS" == "unknown" ]]; then
   NEXT="test"; CMD="/drupilot-test"
-  REASON="Ported but the suite has not been run on Drupal 11 yet — run it to confirm behavior is preserved."
+  REASON="Ported but the suite has not been run on Drupal $TMAJ yet — run it to confirm behavior is preserved."
 elif [[ "$TESTS_FRESH" == "false "* ]]; then
   NEXT="test"; CMD="/drupilot-test"
   if [[ "$TESTS_FRESH" == "false digest-algorithm" ]]; then

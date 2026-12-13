@@ -13,6 +13,72 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- **Drupal 12 is a full target, and Drupal 10 is one too** (ADR 0034). A
+  module or theme goes from any older major to Drupal 10, 11 or 12 in one
+  port: 8/9 → 10, 8/9 → 11, 8/9 → 12, 10 → 11, 10 → 12 and 11 → 12. Nothing
+  has to be opted into. Name the target in the request ("port this to Drupal
+  12"), with `--target N`, or answer the setup's **Target major** tab, which a
+  guided run now shows when nothing names one.
+- **Updates inside one major**: a module on Drupal 11.4 goes to 11.5 ("update
+  this to 11.5", `--target 11.5`, or `--target 11` for the newest). The plan had
+  no Rector set for it before; it now gets those of the older majors and of
+  every minor up to the module's declared floor. A named minor keeps the port off
+  a site on an older one, and `resolve-workspace.sh --json` has `behind_minor`.
+- Toolchain cells `10`, `11.5` and `12` (12.0.0), each installed and
+  smoke-tested as one set in a lab bed. A cell can now belong to one core minor:
+  a Drupal 11.5 bed gets its own, newer PHPStan and drupal-rector.
+- The port-safety check `hook-not-collected`: from Drupal 12, core reads
+  procedural hooks only from the `.module`, `.profile`, `.install` and
+  `.theme` files. A hook in `<module>.views.inc`, `<module>.tokens.inc` or
+  another include stops running with no error. The check also reports
+  `hook_hook_info()` and `hook_module_implements_alter()`.
+- `verify-core-matrix.sh --json` has `prev_major`, the major its `d10_*` keys
+  are about; `core-strategy.sh` answers for any target.
+
+### Changed
+
+- **The default target is Drupal 12**, not 11: a run that names none on a loose
+  module builds a `-d12` test-bed at PHP 8.5 and declares `^11.4 || ^12`. A
+  module inside a Drupal 11 site, and a test-bed an earlier drupilot built, keep
+  Drupal 11. `DRUPILOT_TARGET_MAJOR=11` (or "port this to Drupal 11") gives the
+  old default.
+- Without `DRUPILOT_PHP_TARGET`, the PHP target is the frozen plan's, else the
+  target major's own (8.3 for Drupal 11, 8.5 for Drupal 12), in every script.
+- A port to Drupal 12 keeps Drupal 11.4 and later (`^11.4 || ^12`); the 1.0
+  preview declared `^11.3 || ^12`. 11.3 gets no more security fixes.
+- **A port to Drupal 11 now declares `^11` by default**, not `^10 || ^11`:
+  Drupal 10 is end of life. `DRUPILOT_CORE_TARGET_STRATEGY=keep-d10`, or *Keep*
+  in the Core target tab, still keeps it. A plan that is already frozen does
+  not change.
+- Rector runs the drupal-rector sets of every major from Drupal 8 on, not only
+  those of the majors the port crosses, so calls left over from Drupal 8 and 9
+  are rewritten too.
+- Drupal 12 asks for a site on Drupal 11.5 first, as its release notes say; the
+  removals and versions of Drupal 11.5 and 12 were read again on the stable
+  releases.
+- The reports, the issue text, the core matrix and the hard/soft split of
+  deprecations speak of the target and the major before it, instead of Drupal
+  11 and Drupal 10.
+- The documentation page of the Drupal 12 preview is now
+  `docs/guides/drupal-12.md`.
+
+### Fixed
+
+- The port report of a Drupal 12 port said "PHP target 8.3" while the plan's was
+  8.5.
+- On Drupal 10 (PHPUnit 9) `run-phpunit.sh` counted 0 executed tests although
+  they ran: core's test bootstrap changes directory, and PHPUnit 9 then wrote
+  its log under `web/`. The output paths are absolute now, the coverage
+  report's too.
+- `core-strategy.sh` said "Drupal 11 enforces PHP 8.4 itself" when the PHP
+  target was 8.4; Drupal 11 enforces 8.3.
+- A target drupilot has no path to (Drupal 7 to 10) is refused with the target
+  as the choice, instead of an error with no JSON.
+- drupal-rector's `FunctionalTestDefaultThemePropertyRector`, which crashes the
+  official pass on the current Rector, is skipped.
+
 ## [1.0.3] - 2026-10-30
 
 ### Added

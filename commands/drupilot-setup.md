@@ -1,12 +1,12 @@
 ---
-description: Provision a Drupal 11 DDEV environment for porting a module/theme - start DDEV, install the contrib (+ Selenium) add-ons, install the Composer dev toolchain (drupal-rector, PHPStan + extensions, coder, drush 13, drupal/core-dev for PHPUnit), and write rector.php / phpstan.neon / phpcs.xml.dist / testing web_environment from templates. Idempotent. Use for "/drupilot-setup", "set up the environment", "spin up DDEV for this module".
-argument-hint: "[subject-path] [--php X.Y] [--target N]"
+description: Provision a Drupal DDEV environment for the target major (10, 11 or 12) for porting a module/theme - start DDEV, install the contrib (+ Selenium) add-ons, install the Composer dev toolchain (drupal-rector, PHPStan + extensions, coder, drush 13, drupal/core-dev for PHPUnit), and write rector.php / phpstan.neon / phpcs.xml.dist / testing web_environment from templates. Idempotent. Use for "/drupilot-setup", "set up the environment", "spin up DDEV for this module".
+argument-hint: "[subject-path] [--php X.Y] [--target N|N.M]"
 allowed-tools: Bash, Read, Skill, Task, AskUserQuestion
 ---
 
 # drupilot — setup (DDEV environment + dev toolchain)
 
-You provision the full Drupal 11 environment so the user never has to assemble a manual
+You provision the full Drupal environment so the user never has to assemble a manual
 LAMP stack. **English only.** Everything here is **idempotent**: detect-and-skip work
 that is already done, and report state instead of redoing it.
 
@@ -36,7 +36,7 @@ cwd), its type (module/theme), the target major and the effective PHP target (th
 target's own default unless one is set; `target_set` / `php_set` say whether a value
 was set in the environment or `.drupilot.json`):
 
-!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; T="$(resolve_target_major)"; P="$(resolve_php_target_for "$T")"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "target_major=%s\n" "$T"; printf "target_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_TARGET_MAJOR)" ]] && echo yes || echo no)"; printf "allow_prerelease=%s\n" "$(config_bool DRUPILOT_ALLOW_PRERELEASE 0 && echo true || echo false)"; printf "php_target=%s\n" "$P"; printf "php_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_PHP_TARGET)" ]] && echo yes || echo no)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$P" && echo yes || echo no)"; printf "drupal_target=%s\n" "$(resolve_drupal_target)"' _ "$1"`
+!`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; SUBJ="${1:-$PWD}"; [[ -d "$SUBJ" ]] || SUBJ="$PWD"; T="$(subject_target_major "$SUBJ")"; P="$(resolve_php_target_for "$T")"; printf "subject_dir=%s\n" "$SUBJ"; printf "machine_name=%s\n" "$(subject_machine_name "$SUBJ" 2>/dev/null || echo -)"; printf "subject_type=%s\n" "$(subject_type "$SUBJ" 2>/dev/null || echo -)"; printf "target_major=%s\n" "$T"; printf "target_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_TARGET_MAJOR)" ]] && echo yes || echo no)"; printf "suggested_target=%s\n" "$(suggest_target_major "$SUBJ")"; printf "target_statuses=%s\n" "$(target_statuses)"; printf "allow_prerelease=%s\n" "$(config_bool DRUPILOT_ALLOW_PRERELEASE 0 && echo true || echo false)"; printf "php_target=%s\n" "$P"; printf "php_set=%s\n" "$([[ -n "$(config_get_explicit DRUPILOT_PHP_TARGET)" ]] && echo yes || echo no)"; printf "php_unconfirmed=%s\n" "$(php_target_unconfirmed "$P" && echo yes || echo no)"; printf "drupal_target=%s\n" "$(resolve_drupal_target)"; R="$(find_drupal_root "$SUBJ" 2>/dev/null || true)"; printf "site_core=%s\n" "$(drupal_core_version "${R:-/nonexistent}" 2>/dev/null || true)"; printf "newest_minors=%s\n" "$(for m in $(target_statuses | sed "s/:[a-z-]*//g"); do printf "%s " "$(target_released_minor "$m")"; done)"' _ "$1"`
 
 Nothing is persisted in this step until the draft upgrade plan below resolves
 (D30). A `--target N` / `--php X.Y` flag in `$ARGUMENTS` wins over every other
@@ -52,16 +52,39 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key TARGET_MAJOR --subject 
 
 When its `value` is not null it is the answer (no tab; if `env_override` lists
 `DRUPILOT_TARGET_MAJOR`, the environment variable wins). Otherwise, when
-`target_set` is `yes`, when the run is autonomous, or when `allow_prerelease` is
-not `true` (then Drupal 11 is the only target to offer), use `target_major` with
-no tab and say so in one line. Only when `allow_prerelease` is `true`, ask with
-**AskUserQuestion** (header "Target major", default = the recommended option):
+`target_set` is `yes`, when the developer's own words name the target ("to Drupal
+12": the same as `--target 12`; "to 11.5" or "to the latest 11.x": `--target
+11.5`, the newest of that major in `newest_minors`), or when the run is
+autonomous, use that one (`target_major` in the first and the last case) with no
+tab and say so in one line.
+Else ask with **AskUserQuestion** (header "Target major"): `suggested_target` first
+and marked recommended, then the others of `target_statuses` that are not below the
+Drupal the code is already on (its `core_version_requirement`):
 
-- **Drupal 11 — recommended**: the current supported major; the default.
-- **Drupal 12 (preview)**: Drupal 12 has no stable release yet, so the port is a
-  preview on its pre-release core.
+- **Drupal 12**: the newest major (PHP 8.5) and the default. The port keeps Drupal
+  11.4 and later too (`^11.4 || ^12`) while the code allows it.
+- **Drupal 11**: supported until December 2028. From Drupal 8, 9 or 10 it is an
+  upgrade; for a module already on Drupal 11 it is an **update to the newest 11.x**
+  (11.4 to 11.5): label the option that way. It is suggested first for a module
+  inside a Drupal 11 site that does not admit Drupal 11 yet.
+- **Drupal 10**: end of life, no more security releases. Only for a site that
+  cannot move further yet; say so.
 
-Use the answer as T below.
+Any step up is one port, whatever the majors in between: Drupal 9 goes to 10, 11 or
+12 directly.
+
+Use the answer as T below: T is always the major. A named minor (`11.5`) is passed
+as it is only to `--target` of `resolve-workspace.sh` and `upgrade-path.sh`; the
+test-bed runs the newest minor of T in any case.
+
+**An update inside one major, in a site on an older minor.** When `site_core` is a
+minor of T older than T's in `newest_minors`, and no minor was named, the port can
+run in the site but is then only tested on the site's own minor. In a guided run
+ask with **AskUserQuestion** (header "Where to test"): *A test-bed on the newest
+minor (recommended)*: go on as if `--target <newest minor>` was given (and, as for a
+site on an older major, with `DRUPILOT_WORKSPACE_DIR` outside the site), or *In this
+site, on `<site_core>`*. In an autonomous run stay in the site and say it in one
+line. drupilot never updates the site's core.
 
 **Decision point — the pre-release opt-in (T-M6-07, CC-15).** Read T's status
 from the version data:
@@ -70,18 +93,20 @@ from the version data:
 bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; target_get "$1" .status' _ <T>
 ```
 
-When it is `pre-release` and `allow_prerelease` is not `true`, the plan below would
+When it is `supported` or `eol`, go on: there is nothing to opt into. When it is
+`pre-release` (a major with no stable release yet) and `allow_prerelease` is not
+`true`, the plan below would
 refuse T (`prerelease-not-opted-in`). A pre-answer comes first:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key ALLOW_PRERELEASE --subject "<subject_dir>" --json
 ```
 
-When its `value` is `yes`, opt in with no tab; when it is `no`, take Drupal 11 as T
-and say so in one line. Otherwise ask with **AskUserQuestion** (header
+When its `value` is `yes`, opt in with no tab; when it is `no`, take the newest
+`supported` major of `target_statuses` as T and say so in one line. Otherwise ask with **AskUserQuestion** (header
 "Pre-release", default = the recommended option):
 
-- **No — port to Drupal 11 (recommended)**: the supported major; T becomes 11.
+- **No — port to the newest supported major (recommended)**: T becomes that one.
 - **Yes — port to Drupal T as a preview**: its core is a pre-release; drupilot plans
   the port and reports what the pre-release removes from core.
 
@@ -127,8 +152,9 @@ the root is the test-bed it will create):
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/resolve-workspace.sh" --subject "<subject_dir>" --target <T> --json
 ```
 
-When `.in_place_ok` is `false` (a site on an older major than T: a Drupal 10 site
-for Drupal 11, a Drupal 11 site for a Drupal 12 preview), settle the workspace
+(`--target 11.5` when a minor was named.) When `.in_place_ok` is `false` (a site on an
+older major than T, or on an older minor than the one named: a Drupal 11 site for
+Drupal 12, an 11.4 site for 11.5), settle the workspace
 first as Step 3 describes (a test-bed through `DRUPILOT_WORKSPACE_DIR`) and run the
 resolver again: never freeze a plan under such a site, and never upgrade its core. Then resolve the draft
 plan. Pass `DRUPILOT_TARGET_MAJOR` / `DRUPILOT_PHP_TARGET` only for a value that was
@@ -151,7 +177,7 @@ DRUPILOT_TARGET_MAJOR=<T> DRUPILOT_PHP_TARGET=<X.Y> bash "${CLAUDE_PLUGIN_ROOT}/
   (1.0.0-alpha.5 or earlier): for the list, run
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/scan-removals.sh" --subject "<subject_dir>" --offline --json`
   and read its `core_removals` and `hard_breaks` the same way.
-  - When `.target.preview` is `true` (a pre-release such as Drupal 12), say so
+  - When `.target.preview` is `true` (a pre-release major), say so
     once: the port is a preview on the pre-release core `target.bed_core`, and its
     core removals above are the Drupal T readiness report.
   - Persist the answered values (`prefs_set DRUPILOT_TARGET_MAJOR <T>`,
@@ -201,8 +227,8 @@ keeping the original checkout pristine; for a module already inside a Drupal roo
 resolver internally, so the loose subject is never scaffolded on top of.
 
 `.layout` says why: `in-place` (inside a Drupal root with core installed — when
-`.in_place_ok` is false the site runs an older major than T (`.core_version`): tell the
-developer an in-place port needs the site on Drupal T first, and offer a test-bed by setting
+`.in_place_ok` is false the site runs an older major than T, or an older minor than the one
+named (`.core_version`): tell the developer an in-place port needs the site on it first, and offer a test-bed by setting
 `DRUPILOT_WORKSPACE_DIR` outside the site), `project-no-core` (a module of a Composer project
 checkout whose core is not installed, e.g. a monorepo clone: the test-bed is
 `<parent>/<project>-d<T>`, next to the repository), `repo-subdir` (a sub-directory of a git
@@ -238,7 +264,7 @@ itself) and say so in one line; when it is null, ask.
 Then, AFTER 3a has created Drupal, place the subject (idempotent — detect-and-skip when
 already placed). Pass `--yes` because the workspace tab above already captured consent for
 the relocating `move` (so the script does not re-prompt), and prefix
-`DRUPILOT_TARGET_MAJOR=<T>` when T is not 11, so it resolves the same test-bed:
+`DRUPILOT_TARGET_MAJOR=<T>`, so it resolves the same test-bed:
 
 ```bash
 DRUPILOT_TARGET_MAJOR=<T> bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/place-subject.sh" --subject "<subject_dir>" --yes
@@ -267,7 +293,7 @@ subject directory from Step 2's context and `<ddev_name>` with the DDEV project 
 run it verbatim). Pass `--name` explicitly: without it the project is named after the
 test-bed directory (e.g. `my_module-d11` → `my-module-d11`). A good default is the
 `machine_name` from the resolver plus `-d<T>` (`-d11` for Drupal 11); the script sanitizes
-it to a hostname-safe value. Prefix `DRUPILOT_TARGET_MAJOR=<T>` when T is not 11 (as for
+it to a hostname-safe value. Prefix `DRUPILOT_TARGET_MAJOR=<T>` (as for
 the resolver), and pass no `--php`: the script takes an explicit `DRUPILOT_PHP_TARGET`,
 else the frozen draft plan's `php.final`:
 
@@ -281,7 +307,7 @@ a `{project_dir, project_name, php_version, primary_url, drupal_target}` summary
 This configures the target's DDEV project type (`target_ddev_type`) with `--docroot=web` and
 an explicit `DRUPILOT_PHP_TARGET` (the environment or the root's `.drupilot.json`), else
 the PHP of the frozen plan (`php.final`), else the target's default, starts DDEV, runs `ddev composer create-project drupal/recommended-project:^11`
-(`create` on DDEV < 1.24.2; for a Drupal 12 preview, the plan's pre-release core) when there is
+(`create` on DDEV < 1.24.2; for a pre-release major, the plan's pre-release core) when there is
 no composer.json, ensures `drush:^13` (none where the toolchain cell has no drush), and reads
 the generated `.ddev/config.yaml` rather than assuming hostnames/images. It refuses (exit 1,
 nothing changed) a root whose installed core is an older major than T. It skips if the project is already configured/running.

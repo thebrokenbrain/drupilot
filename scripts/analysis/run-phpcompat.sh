@@ -109,7 +109,7 @@ if [[ -n "$PLAN" ]]; then
   RANGE="$(printf '%s' "$PLAN" | jq -r '.range.constraint // empty')"
   POLY="$(plan_polyfills "$PLAN")"
 else
-  P="$(resolve_php_target)"
+  P="$(resolve_php_target "$SUBJECT_ABS")"
   _b="$(rector_php_bounds "$SUBJECT_ABS" "$P")"; L="${_b%% *}"; U="${_b##* }"
 fi
 if [[ -n "$TV_ARG" ]]; then

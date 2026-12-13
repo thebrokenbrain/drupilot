@@ -71,8 +71,9 @@ The [state reference](../reference/state.md) describes each file.
   is still the one it left, the stage is up to date and does not run again.
   An interrupted port resumes at the stage that did not finish.
 - **Same-major.** A plan with no hop between majors still runs `upgrade`:
-  Rector has no Drupal set there, and applies the PHP floor's sets, the compat
-  pass and the codemods.
+  Rector gets the sets every declared core has the replacements of (see
+  [Updating inside one major](upgrade-paths.md#updating-inside-one-major)), the
+  PHP floor's sets, the compat pass and the codemods.
 
 ## The fixpoint gate
 

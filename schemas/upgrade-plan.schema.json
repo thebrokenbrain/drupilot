@@ -98,7 +98,7 @@
             "required": ["hop", "family", "set", "reason"],
             "additionalProperties": false,
             "properties": {
-              "hop": {"type": "string", "pattern": "^[0-9]+-[0-9]+$"},
+              "hop": {"type": "string", "pattern": "^([0-9]+-[0-9]+|same-major)$"},
               "family": {"type": "string", "pattern": "^Drupal[0-9]+SetList$"},
               "set": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/rector_set"}]},
               "reason": {"enum": ["no-fallback-data", "missing-family", "missing-constant"]}

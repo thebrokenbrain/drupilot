@@ -274,11 +274,11 @@ fi
 
 STATUS="$(printf '%s' "$SUMMARY" | jq -r '.status')"
 if [[ "$AS_JSON" != "1" ]]; then
-  printf '%s' "$SUMMARY" | jq -r '
+  printf '%s' "$SUMMARY" | jq -r --arg p "$(($(subject_target_major "$SUBJECT") - 1))" '
     "drupilot port summary — \(.machine_name // "?") (\(.type // "?"))",
     "  status      : \(.status)\(if .stage != null and .status == "blocked" then " (stage: \(.stage))" else "" end)",
     "  effort      : \(.effort // "n/a")",
-    "  core        : \(.core_version_requirement // "n/a")  ·  Drupal 10: \(.d10_support // "n/a")",
+    "  core        : \(.core_version_requirement // "n/a")  ·  Drupal \($p): \(.d10_support // "n/a")",
     "  files       : \(.files_changed // "n/a") changed  ·  Rector rules: \(.rector_rules | length)  ·  reverted: \(.reverted_rules | length)  ·  manual fixes: \(.manual_fixes | length)",
     "  preservation: \(.preservation.verdict // "n/a")",
     "  patch       : \(.patch.path // "none")",

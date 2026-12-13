@@ -233,8 +233,10 @@ fi
 [[ "$WITH_US" == "1" ]] && add_pkg upgrade_status
 [[ ${#LENIENT[@]} -gt 0 ]] && add_pkg lenient
 if [[ "$WITH_CORE_DEV" == "1" ]]; then
-  _cd="$(core_dev_requirement "$ROOT")"
-  PKG_NAMES+=("${_cd%%:*}"); PKG_RANGES+=("${_cd#*:}")
+  # drupal/core-dev, or the cell's test packages one by one (Drupal 10).
+  for _cd in $(core_dev_requirement "$ROOT"); do
+    PKG_NAMES+=("${_cd%%:*}"); PKG_RANGES+=("${_cd#*:}")
+  done
 fi
 
 # A lock recorded for another cell (toolchain_cell_for gave way to the core's

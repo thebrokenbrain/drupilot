@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-10-04",
+  "as_of": "2026-12-13",
   "versions": {
     "7.4": {
       "released": "2019-11-28",
@@ -106,19 +106,19 @@
       "note": "rector_set null: drupilot assumes no Rector php85 set yet (rector_php_set_arg falls back to php84)."
     },
     "8.6": {
-      "released": null,
-      "planned": "2026-11-19",
-      "active_until": null,
-      "security_until": null,
+      "released": "2026-11-19",
+      "planned": null,
+      "active_until": "2028-12-31",
+      "security_until": "2030-12-31",
       "id": 80600,
       "rector_level": "PHP_86",
       "rector_set": null,
-      "docker_cli_image": null,
+      "docker_cli_image": "php:8.6-cli",
       "ddev_supported": null,
       "drupal_core_floor": null,
-      "src": "https://wiki.php.net/todo/php86 (GA Nov 19 2026) ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php",
+      "src": "https://www.php.net/releases/states.php ; https://www.php.net/releases/index.php?json&version=8.6.0 ; id and rector_level: https://raw.githubusercontent.com/rectorphp/rector-src/2.5.2/src/ValueObject/PhpVersion.php",
       "verified": true,
-      "note": "Unreleased: drupal.org marks it No on 10.4 to 11.3 and Follow issue #3608511 on 11.4 and 12.0."
+      "note": "No Drupal core supports it yet: drupal.org marks it No on 10.4 to 11.3 and Follow issue #3608511 on 11.4 and 12.0; core runs its 11.5.0 and 12.0.0 tests on it as the next major only (NEXT_PHP_MAJOR). Whether DDEV 1.25.4 provides it is not verified."
     }
   }
 }

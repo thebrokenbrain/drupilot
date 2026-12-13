@@ -1,6 +1,6 @@
 # 0019 — rector.php is rendered from the upgrade plan
 
-- **Status:** accepted
+- **Status:** accepted; the Drupal 8 and 9 sets are no longer left out, by [ADR 0034](0034-drupal-12-and-10-targets.md)
 - **Date:** 2026-10-05
 - **Decided by:** the 1.0 working session (R-AUTO-3), during M3 (T-M3-09)
 

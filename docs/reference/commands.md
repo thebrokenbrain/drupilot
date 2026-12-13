@@ -6,14 +6,14 @@ The slash commands of drupilot, from their frontmatter (`commands/*.md`). In a s
 
 ## /drupilot-assess
 
-Run a non-destructive Drupal 9/10 to 11 viability assessment in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
+Run a non-destructive viability assessment of a port to Drupal 10, 11 or 12 in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
 
 - **Arguments:** `[module-or-theme-path]`
 - **Allowed tools:** Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 
 ## /drupilot-clean
 
-Free disk and Docker resources held by a port's Drupal 11 test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
+Free disk and Docker resources held by a port's Drupal test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
 
 - **Arguments:** `[subject-path] [--all [dir]] [--level ddev|vendor|workspace] [--core-cache]`
 - **Allowed tools:** Bash, Read, AskUserQuestion
@@ -50,23 +50,23 @@ Generate a .patch of the port WITHOUT contributing — offline, no push, no reba
 
 ## /drupilot-port
 
-Phase 1 minimal port of a Drupal 9/10 module/theme to Drupal 11 — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on D11 with its original behavior intact, without architectural refactoring.
+Phase 1 minimal port of a module/theme to the target Drupal (10, 11 or 12) — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on a newer Drupal with its original behavior intact, without architectural refactoring.
 
 - **Arguments:** `[module-or-theme-path] [--php X.Y]`
 - **Allowed tools:** Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 
 ## /drupilot-refactor
 
-Phase 2 opt-in full refactor to the modern Drupal 11 way — PHP 8 attributes for plugins, dependency injection, strict types, modern APIs, zero deprecations, PHPStan level 5-6, and clean Drupal+DrupalPractice, with the test suite kept green. Use only when the user explicitly opts into refactoring after a Phase 1 minimal port.
+Phase 2 opt-in full refactor to the modern Drupal way — PHP 8 attributes for plugins, dependency injection, strict types, modern APIs, zero deprecations, PHPStan level 5-6, and clean Drupal+DrupalPractice, with the test suite kept green. Use only when the user explicitly opts into refactoring after a Phase 1 minimal port.
 
 - **Arguments:** `[module-or-theme-path]`
 - **Allowed tools:** Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 
 ## /drupilot-setup
 
-Provision a Drupal 11 DDEV environment for porting a module/theme - start DDEV, install the contrib (+ Selenium) add-ons, install the Composer dev toolchain (drupal-rector, PHPStan + extensions, coder, drush 13, drupal/core-dev for PHPUnit), and write rector.php / phpstan.neon / phpcs.xml.dist / testing web_environment from templates. Idempotent. Use for "/drupilot-setup", "set up the environment", "spin up DDEV for this module".
+Provision a Drupal DDEV environment for the target major (10, 11 or 12) for porting a module/theme - start DDEV, install the contrib (+ Selenium) add-ons, install the Composer dev toolchain (drupal-rector, PHPStan + extensions, coder, drush 13, drupal/core-dev for PHPUnit), and write rector.php / phpstan.neon / phpcs.xml.dist / testing web_environment from templates. Idempotent. Use for "/drupilot-setup", "set up the environment", "spin up DDEV for this module".
 
-- **Arguments:** `[subject-path] [--php X.Y] [--target N]`
+- **Arguments:** `[subject-path] [--php X.Y] [--target N|N.M]`
 - **Allowed tools:** Bash, Read, Skill, Task, AskUserQuestion
 
 ## /drupilot-status
@@ -78,14 +78,14 @@ Read-only status summary for a Drupal port - environment readiness, effective PH
 
 ## /drupilot-test
 
-Discover, adapt to Drupal 11, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 11. Never silences failures.
+Discover, adapt to the target Drupal, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 10, 11 or 12. Never silences failures.
 
 - **Arguments:** `[module-or-theme-path]`
 - **Allowed tools:** Bash, Read, Write, Edit, Glob, Grep, Task, Skill
 
 ## /drupilot
 
-drupilot router and main entry point for porting. Detects the current state of a Drupal module/theme port (environment, cached assessment, phase). When the user asks to PORT/upgrade/modernize a module ('port this module to Drupal 11', 'upgrade this to D11', 'make it work on Drupal 11'), it RUNS the full setup-&gt;assess-&gt;port-&gt;[refactor]-&gt;test flow via the drupal-port-orchestrator — guided with confirmations, or hands-off with the `auto` mode word / DRUPILOT_AUTONOMOUS=true (which writes the local patch and never performs outward-facing contribution). For an exploratory ask or a bare '/drupilot' ('what's next', 'where am I', 'status'), it instead summarizes and recommends the single next step. Use it whenever the user wants to port a module/theme to Drupal 11 or asks what to do next.
+drupilot router and main entry point for porting. Detects the current state of a Drupal module/theme port (environment, cached assessment, phase). When the user asks to PORT/upgrade/modernize a module ('port this module to Drupal 11', 'upgrade this to D12', 'move it from Drupal 9 to 10'), it RUNS the full setup-&gt;assess-&gt;port-&gt;[refactor]-&gt;test flow via the drupal-port-orchestrator — guided with confirmations, or hands-off with the `auto` mode word / DRUPILOT_AUTONOMOUS=true (which writes the local patch and never performs outward-facing contribution). For an exploratory ask or a bare '/drupilot' ('what's next', 'where am I', 'status'), it instead summarizes and recommends the single next step. Use it whenever the user wants to port a module/theme to Drupal 10, 11 or 12 or asks what to do next.
 
 - **Arguments:** `[subject-path | --subject DIR] [full|auto|status|next] [--no-confirm] [--workspace DIR] [--target N] [--json]`
 - **Allowed tools:** Bash, Read, Task, AskUserQuestion

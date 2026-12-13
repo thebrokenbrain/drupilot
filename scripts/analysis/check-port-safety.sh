@@ -113,6 +113,16 @@
 #                      6): dispatch(object $event, ?string $eventName) then
 #                      throws a TypeError (training run module 13, log_entity:
 #                      its login hooks). An error: swap the two arguments.
+#   hook-not-collected A procedural hook ("Implements hook_NAME()") in a file
+#                      core stops reading for hooks from the check's
+#                      removed_in (12.0.0): anything but <module>.module,
+#                      .profile, .install or <theme>.theme, so also the
+#                      <module>.views.inc and .tokens.inc that
+#                      hook_hook_info() used to declare; and hook_hook_info()
+#                      and hook_module_implements_alter(), which nothing
+#                      calls from there. On when the range or the target
+#                      admits that major. An error: the hook would stop
+#                      running silently; move it into the .module file.
 #
 # Diff-aware: when the subject is tracked by git, every finding is attributed —
 # "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -160,7 +170,7 @@ set -euo pipefail
 # shellcheck source=../lib/php-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/php-scan.sh"
 
-ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order"
+ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected"
 SUBJECT=""
 BASE=""
 NO_DIFF=0
@@ -232,9 +242,12 @@ fi
 
 if [[ -z "$CORE_REQ" ]]; then CORE_REQ="$(subject_core_requirement "$SUBJECT_ABS" 2>/dev/null || true)"; fi
 CORE_REQ="$(printf '%s' "$CORE_REQ" | tr -d "\"'")"
-# The declared range reaches below Drupal 11 when it names an 8/9/10 major.
-SPANS_D10=0
-if printf '%s' "$CORE_REQ" | grep_q -E '(^|[^0-9.])(8|9|10)(\.|[^0-9]|$)'; then SPANS_D10=1; fi
+# The declared range reaches below the target major when it names an older one
+# (8, 9 or 10 for Drupal 11).
+TMAJ="$(subject_target_major "$SUBJECT_ABS")"
+SPANS_PREV=0
+_older="8"; _i=9; while [[ "$_i" -lt "$TMAJ" ]]; do _older="$_older|$_i"; _i=$((_i + 1)); done
+if printf '%s' "$CORE_REQ" | grep_q -E "(^|[^0-9.])($_older)(\.|[^0-9]|\$)"; then SPANS_PREV=1; fi
 CORE_FLOOR="$(core_floor_from_requirement "$CORE_REQ")"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/drupilot-portsafety.XXXXXX")"
@@ -347,6 +360,17 @@ if [[ -n "$FUID_FROM" ]]; then
   else _fm="${FUID_FROM%%.*}"; for _m in $(seq "$_fm" "$((_fm + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && FUID_ON=1; done
   fi
 fi
+
+# hook-not-collected (config/port-checks.json): on when the range or the
+# target admits the major whose core reads hooks from the main files only.
+HNC_FROM="$(jq -r '.checks["hook-not-collected"].removed_in // empty' "$CFG")"
+HNC_ON=0
+if [[ "$HNC_FROM" =~ ^([0-9]+) ]]; then
+  _hm="${BASH_REMATCH[1]}"
+  [[ "$TMAJ" -ge "$_hm" ]] && HNC_ON=1
+  if [[ -n "$CORE_REQ" ]]; then for _m in $(seq "$_hm" "$((_hm + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && HNC_ON=1; done; fi
+fi
+HNC_GONE="$(jq -r '(.checks["hook-not-collected"].removed_hooks // {}) | keys | join(" ")' "$CFG")"
 
 # --- Git base (diff-aware attribution) ---------------------------------------
 REPO=""; BASE_REF=""; DIFF_MODE=0
@@ -549,9 +573,9 @@ while IFS= read -r f; do
       if [[ -n "$known" ]]; then
         add_finding override-attribute "$f" "$line" "$(introduced "$f" "$line")" \
           "#[\\Override] on ${cls##*\\}::${mname}() but ${known}, above the declared core floor (${CORE_FLOOR:-unknown}, '${CORE_REQ}'): a compile-time fatal on PHP 8.3+ with the older cores. Remove it while the floor is below that minor." error
-      elif [[ "$SPANS_D10" == "1" ]]; then
+      elif [[ "$SPANS_PREV" == "1" ]]; then
         add_finding override-attribute "$f" "$line" "$(introduced "$f" "$line")" \
-          "#[\\Override] in ${cls##*\\} while core_version_requirement '${CORE_REQ}' still includes Drupal 10: confirm the parent method exists on the LOWEST core you declare (without it PHP 8.3+ fatals at compile time). Phase 1 does not add #[\\Override]."
+          "#[\\Override] in ${cls##*\\} while core_version_requirement '${CORE_REQ}' still includes Drupal $((TMAJ - 1)): confirm the parent method exists on the LOWEST core you declare (without it PHP 8.3+ fatals at compile time). Phase 1 does not add #[\\Override]."
       fi
     done < <(awk -F'\t' '$1 == "OVERRIDE"' "$s")
   fi
@@ -633,6 +657,48 @@ while IFS= read -r f; do
         # FieldUiTestTrait idiom); a module's own literal .../display route
         # is not one (the PR #64 review).
         done < <(grep -n -E "(drupalGet|fromUri|fromUserInput|->visit)[[:space:]]*\(.*(manage/[^/]+(/overview)?|admin/config/people/accounts|\\\$[A-Za-z_][A-Za-z0-9_>-]*[[:space:]]*\.[[:space:]]*['\"]|\"\\\$[A-Za-z_][A-Za-z0-9_>-]*)/display(['\"]|[[:space:]]*\))" "$f" 2>/dev/null | grep -v -E '^[0-9]+:[[:space:]]*(//|\*|#)' || true)
+        ;;
+    esac
+  fi
+
+  if check_on hook-not-collected && [[ "$HNC_ON" == "1" ]]; then
+    _fb="$(basename "$f")"; _read=0
+    case "$_fb" in
+      *.module|*.profile|*.install|*.theme) if [[ -f "$(dirname "$f")/${_fb%.*}.info.yml" || -f "$(dirname "$f")/${_fb%.*}.info" ]]; then _read=1; fi;;
+      theme-settings.php) _read=1;;
+    esac
+    case "/$(rel "$f")" in
+      */src/*|*.api.php|*.drush.inc|*.post_update.php) ;;
+      *)
+        # LINE<TAB>HOOK<TAB>FUNCTION of every function whose doc-comment says
+        # it implements a hook, the install-time hooks left out.
+        while IFS=$'\t' read -r line hook fn; do
+          [[ -n "$line" ]] || continue
+          case " $HNC_GONE " in
+            *" $hook "*)
+              # (A legacy twin of an ordered #[Hook], kept for older cores.)
+              [[ "$(sed -n "$((line > 1 ? line - 1 : 1))p" "$f")" == *LegacyModuleImplementsAlter* ]] && continue
+              how="$(jq -r --arg h "$hook" '.checks["hook-not-collected"].removed_hooks[$h]' "$CFG")"
+              add_finding hook-not-collected "$f" "$line" "$(introduced "$f" "$line")" \
+                "${fn}() implements hook_${hook}(), which Drupal ${HNC_FROM} removed: ${how}."
+              continue;;
+          esac
+          [[ "$_read" == "1" ]] && continue
+          add_finding hook-not-collected "$f" "$line" "$(introduced "$f" "$line")" \
+            "${fn}() implements hook_${hook}() in a file Drupal ${HNC_FROM} and later do not read for hooks (only the extension's .module, .profile, .install or .theme file and the classes of src/Hook): it would stop running with no error. Move it into the .module or .theme file, which every core reads."
+        done < <(awk '
+          /^[[:space:]]*\/\*\*/ { doc = 1; hook = "" }
+          doc && hook == "" && match($0, /Implements hook_[A-Za-z0-9_]+/) { hook = substr($0, RSTART + 16, RLENGTH - 16) }
+          /\*\// { doc = 0; next }
+          doc { next }
+          /^function[[:space:]]+&?[A-Za-z0-9_]+[[:space:]]*\(/ {
+            fn = $0; sub(/^function[[:space:]]+&?/, "", fn); sub(/[[:space:]]*\(.*$/, "", fn)
+            if (hook != "" && hook !~ /^(install|uninstall|schema|install_tasks|install_tasks_alter|update_last_removed|update_dependencies|removed_post_updates)$/ && hook !~ /^(update_(N|[0-9]+)|post_update_.*)$/)
+              printf "%d\t%s\t%s\n", NR, hook, fn
+            hook = ""; next
+          }
+          /^[[:space:]]*$/ || /^#\[/ { next }
+          { hook = "" }' "$f")
         ;;
     esac
   fi
@@ -766,7 +832,7 @@ if check_on config-schema-sequence; then
   SEQ_ON=0
   if [[ "$SEQ_REMOVED" =~ ^([0-9]+) ]]; then
     _sm="${BASH_REMATCH[1]}"
-    _tm="$(resolve_target_major 2>/dev/null || true)"
+    _tm="$TMAJ"
     if [[ "$_tm" =~ ^[0-9]+$ ]] && (( _tm >= _sm )); then SEQ_ON=1; fi
     if [[ -n "$CORE_REQ" ]]; then
       for _m in $(seq "$_sm" "$((_sm + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && SEQ_ON=1; done
@@ -798,7 +864,7 @@ if check_on migrate-dependencies-expand; then
   MDE_ON=0
   if [[ "$MDE_FROM" =~ ^([0-9]+) ]]; then
     _dm="${BASH_REMATCH[1]}"
-    _tm="$(resolve_target_major 2>/dev/null || true)"
+    _tm="$TMAJ"
     if [[ "$_tm" =~ ^[0-9]+$ ]] && (( _tm >= _dm )); then MDE_ON=1; fi
     if [[ -n "$CORE_REQ" ]]; then
       for _m in $(seq "$_dm" "$((_dm + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && MDE_ON=1; done
@@ -829,7 +895,7 @@ if check_on event-dispatch-order; then
   EDO_ON=0
   if [[ "$EDO_REMOVED" =~ ^([0-9]+) ]]; then
     _em="${BASH_REMATCH[1]}"
-    _tm="$(resolve_target_major 2>/dev/null || true)"
+    _tm="$TMAJ"
     if [[ "$_tm" =~ ^[0-9]+$ ]] && (( _tm >= _em )); then EDO_ON=1; fi
     if [[ -n "$CORE_REQ" ]]; then
       for _m in $(seq "$_em" "$((_em + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && EDO_ON=1; done

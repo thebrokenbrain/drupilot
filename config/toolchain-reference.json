@@ -2,6 +2,51 @@
   "_comment": "drupilot KNOWN-GOOD dev-toolchain matrix (the distributed reference lock), one cell per Drupal major family: exact versions installed and verified TOGETHER in a fresh DDEV test-bed (install, the install-toolchain.sh smoke test, run-rector.sh dry-run and apply on real modules, PHPStan and PHPCS). A test-bed uses the cell its installed core major names in config/targets/<major>.json (toolchain_cell); a project lock written by drupilot 0.9 keeps the legacy_v1 set until it is refreshed (install-toolchain.sh --source reference). Only a verified cell is pinned; an unverified one resolves from the config/defaults.json .packages ranges, with a warning. Never edit a version in by hand: only after verifying it the same way (docs/contributing/adr/0001-toolchain-pins.md).",
   "schema_version": 2,
   "cells": {
+    "10": {
+      "status": "verified",
+      "verified": true,
+      "src": "docs/contributing/adr/0034-drupal-12-and-10-targets.md",
+      "verified_on": {
+        "date": "2026-12-13",
+        "core": "10.6.23",
+        "php": [
+          "8.3"
+        ],
+        "ddev": "1.25.4"
+      },
+      "verified_with": [],
+      "toolchain": {
+        "palantirnet/drupal-rector": "1.3.1",
+        "rector/rector": "2.9.4",
+        "phpstan/phpstan": "2.4.0",
+        "phpstan/extension-installer": "1.4.4",
+        "mglaman/phpstan-drupal": "2.5.0",
+        "phpstan/phpstan-deprecation-rules": "2.0.7",
+        "drupal/coder": "9.0.1",
+        "drush/drush": "13.8.1",
+        "drupal/upgrade_status": "5.1.0"
+      },
+      "test_packages": {
+        "behat/mink": "^1.11",
+        "behat/mink-browserkit-driver": "^2.2",
+        "colinodell/psr-testlogger": "^1.2",
+        "composer/composer": "^2.8.1",
+        "lullabot/mink-selenium2-driver": "^1.7",
+        "lullabot/php-webdriver": "^2.0.4",
+        "mikey179/vfsstream": "^1.6.11",
+        "phpspec/prophecy-phpunit": "^2",
+        "phpunit/phpunit": "^9.6.34",
+        "symfony/browser-kit": "^6.4",
+        "symfony/css-selector": "^6.4",
+        "symfony/dom-crawler": "^6.4.40",
+        "symfony/error-handler": "^6.4",
+        "symfony/lock": "^6.4",
+        "symfony/phpunit-bridge": "^6.4",
+        "symfony/var-dumper": "^6.4",
+        "phpstan/phpstan-phpunit": "^2.0"
+      },
+      "note": "drupal/core-dev 10 requires PHPStan 1 and Coder 8, which drupal-rector 1.x excludes: the bed requires its test packages one by one instead (test_packages, from drupal/core-dev 10.6.23), next to the same toolchain as a Drupal 11.5 bed."
+    },
     "11": {
       "status": "verified",
       "verified": true,
@@ -31,13 +76,39 @@
         "drupal/upgrade_status": "4.3.10"
       }
     },
+    "11.5": {
+      "status": "verified",
+      "verified": true,
+      "src": "docs/contributing/adr/0034-drupal-12-and-10-targets.md",
+      "verified_on": {
+        "date": "2026-12-13",
+        "core": "11.5.0",
+        "php": [
+          "8.3"
+        ],
+        "ddev": "1.25.4"
+      },
+      "verified_with": [],
+      "toolchain": {
+        "palantirnet/drupal-rector": "1.3.1",
+        "rector/rector": "2.9.4",
+        "phpstan/phpstan": "2.4.0",
+        "phpstan/extension-installer": "1.4.4",
+        "mglaman/phpstan-drupal": "2.5.0",
+        "phpstan/phpstan-deprecation-rules": "2.0.7",
+        "drupal/coder": "9.0.1",
+        "drush/drush": "13.8.1",
+        "drupal/upgrade_status": "5.1.0"
+      },
+      "note": "From Drupal 11.5 on: drupal/core-dev 11.5 requires Coder 9. Beds on 11.4 and earlier keep cell 11 (Coder 8)."
+    },
     "12": {
       "status": "verified",
       "verified": true,
       "src": "docs/contributing/adr/0004-d12-bed.md (spike AR-42; re-verified on 12.0.0-beta2, T-M6-02)",
       "verified_on": {
-        "date": "2026-10-18",
-        "core": "12.0.0-beta2",
+        "date": "2026-12-13",
+        "core": "12.0.0",
         "php": [
           "8.5"
         ],
@@ -49,15 +120,15 @@
         "drupal/autologout 8.x-1.4 (2895b8c1c26d1b9604c87fbc01990866c588ba32; on 12.0.0-beta1)"
       ],
       "toolchain": {
-        "palantirnet/drupal-rector": "1.1.3",
-        "rector/rector": "2.6.1",
-        "phpstan/phpstan": "2.2.16",
-        "phpstan/extension-installer": "1.4.3",
-        "mglaman/phpstan-drupal": "2.2.2",
-        "phpstan/phpstan-deprecation-rules": "2.0.5",
+        "palantirnet/drupal-rector": "1.3.1",
+        "rector/rector": "2.9.4",
+        "phpstan/phpstan": "2.4.0",
+        "phpstan/extension-installer": "1.4.4",
+        "mglaman/phpstan-drupal": "2.5.0",
+        "phpstan/phpstan-deprecation-rules": "2.0.7",
         "drupal/coder": "9.0.1",
         "drush/drush": null,
-        "drupal/upgrade_status": "5.0.0-alpha3"
+        "drupal/upgrade_status": "5.1.0"
       },
       "note": "No drush release installs on Drupal 12 (drush 13 needs guzzle ^7; drush 14 is only a dev branch): the bed requires no drush, and Upgrade Status, which analyses through drush, is skipped. drupilot installs no site on a bed (kernel and functional tests install their own); the lab installed one with core's install_drupal() and enabled extensions with vendor/bin/dr ex:install. drupal/core is installed from source: its dist export-ignores tests. Composer refuses coder 8.3.31 and phpstan 2.2.2 next to drupal/core-dev 12 (coder ^9.0, phpstan ^2.2.14).",
       "core_install": "source"

@@ -32,7 +32,7 @@ checks every PHP of the window, and records deterministic findings. A Drupal
 
 ## Guides
 
-- [Drupal 12 preview](guides/d12-preview.md) — experimental: port to Drupal 12's newest pre-release.
+- [Drupal 12](guides/drupal-12.md) — what is different about a port to Drupal 12.
 
 ## Reference
 

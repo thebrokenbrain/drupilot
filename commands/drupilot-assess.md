@@ -1,12 +1,19 @@
 ---
-description: Run a non-destructive Drupal 9/10 to 11 viability assessment in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
+description: Run a non-destructive viability assessment of a port to Drupal 10, 11 or 12 in the Drupal test-bed (assess.sh computes an S/M/L/XL verdict from the Rector --dry-run, PHPStan and PHPCS findings into assess.json and a viability-report.md), then narrate it and write a phased porting plan. Use when the user wants to know how hard a module/theme is to port before touching any code.
 argument-hint: "[module-or-theme-path]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
-# /drupilot-assess — Drupal 11 viability assessment (read-only)
+# /drupilot-assess — Drupal viability assessment (read-only)
 
-You are assessing how hard it is to port a Drupal 9/10 module or theme to Drupal 11.
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+You are assessing how hard it is to port a module or theme to the target Drupal (10, 11 or 12).
 This command performs **only static, non-destructive analysis**: it never writes to
 the subject's source files. `scripts/analysis/assess.sh` computes the effort
 verdict (S/M/L/XL) deterministically into `assess.json`, renders
@@ -69,10 +76,10 @@ For a contrib project hosted on drupal.org, check the issue queue before spendin
 effort, so the developer can build on existing work instead of duplicating it:
 
 ```bash
-!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/find-upstream-issue.sh" --project "<machine_name>"
+!bash "${CLAUDE_PLUGIN_ROOT}/scripts/contrib/find-upstream-issue.sh" --project "<machine_name>" --subject "<subject-path>"
 ```
 
-It surfaces open issues that look like a Drupal 11 effort (best-effort title scan)
+It surfaces open issues that look like an effort for the target major (best-effort title scan)
 and always prints the pre-filtered issue-queue URL. If it finds a likely match,
 present a tab with **AskUserQuestion** (header "Existing work"): **Base on the
 existing issue/MR** (open the URL, adopt its branch/patch as the starting point) ·

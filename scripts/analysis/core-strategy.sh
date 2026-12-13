@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # =============================================================================
 # drupilot — scripts/analysis/core-strategy.sh
-# Recommend the Drupal core compatibility target for a module/theme port:
-# whether to declare `core_version_requirement: ^11` (Drupal 11 only) or
-# `^10 || ^11` (keep Drupal 10), the composer `drupal/core` constraint, the
+# Recommend the Drupal core compatibility target for a module/theme port to the
+# target major T (subject_target_major): whether to declare
+# `core_version_requirement: ^11` (T only) or `^10 || ^11` (keep the previous
+# major; the ranges are config/targets/<T>.json default_ranges), the composer `drupal/core` constraint, the
 # composer `require.php` that choice implies, and the SemVer version bump it
 # warrants — with a human-readable rationale.
 #
@@ -69,6 +70,8 @@ case "$PHASE" in
 esac
 
 have_cmd jq || die "jq is required for core-strategy.sh." 1
+TMAJ="$(subject_target_major "$SUBJECT_ABS")"
+PMAJ=$((TMAJ - 1))
 
 if ! is_drupal_extension_dir "$SUBJECT_ABS"; then
   log_warn "No *.info.yml in '$SUBJECT_ABS' — treating current core_version_requirement as unknown."
@@ -89,7 +92,7 @@ if [[ "$(lc "$FLOOR_STRATEGY")" == "detect" && -z "${DRUPILOT_DETECTED_PHP_FLOOR
 fi
 
 # --- Compute the recommendation (JSON on stdout from the helper) -----------
-JSON="$(recommend_core_target "$SUBJECT_ABS" "$PHASE" "$BC_OVERRIDE")"
+JSON="$(recommend_core_target "$SUBJECT_ABS" "$PHASE" "$BC_OVERRIDE" "$TMAJ")"
 # The floor of the recommended range (ADR 0029): a function every core of it
 # provides through a polyfill does not raise the floor, as in the upgrade
 # plan. When that lowers the floor this script detected, recompute once (a
@@ -100,7 +103,7 @@ if [[ -n "${DF:-}" && "${DF_SIGNALS:-0}" != "0" && -r "${DETECT_SCRIPT:-}" ]]; t
     DF2="$(bash "$DETECT_SCRIPT" --subject "$SUBJECT_ABS" --range "$REC_REQ" --json 2>/dev/null | jq -r '.floor // empty' 2>/dev/null || true)"
     if [[ -n "$DF2" && "$DF2" != "$DF" ]]; then
       export DRUPILOT_DETECTED_PHP_FLOOR="$DF2"
-      JSON="$(recommend_core_target "$SUBJECT_ABS" "$PHASE" "$BC_OVERRIDE")"
+      JSON="$(recommend_core_target "$SUBJECT_ABS" "$PHASE" "$BC_OVERRIDE" "$TMAJ")"
     fi
   fi
 fi
@@ -122,7 +125,7 @@ if [[ "$JSON_ONLY" -eq 0 ]]; then
   # would hide the all-important `false` as "-".
   TCOMPAT="$(printf '%s' "$JSON" | jq -r '.php_floor_target_compatible | if . == null then "- (no constructs scanned)" elif . then "yes" else "NO — uses constructs newer than the target" end')"
   log_plain "  Compatible with PHP target       : $TCOMPAT"
-  log_plain "  Drupal 10 support                : $(get '.d10_support')"
+  log_plain "  Drupal $PMAJ support                : $(get '.d10_support')"
   log_plain "  Core legs to verify              : $(printf '%s' "$JSON" | jq -r '(.verify_cores // []) | if length == 0 then "-" else join(", ") end')"
   log_plain "  Version bump (SemVer)            : $(get '.version_bump')"
 

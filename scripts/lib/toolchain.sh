@@ -183,9 +183,8 @@ rector_floor_tokens() {
 
 # rector_sets_block PLAN -> rector.php v5's {{RECTOR_SETS}}: one quoted,
 # comma-ended constant name per line (  'DrupalRector\\Set\\Drupal10SetList::DRUPAL_100',)
-# for the plan's rector.drupal_sets then rector.breaking_sets, in order. The
-# Drupal 8 and 9 families stay out until the D8/D9 hops are proven (T-M9-03,
-# ADR 0019): 0.9 never ran them. When the plan enables rector.tests_pass, its
+# for the plan's rector.drupal_sets then rector.breaking_sets, in order, from
+# the Drupal 8 family on (ADR 0034). When the plan enables rector.tests_pass, its
 # PHPUnit sets (Rector\PHPUnit\Set\PHPUnitSetList::..., ADR 0032) come first, on
 # one line that adds them only when the first Drupal set resolves: Rector runs
 # a node's rules in the order they were registered, so its annotation rules
@@ -197,7 +196,7 @@ rector_floor_tokens() {
 rector_sets_block() {
   printf '%s' "${1:-}" | jq -r '([(.rector.drupal_sets // [])[], (.rector.breaking_sets // [])[]]
       | map(select(test("^Drupal[0-9]+SetList::DRUPAL_[0-9]+(_BREAKING)?$")
-                   and ((capture("^Drupal(?<n>[0-9]+)SetList").n | tonumber) >= 10)))) as $d
+                   and ((capture("^Drupal(?<n>[0-9]+)SetList").n | tonumber) >= 8)))) as $d
     | (if (.rector.tests_pass // null | type) == "object" and .rector.tests_pass.enabled == true and ($d | length) > 0
        then [(.rector.tests_pass.sets // [])[] | select(type == "string" and test("^Rector\\\\PHPUnit\\\\Set\\\\PHPUnitSetList::[A-Z_]+$"))
              | "\u0027" + (split("\\") | join("\\\\")) + "\u0027"]
@@ -246,8 +245,24 @@ rector_skip_block() {
 # drupal-rector's own default wraps every change newer than its minimum in a
 # DeprecationHelper call such a core cannot load (lab L-1.0-D9); nothing for
 # a plan without rector.bc, so drupal-rector keeps its default, as in 0.9.
+# Before either, when the plan runs a Drupal 8 or 9 family, a wrapper that
+# turns off the "TODO: Drupal Rector Notice" comments their rules leave in the
+# code (AddCommentService; ADR 0034).
 rector_bc_block() {
   local min en
+  if printf '%s' "${1:-}" | jq -e 'any((.rector.drupal_sets // [])[]; test("^Drupal[89]SetList::"))' > /dev/null 2>&1; then
+    cat <<'EOF'
+
+// The Drupal 8 and 9 rules would leave "TODO: Drupal Rector Notice" comments
+// in the code: drupilot reviews the diff instead.
+$drupilotConfig = static function (RectorConfig $rectorConfig) use ($drupilotConfig): void {
+  $drupilotConfig($rectorConfig);
+  if (class_exists(\DrupalRector\Services\AddCommentService::class)) {
+    $rectorConfig->singleton(\DrupalRector\Services\AddCommentService::class, static fn () => new \DrupalRector\Services\AddCommentService(false));
+  }
+};
+EOF
+  fi
   en="$(printf '%s' "${1:-}" | jq -r '.rector.bc.enabled | if type == "boolean" then tostring else empty end' 2> /dev/null || true)"
   min="$(printf '%s' "${1:-}" | jq -r 'select(.rector.bc.enabled == true) | .rector.bc.min_core // empty' 2> /dev/null || true)"
   if [[ "$en" == "false" ]]; then
@@ -624,11 +639,16 @@ phpstan_extension_config_problem() {
 #   11.x-dev      -> drupal/core-dev:11.x-dev   (dev branch: exact)
 #   unknown       -> drupal/core-dev:<resolve_drupal_target> (e.g. ^11)
 # The package name comes from config .packages.core_dev (default drupal/core-dev).
+# On a core whose toolchain cell lists test_packages (cell 10: drupal/core-dev
+# 10 requires PHPStan 1 and Coder 8, which drupal-rector 1.x excludes), those
+# requirements instead, space-separated: `composer require --dev` takes either.
 core_dev_requirement() {
-  local r="${1:-$(find_drupal_root 2>/dev/null || true)}" v pkg
+  local r="${1:-$(find_drupal_root 2>/dev/null || true)}" v pkg tp
   pkg="$(config_json '.packages.core_dev' 'drupal/core-dev')"
   pkg="${pkg%%:*}"; [[ -n "$pkg" ]] || pkg="drupal/core-dev"
   v="$(drupal_core_version "$r")"
+  tp="$(toolchain_test_packages "$(target_toolchain_cell "${v:-$(resolve_target_major)}")")"
+  if [[ -n "$tp" ]]; then printf '%s' "$tp"; return 0; fi
   if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     printf '%s:~%s' "$pkg" "$v"
   elif [[ -n "$v" ]]; then
@@ -636,6 +656,16 @@ core_dev_requirement() {
   else
     printf '%s:%s' "$pkg" "$(resolve_drupal_target)"
   fi
+  return 0
+}
+
+# toolchain_test_packages CELL -> the cell's test_packages as Composer
+# requirements on one line ("phpunit/phpunit:^9.6.34 behat/mink:^1.11 ..."),
+# nothing for a cell whose beds require drupal/core-dev.
+toolchain_test_packages() {
+  local f; f="$(toolchain_reference_file)"
+  [[ -n "${1:-}" && -r "$f" ]] && have_cmd jq || return 0
+  jq -r --arg c "$1" '(.cells[$c].test_packages // {}) | to_entries | map("\(.key):\(.value)") | join(" ")' "$f" 2> /dev/null || true
   return 0
 }
 
@@ -688,15 +718,13 @@ toolchain_lock_cell() {
 # cell its lock records (toolchain_lock_cell: a 0.9 lock keeps 0.9's set,
 # legacy_v1, until it is refreshed); else, and always with a second argument
 # (a refresh), the cell config/targets/<major>.json names for the installed
-# core's major; else "11". A lock's answer that no longer fits the installed
+# core's minor (target_toolchain_cell: 11.5 for 11.5 and later, 11 below);
+# else "11". A lock's answer that no longer fits the installed
 # core's cell (the root was rebuilt on another major) gives way to the core's.
 # Reads the lock without creating drupilot's data dir.
 toolchain_cell_for() {
-  local r="${1:-}" c="" major core_cell=""
-  if [[ -n "$r" ]]; then
-    major="$(drupal_core_version "$r" | sed -n 's/^v\{0,1\}\([0-9][0-9]*\)\..*/\1/p')"
-    [[ -n "$major" ]] && core_cell="$(target_get "$major" .toolchain_cell)"
-  fi
+  local r="${1:-}" c="" core_cell=""
+  if [[ -n "$r" ]]; then core_cell="$(target_toolchain_cell "$(drupal_core_version "$r")")"; fi
   if [[ -n "$r" && -z "${2:-}" ]]; then
     c="$(toolchain_lock_cell "$r")"
     # legacy_v1 is 0.9's Drupal 11 set.

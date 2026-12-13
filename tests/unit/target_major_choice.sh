@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The TARGET_MAJOR tab (T-M3-15, D30): choice.sh pre-answers it from
-# DRUPILOT_CHOICE_TARGET_MAJOR (11 or 12; anything else is ignored with a
+# DRUPILOT_CHOICE_TARGET_MAJOR (10, 11 or 12; anything else is ignored with a
 # warning and the tab is asked), and a draft plan can be frozen under a loose
 # subject's future test-bed root that does not exist yet (ADR 0018, item 7),
 # where plan_get then reads it.
@@ -17,9 +17,9 @@ t_run env DRUPILOT_CHOICE_TARGET_MAJOR=12 "$T_SH" "$CH" --key TARGET_MAJOR --sub
 assert_eq "a pre-answered 12" "$T_RC|$(jq -c '[.value, .valid, .header, .persist]' "$T_OUT")" '0|["12",true,"Target major",[{"key":"DRUPILOT_TARGET_MAJOR","value":"12"}]]'
 t_run env DRUPILOT_CHOICE_TARGET_MAJOR=13 "$T_SH" "$CH" --key TARGET_MAJOR --subject "$T_TMP/legacy_widgets" --json
 assert_eq "13 is not an option: asked" "$T_RC|$(jq -c '[.value, .valid]' "$T_OUT")" '0|[null,false]'
-assert_match "  with a warning" "$(t_err)" "allowed: 11, 12"
+assert_match "  with a warning" "$(t_err)" "allowed: 12, 11, 10"
 t_run "$T_SH" "$CH" --key TARGET_MAJOR --subject "$T_TMP/legacy_widgets" --json
-assert_eq "not pre-answered: asked, default 11" "$(jq -c '[.value, .default]' "$T_OUT")" '[null,"11"]'
+assert_eq "not pre-answered: asked, default 12" "$(jq -c '[.value, .default]' "$T_OUT")" '[null,"12"]'
 
 FUT="$T_TMP/legacy_widgets-d11"
 t_run "$T_SH" "$T_REPO/scripts/analysis/upgrade-path.sh" --subject "$T_TMP/legacy_widgets" --root "$FUT" --freeze --json

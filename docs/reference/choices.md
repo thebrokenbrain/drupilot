@@ -12,7 +12,7 @@ The forks drupilot asks about as tabs, from `config/choices.json`. The recommend
 - **Default:** `no`
 - **Pre-answer:** `DRUPILOT_CHOICE_ALLOW_PRERELEASE`
 
-Asked only when the target major resolves to a pre-release (Drupal 12 until its stable release) and DRUPILOT_ALLOW_PRERELEASE is not true; never in an autonomous run, where the pre-release refusal stops it with nothing written. 'yes' plans the port to the pre-release as a preview, 'no' ports to Drupal 11. A 'yes' is persisted (DRUPILOT_ALLOW_PRERELEASE=true) once the draft upgrade plan resolves.
+Asked only when the target major resolves to a pre-release (a major with no stable release yet) and DRUPILOT_ALLOW_PRERELEASE is not true; never in an autonomous run, where the pre-release refusal stops it with nothing written. 'yes' plans the port to the pre-release as a preview, 'no' ports to the newest supported major. A 'yes' is persisted (DRUPILOT_ALLOW_PRERELEASE=true) once the draft upgrade plan resolves.
 
 ## ATTRIBUTE_FLOOR
 
@@ -76,7 +76,7 @@ What to do with a hand-edited rector.php / phpstan.neon / phpcs.xml.dist that di
 - **Default:** `fix`
 - **Pre-answer:** `DRUPILOT_CHOICE_D10_CHECK`
 
-Asked only when the core matrix finds a Drupal 10 incompatibility.
+Asked only when the core matrix finds an incompatibility on a core of the range; for a target other than 11, d11-only means ^T only (persisted as target-only).
 
 ## DIGESTS_RULES
 
@@ -243,9 +243,9 @@ The push is the point of no return and stays a human decision in semi mode. DRUP
 
 - **Tab:** Target major
 - **Command:** `/drupilot-setup`
-- **Options:** `11`, `12`
-- **Default:** `11`
+- **Options:** `12`, `11`, `10`
+- **Default:** `12`
 - **Pre-answer:** `DRUPILOT_CHOICE_TARGET_MAJOR`
 - **Remembered as:** `DRUPILOT_TARGET_MAJOR`
 
-12 is a pre-release: it is offered only with DRUPILOT_ALLOW_PRERELEASE=true and ports to it as a preview. A --target N argument wins; the answer is persisted only after the draft upgrade plan resolves.
+Asked when nothing names the target: no --target N, no major in the request, no setting; never in an autonomous run, which takes the default: 12, or 11 for a module in a Drupal 11 site (default_target_major). For a module already on Drupal 11, 11 is the update to the newest 11.x. suggest_target_major names the recommended one. 10 is end of life. The answer is persisted only after the draft upgrade plan resolves.

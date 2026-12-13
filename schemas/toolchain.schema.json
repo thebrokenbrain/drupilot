@@ -13,7 +13,7 @@
     "schema_version": {"const": 2},
     "cells": {
       "type": "object",
-      "propertyNames": {"type": "string", "pattern": "^[0-9]+$|^d7-pre$"},
+      "propertyNames": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$|^d7-pre$"},
       "additionalProperties": {"$ref": "#/$defs/cell"}
     },
     "phpcompat": {"$ref": "#/$defs/cell"},
@@ -71,6 +71,7 @@
         },
         "verified_with": {"type": "array", "items": {"type": "string"}},
         "toolchain": {"$ref": "#/$defs/pins"},
+        "test_packages": {"description": "{composer package: requirement}: what a test-bed of this cell requires instead of drupal/core-dev, when that metapackage excludes the pinned toolchain (drupal/core-dev 10 requires PHPStan 1 and Coder 8). A requirement is one word.", "type": "object", "propertyNames": {"$ref": "#/$defs/package"}, "additionalProperties": {"type": "string", "pattern": "^[^ ]+$"}},
         "core_install": {"description": "How a test-bed of this cell installs drupal/core: source when the dist leaves out the core tests (Drupal 12's core/.gitattributes export-ignores tests; ADR 0004). Absent: Composer's default (dist).", "enum": ["dist", "source"]},
         "note": {"type": "string"}
       }

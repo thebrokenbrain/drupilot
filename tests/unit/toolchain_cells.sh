@@ -5,7 +5,8 @@
 # (tests/fixtures/migration-0.9) reproduces 0.9.1's own dry-run specs and
 # prints the refresh notice; --source reference moves to cell 11; a root
 # without a lock gets cell 11's pins; a Drupal 12 root gets cell 12's pins
-# (verified on 12.0.0-beta2, ADR 0004), and a cell that is not verified (a copy
+# (verified on 12.0.0, ADR 0034), a Drupal 11.5 root its own cell, a Drupal 10
+# root cell 10 with its test packages in place of drupal/core-dev, and a cell that is not verified (a copy
 # of the data with cell 12 unverified) warns and resolves from the ranges
 # (exit 0); a lock that
 # records its cell is read as that cell; a lock 1.0 created (schema 1) is
@@ -58,8 +59,19 @@ assert_eq "Drupal 12: exit 0 (T-M2-10 done-when)" "$(cat "$T_TMP/rc")" "0"
 assert_eq "Drupal 12 is cell 12" "$(printf '%s' "$out" | jq -r .cell)" "12"
 assert_eq "... verified (ADR 0004): pinned, no drush among the pins" \
   "$(printf '%s' "$out" | jq -r '[.packages[] | select(.source == "reference") | .spec] | sort | join(" ")')" \
-  "drupal/coder:9.0.1 mglaman/phpstan-drupal:2.2.2 palantirnet/drupal-rector:1.1.3 phpstan/extension-installer:1.4.3 phpstan/phpstan-deprecation-rules:2.0.5 phpstan/phpstan:2.2.16 rector/rector:2.6.1"
+  "drupal/coder:9.0.1 mglaman/phpstan-drupal:2.5.0 palantirnet/drupal-rector:1.3.1 phpstan/extension-installer:1.4.4 phpstan/phpstan-deprecation-rules:2.0.7 phpstan/phpstan:2.4.0 rector/rector:2.9.4"
 assert_no_stdout "... and no unverified-cell warning" grep 'has no verified set yet' "$T_TMP/err"
+
+# The other cells of ADR 0034: one for a core minor (11.5), one for Drupal 10.
+M5="$T_TMP/d115"; mkroot "$M5" 11.5.0
+out="$(dry "$M5" --source reference)"
+assert_eq "Drupal 11.5 is cell 11.5, not 11" "$(printf '%s' "$out" | jq -c '[.cell, (.packages[] | select(.name == "rector/rector") | .spec)]')" \
+  "[\"11.5\",\"rector/rector:$(jq -r '.cells["11.5"].toolchain["rector/rector"]' "$T_REPO/config/toolchain-reference.json")\"]"
+X="$T_TMP/d10"; mkroot "$X" 10.6.23
+out="$(dry "$X" --source reference)"
+assert_eq "Drupal 10 is cell 10" "$(printf '%s' "$out" | jq -r .cell)" "10"
+assert_eq "... whose test packages replace drupal/core-dev" \
+  "$(printf '%s' "$out" | jq -r '[.packages[].name] | [index("drupal/core-dev") == null, index("phpunit/phpunit") != null] | join(" ")')" "true true"
 # A cell that is not verified: a copy of the plugin whose cell 12 is not.
 UP="$T_TMP/plugin"; mkdir -p "$UP"; cp -R "$T_REPO/scripts" "$T_REPO/config" "$T_REPO/templates" "$UP/"
 jq '.cells["12"].verified = false | .cells["12"].status = "provisional"' "$T_REPO/config/toolchain-reference.json" > "$UP/config/toolchain-reference.json"
@@ -134,5 +146,5 @@ pf="$(cd "$B" && CLAUDE_PLUGIN_ROOT="$T_REPO" "$T_SH" "$T_REPO/scripts/env/prefl
 assert_eq "preflight on a Drupal 12 root: the twig-set combination is found" \
   "$(printf '%s' "$pf" | jq -r '[.toolchain.known_broken[]?.symptom] | join(" / ")')" "[ERROR] Could not detect twig set."
 assert_eq "... and the installed set does not match cell 12's known-good one" "$(printf '%s' "$pf" | jq -c '[.toolchain.known_good, .toolchain.match]')" \
-  '[{"palantirnet/drupal-rector":"1.1.3","rector/rector":"2.6.1","phpstan/phpstan":"2.2.16"},false]'
+  '[{"palantirnet/drupal-rector":"1.3.1","rector/rector":"2.9.4","phpstan/phpstan":"2.4.0"},false]'
 t_done

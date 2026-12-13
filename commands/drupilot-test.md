@@ -1,13 +1,20 @@
 ---
-description: Discover, adapt to Drupal 11, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 11. Never silences failures.
+description: Discover, adapt to the target Drupal, and run the full PHPUnit suite (Unit, Kernel, Functional, FunctionalJavascript) inside DDEV with Selenium, iterating until green, and report coverage. Use when the user wants the module/theme test suite passing on Drupal 10, 11 or 12. Never silences failures.
 argument-hint: "[module-or-theme-path]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill
 ---
 
-# /drupilot-test — adapt and run the test suite on Drupal 11
+# /drupilot-test — adapt and run the test suite on the target Drupal
 
-Goal: every applicable existing test passes on Drupal 11. Discover the tests,
-adapt them to D11 (namespaces, deprecated test APIs, traits, PHPUnit 10/11), run
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+Goal: every applicable existing test passes on the target Drupal. Discover the tests,
+adapt them to it (namespaces, deprecated test APIs, traits, PHPUnit 9.6 on Drupal 10, 11 on 11, 12 on 12), run
 all four groups inside DDEV (with Selenium for the JavaScript group), and iterate
 until the suite is green. In Phase 2 also add missing tests for maximum coverage.
 
@@ -61,12 +68,12 @@ Then delegate the iterate-to-green loop to the **drupal-test-engineer** subagent
 (via the Task tool, in the foreground: wait for its result). It is the specialist in PHPUnit / DDEV / Selenium and owns
 the adapt-run-fix cycle.
 
-## Step 3 — Adapt the tests to Drupal 11
+## Step 3 — Adapt the tests to the target Drupal
 
-Before running, adapt the discovered tests for D11 (the skill lists the specifics):
+Before running, adapt the discovered tests for the target (the skill lists the specifics):
 
 - Update namespaces and base classes that moved or were deprecated.
-- Replace deprecated test APIs / traits with their D11 equivalents.
+- Replace deprecated test APIs / traits with their current equivalents.
 - Align with PHPUnit 10/11 (data providers, attributes vs annotations, setUp
   signatures, deprecated assertions).
 - For FunctionalJavascript, ensure the Mink/WebDriver wiring matches the

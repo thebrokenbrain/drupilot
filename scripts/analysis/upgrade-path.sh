@@ -25,8 +25,10 @@
 # Vocabulary (AR-01):
 #   S              source era: the oldest Drupal major whose APIs the code
 #                  still uses (scripts/analysis/detect-source.sh, ADR 0016)
-#   T              target major (11 or 12; data-driven). S = T is a PHP-only
-#                  move
+#   T              target major (10, 11 or 12; data-driven). S = T brings a
+#                  module up to the newest minor of the major it is on (11.4
+#                  to 11.5): no hop, and the Rector sets every declared core
+#                  has the replacements of (rector_sets_for_plan)
 #   C = [F, T.x]   declared range: core_version_requirement; F is the lowest
 #                  core minor kept
 #   strategy       auto | target-only | keep-previous | widest | explicit (the
@@ -64,7 +66,12 @@
 #   --phase P        draft (default: static signals, before a test-bed) or
 #                    final (also the analyzer signal: --phpstan).
 #   --target N       T (default DRUPILOT_TARGET_MAJOR, else the major an
-#                    explicit DRUPILOT_DRUPAL_TARGET names, else 11; X12).
+#                    explicit DRUPILOT_DRUPAL_TARGET names, else the one
+#                    default_target_major gives: 12, or the supported major the
+#                    root already runs; X12, ADR 0034). N.M (11.5) is T = N
+#                    when M is a released minor of it: the test-bed runs the
+#                    newest minor, and resolve-workspace.sh --target N.M keeps
+#                    the port off a site on an older one.
 #   --php X.Y        P (default as above).
 #   --strategy S     The compat strategy (default
 #                    DRUPILOT_CORE_TARGET_STRATEGY, auto).
@@ -203,6 +210,8 @@ elif [[ -z "${DRUPILOT_PROJECT_DIR:-}" ]]; then
   export DRUPILOT_PROJECT_DIR="$SUBJECT_ABS"
 fi
 [[ -n "$TARGET" ]] || TARGET="$(resolve_target_major)"
+TARGET_MINOR=""
+if [[ "$TARGET" =~ ^([1-9][0-9]*)\.[0-9]+$ ]]; then TARGET_MINOR="$TARGET"; TARGET="${BASH_REMATCH[1]}"; fi
 [[ "$TARGET" =~ ^[1-9][0-9]*$ ]] || die "Invalid target major '$TARGET' (expected an integer such as 11)." 1
 # Whether P was asked for (--php or a DRUPILOT_PHP_TARGET setting), or is the
 # target's data default: a frozen plan keeps its own P over a data default.
@@ -396,6 +405,9 @@ EVIDENCE_HASH="$(printf '%s' "$SRC" | jq -S -c . | json_hash)"
 [[ -n "$EVIDENCE_HASH" ]] || die "upgrade-path.sh needs sha256sum or shasum." 1
 
 # --- target -------------------------------------------------------------------
+if [[ -n "$TARGET_MINOR" ]] && ! target_minors "$TARGET" | grep_q -x -F "$TARGET_MINOR"; then
+  refuse "[$(_plan_issue invalid-target "Drupal $TARGET_MINOR is not a released minor drupilot has data for")]"
+fi
 TB_RC=0; TB="$(plan_target_block "$TARGET" "$ALLOW" "$LOCK_CORE")" || TB_RC=$?
 [[ "$TB_RC" == "0" ]] || refuse "[$TB]"
 # ... and so does the toolchain cell it was planned with (what the setup
@@ -465,7 +477,8 @@ PHP_BLOCK="$(plan_php_block "$L" "$PHP" "$SPANS")" || die "The PHP floor $L is n
 HOP_S="$S"
 [[ "$TRACK" != "standard" || "$S" -ge 8 ]] || HOP_S=8
 HOPS_RC=0; HOPS="$(plan_hops "$HOP_S" "$TARGET")" || HOPS_RC=$?
-[[ "$HOPS_RC" == "0" || "$S" -gt "$TARGET" ]] || die "No upgrade path from Drupal $S to Drupal $TARGET in paths/graph.json." 1
+[[ "$HOPS_RC" == "0" || "$S" -gt "$TARGET" ]] \
+  || refuse "[$(_plan_issue invalid-target "drupilot has no upgrade path from Drupal $S to Drupal $TARGET")]"
 SETS="$(rector_sets_for_plan "$HOPS" "$F" "$BED" "$ROOT")"
 # The compat pass covers the window up to U, the higher of P and the highest
 # PHP a core of C supports (ADR 0002); Rector's polyfill rules follow the

@@ -11,7 +11,7 @@
 #      can genuinely support a D10 + PHP 8.1 site; if it uses 8.2/8.3 constructs
 #      it cannot.
 #   2. TARGET COMPATIBILITY (look up) — whether the code is compatible with the
-#      Drupal 11 PHP target (DRUPILOT_PHP_TARGET, default 8.3). If the floor is
+#      PHP target (resolve_php_target). If the floor is
 #      ABOVE the target (e.g. the code uses an 8.4 construct while the target is
 #      8.3), the code is NOT compatible with the target: `target_compatible` is
 #      false and the caller must raise the target or remove the construct.
@@ -251,7 +251,7 @@ elif [[ "$found_82" == "1" ]]; then FLOOR="8.2"
 else FLOOR="8.1"; fi
 
 # Target compatibility: the code is OK for the target when its floor <= target.
-TARGET="$(resolve_php_target)"
+TARGET="$(resolve_php_target "$SUBJECT_ABS")"
 if version_ge "$TARGET" "$FLOOR"; then TARGET_COMPAT="true"; else TARGET_COMPAT="false"; fi
 
 OUT="$(jq -n --arg floor "$FLOOR" --arg target "$TARGET" \
@@ -263,12 +263,12 @@ OUT="$(jq -n --arg floor "$FLOOR" --arg target "$TARGET" \
 
 if [[ "$JSON_ONLY" -eq 0 ]]; then
   if [[ "$TARGET_COMPAT" != "true" ]]; then
-    log_warn "PHP target: the code uses PHP $FLOOR-only constructs but the Drupal 11 target is $TARGET — it is NOT compatible with $TARGET. Raise DRUPILOT_PHP_TARGET to $FLOOR or remove the construct."
+    log_warn "PHP target: the code uses PHP $FLOOR-only constructs but the PHP target is $TARGET — it is NOT compatible with $TARGET. Raise DRUPILOT_PHP_TARGET to $FLOOR or remove the construct."
     printf '%s' "$SIGNALS_JSON" | jq -r '.[] | select(.version > "'"$TARGET"'") | "    - " + .version + ": " + .pattern + " (" + .location + ")"' >&2 || true
   elif [[ "$FLOOR" == "8.1" ]]; then
     log_info "PHP floor (heuristic): no PHP 8.2+ constructs found across $SCANNED file(s) — code looks 8.1-compatible and is OK for the target $TARGET (the test suite on PHP $TARGET is the authoritative check)."
   else
-    log_info "PHP floor (heuristic): the code uses PHP $FLOOR constructs; OK for the target $TARGET. Drupal 10 support is only honest on PHP $FLOOR+ (the test suite on PHP $TARGET is the authoritative check)."
+    log_info "PHP floor (heuristic): the code uses PHP $FLOOR constructs; OK for the target $TARGET. Support for an older Drupal major is only honest on PHP $FLOOR+ (the test suite on PHP $TARGET is the authoritative check)."
     printf '%s' "$SIGNALS_JSON" | jq -r '.[] | "    - " + .version + ": " + .pattern + " (" + .location + ")"' >&2 || true
   fi
 fi

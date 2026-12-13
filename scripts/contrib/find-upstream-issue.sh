@@ -2,18 +2,20 @@
 # =============================================================================
 # drupilot — scripts/contrib/find-upstream-issue.sh
 # Before porting a contrib project, check whether someone is ALREADY porting it
-# to Drupal 11 on drupal.org — so the developer can join/base on existing work
+# to the target major (subject_target_major) on drupal.org — so the developer can join/base on existing work
 # (an open issue + merge request) instead of duplicating it.
 #
 # It resolves the project node id via the drupal.org api-d7 feed, fetches a few
 # pages of the project's issue queue, and surfaces issues whose title looks like a
-# Drupal 11 compatibility effort. The title scan is BEST-EFFORT (an issue deep in
+# compatibility effort for that major. The title scan is BEST-EFFORT (an issue deep in
 # the queue may be missed), so the authoritative deliverable is always the
 # pre-filtered issue-queue URL the developer can open. Read-only, no credentials.
 #
 # Usage:
-#   find-upstream-issue.sh --project NAME [--json] [--pages N]
+#   find-upstream-issue.sh --project NAME [--subject PATH] [--json] [--pages N]
 #     --project  drupal.org project machine name (required).
+#     --subject  the module or theme, whose project says the target major
+#                (default the working directory).
 #     --pages    issue-queue pages to scan via the API (default 3, 50/page).
 #     --json     emit a JSON object instead of the human report.
 #
@@ -27,6 +29,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 PROJECT=""
+SUBJECT=""
 AS_JSON=0
 PAGES=3
 usage() { print_usage "$0"; }
@@ -35,6 +38,8 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --project) PROJECT="${2:-}"; shift 2;;
     --project=*) PROJECT="${1#*=}"; shift;;
+    --subject) SUBJECT="${2:-}"; shift 2;;
+    --subject=*) SUBJECT="${1#*=}"; shift;;
     --pages) PAGES="${2:-3}"; shift 2;;
     --pages=*) PAGES="${1#*=}"; shift;;
     --json) AS_JSON=1; shift;;
@@ -48,7 +53,8 @@ done
 have_cmd jq || die "jq is required." 1
 
 API="https://www.drupal.org/api-d7/node.json"
-SEARCH_URL="https://www.drupal.org/project/issues/${PROJECT}?text=Drupal+11&status=All"
+TMAJ="$(subject_target_major "${SUBJECT:-$PWD}")"
+SEARCH_URL="https://www.drupal.org/project/issues/${PROJECT}?text=Drupal+${TMAJ}&status=All"
 
 # The reliable, always-valid deliverable: the pre-filtered issue-queue URL.
 emit_min() {
@@ -85,9 +91,9 @@ page=0
 while (( page < PAGES )); do
   RESP="$(curl -fsS --max-time 12 "${API}?type=project_issue&field_project=${NID}&limit=50&page=${page}" 2>/dev/null || true)"
   [[ -z "$RESP" ]] && break
-  PAGE_MATCHES="$(printf '%s' "$RESP" | jq -c '
+  PAGE_MATCHES="$(printf '%s' "$RESP" | jq -c --arg t "$TMAJ" '
     [ .list[]?
-      | select((.title // "") | test("(?i)drupal *-? *11\\b|\\bd11\\b|\\b11\\.x\\b|drupal 11 compat"))
+      | select((.title // "") | test("(?i)drupal *-? *\($t)\\b|\\bd\($t)\\b|\\b\($t)\\.x\\b"))
       | {nid: .nid, title: .title, status: (.field_issue_status // ""), url: ("https://www.drupal.org/node/" + (.nid|tostring))} ]' 2>/dev/null || echo '[]')"
   MATCHES="$(jq -c -n --argjson a "$MATCHES" --argjson b "$PAGE_MATCHES" '$a + $b' 2>/dev/null || echo "$MATCHES")"
   # Stop early if a page returned fewer than a full set (last page).
@@ -107,13 +113,13 @@ if [[ "$AS_JSON" == "1" ]]; then
 fi
 
 hr
-log_plain "Upstream Drupal 11 issue search — $PROJECT"
+log_plain "Upstream Drupal $TMAJ issue search — $PROJECT"
 hr
 if [[ "$COUNT" -gt 0 ]]; then
-  log_warn "Found $COUNT issue(s) that look like a Drupal 11 effort — consider basing on existing work:"
+  log_warn "Found $COUNT issue(s) that look like a Drupal $TMAJ effort — consider basing on existing work:"
   printf '%s' "$MATCHES" | jq -r '.[] | "  #\(.nid)  [\(.status)]  \(.title)\n     \(.url)"' >&2
 else
-  log_ok "No obvious Drupal 11 issue found in the first $PAGES page(s) of the queue."
+  log_ok "No obvious Drupal $TMAJ issue found in the first $PAGES page(s) of the queue."
 fi
 log_plain ""
 log_info "The title scan is best-effort — confirm in the full filtered queue:"

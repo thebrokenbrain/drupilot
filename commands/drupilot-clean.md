@@ -1,5 +1,5 @@
 ---
-description: Free disk and Docker resources held by a port's Drupal 11 test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
+description: Free disk and Docker resources held by a port's Drupal test-bed — delete the DDEV project, the Composer-installed trees (vendor/, core, contrib) or the whole derived workspace — while keeping the reports, the hidden state and lockfile, the local patches and the module's git checkout with its branches. Refuses anything drupilot did not build. User-invocable only (destructive); previews the plan and asks before acting.
 argument-hint: "[subject-path] [--all [dir]] [--level ddev|vendor|workspace] [--core-cache]"
 allowed-tools: Bash, Read, AskUserQuestion
 disable-model-invocation: true

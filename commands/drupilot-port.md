@@ -1,12 +1,19 @@
 ---
-description: Phase 1 minimal port of a Drupal 9/10 module/theme to Drupal 11 — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on D11 with its original behavior intact, without architectural refactoring.
+description: Phase 1 minimal port of a module/theme to the target Drupal (10, 11 or 12) — apply official drupal-rector, then the version-filtered digests layer, then ad-hoc rules, plus the minimal manual changes (core_version_requirement etc.), and validate with phpcbf/phpcs/phpstan. Use when the user wants the subject to run on a newer Drupal with its original behavior intact, without architectural refactoring.
 argument-hint: "[module-or-theme-path] [--php X.Y]"
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task, Skill, AskUserQuestion
 ---
 
 # /drupilot-port — Phase 1: minimal compatibility port
 
-Goal: make the subject **work on Drupal 11 while preserving its original
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
+Goal: make the subject **work on the target Drupal while preserving its original
 functionality**, with the *minimum* changes. This is **not** a refactor — no
 architecture changes, no API modernization for its own sake. Anything beyond
 mechanical compatibility is explicitly deferred to Phase 2 (`/drupilot-refactor`).
@@ -80,10 +87,9 @@ you can show the consequences:
 !bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/core-strategy.sh" --subject "$1" --phase port --json
 ```
 
-`core-strategy.sh` answers for Drupal 11 only. When `target_major` above is not
-11 (a preview port to a pre-release such as Drupal 12), ignore its range,
-`require_php` and `verify_cores`: the plan decides the range (for Drupal 12,
-`^11.3 || ^12` by default, `^12` with `DRUPILOT_CORE_TARGET_STRATEGY=target-only`).
+It answers for the target major T (`target_major` above; P below is the major before
+it, 10 for Drupal 11). For T 11 its `strategy` carries the 0.9 names (`keep-d10`,
+`d11-only`), for another T the 1.0 ones (`keep-previous`, `target-only`).
 
 **Decision point — let the developer own the core target (G4/G5).** This is one
 of the most consequential choices in the port, so surface it as a tab with
@@ -92,10 +98,7 @@ of the most consequential choices in the port, so surface it as a tab with
 pinned, or the setup's draft plan pinned an explicit range (`draft_range` above
 starts with `explicit`: a `DRUPILOT_DRUPAL_TARGET` such as `^10.3 || ^11`, ADR
 0021): then the range is that one, there is no tab, and the final plan below
-takes it with `--range`. There is no tab either when `target_major` is not 11
-(the options below are Drupal 11's): resolve the final plan without
-`DRUPILOT_CORE_TARGET_STRATEGY` (the script reads the setting), persist nothing,
-and report the plan's range. A pre-answer comes first, also in an autonomous run:
+takes it with `--range`. A pre-answer comes first, also in an autonomous run:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key CORE_TARGET --subject "$1" --persist --json
@@ -111,19 +114,22 @@ line (if `env_override` lists the strategy, the environment variable wins). When
 recommendation the first/default option**, and show the consequence of each from
 the JSON (`recommended_core_version_requirement`, `require_php`, `version_bump`):
 
-- **Keep Drupal 10 + 11** (`^10 || ^11`, or `^10.N || ^11` when the module
-  already declares a minor floor, its code uses a plugin attribute class that
-  only exists from 10.N, or the port replaces an API whose replacement only
-  exists from 10.N, such as `format_size()`: the helper never lowers that floor) — widest support; declares a
-  `require.php` floor (`<require_php>`); Drupal 10 compatibility is
-  *declared* until Step 7b checks it statically on a Drupal 10 core (first run
-  builds a cached reference core: ~200 MB, needs network).
-- **Drupal 11 only** (`^11`) — simplest; no `require.php`; drops D10 (a **major**
-  version bump if it was supported).
+- **Keep Drupal P + T** (`^10 || ^11` for T 11, `^11.4 || ^12` for T 12, `^9.5 ||
+  ^10` for T 10; `^P.N || ^T` when the module already declares a higher minor floor,
+  its code uses a plugin attribute class that only exists from P.N, or the port
+  replaces an API whose replacement only exists from P.N, such as `format_size()` from 10.2: the
+  helper never lowers that floor) — widest support; declares a `require.php` floor
+  (`<require_php>`); Drupal P compatibility is *declared* until Step 7b checks it
+  statically on a Drupal P core (first run builds a cached reference core: ~200 MB,
+  needs network). A Drupal 9 half is never checked (the toolchain starts at Drupal
+  10): it stays declared. When P is end of life (10 for T 11), say so.
+- **Drupal T only** (`^T`) — simplest; drops Drupal P (a **major** version bump if
+  it was supported).
 - **Let drupilot decide** — apply the helper's `strategy` verdict as-is.
 
 Persist the answer so later runs don't re-ask: write the chosen strategy with
-`prefs_set DRUPILOT_CORE_TARGET_STRATEGY <auto|keep-d10|d11-only>`, run with
+`prefs_set DRUPILOT_CORE_TARGET_STRATEGY <auto|keep-d10|d11-only>` (for a T other
+than 11, `auto|keep-previous|target-only`), run with
 `DRUPILOT_PROJECT_DIR=<drupal_root>` so it lands in the test-bed root's
 `.drupilot.json` (env still wins). `run-rector.sh` reads it there to set Rector's
 PHP floor, so a choice that is not persisted ports to the floor of `auto`.
@@ -133,7 +139,7 @@ a draft plan in the root's lock; the port resolves the final one over it with
 the answered strategy (add `--auto` in an autonomous run):
 
 ```bash
-DRUPILOT_CORE_TARGET_STRATEGY=<auto|keep-d10|d11-only> bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$1" --phase final --root "<drupal_root>" --freeze --json
+DRUPILOT_CORE_TARGET_STRATEGY=<the answered strategy> bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/upgrade-path.sh" --subject "$1" --phase final --root "<drupal_root>" --freeze --json
 ```
 
 With an explicit draft range (`draft_range` starts with `explicit`), pass that
@@ -251,9 +257,11 @@ reads for the manifest's `rector_rules` (Step 9). Undo or rewrite any applied hu
 `pipeline.sh` needs the module in a git repository (its checkpoints are refs
 under `refs/drupilot/stages/`; the real index and HEAD are never touched).
 Without one, apply with `run-rector.sh --subject "$1" --apply` as before. A
-plan with no hop (a same-major port) runs the stage too: Rector has no Drupal
-set then and applies the PHP floor's sets and the compat pass, and the codemods
-run. Its exit 3
+plan with no hop (a same-major port: 11.4 to 11.5) runs the stage too: Rector gets
+the sets of the older majors and those of T up to the declared floor's minor, the
+PHP floor's sets and the compat pass, and the codemods run. What a later minor
+deprecated still works on all of T: it is listed as a soft deprecation, and a
+raised floor (`--range '^11.5'` in the final plan) fixes it. Its exit 3
 means the stage failed and the tree is back at its checkpoint:
 `<state_dir>/stages.json` and `<state_dir>/upgrade-rector.json` (the Rector
 `--json`) say why.
@@ -541,14 +549,13 @@ re-run. Warnings (a method that silently becomes an override of core, a call to
 an API newer than the floor) are decided and listed in the report; `info`
 findings need no change. Tee the human output into `<state_dir>/change-log.txt`.
 
-## Step 7b — Core matrix: verify every declared core (when `^10` is kept)
+## Step 7b — Core matrix: verify every declared core (when the previous major is kept)
 
-The validate loop only ever sees the Drupal 11 test-bed. When the requirement set
-in Step 6 still admits Drupal 10 (`verify_cores` in the Step 1 JSON has a `10…`
-leg), the plan's target major is 11 (`target_major`; a preview's range keeps no
-Drupal 10, and its Drupal 11 half stays declared, not verified) and
-`DRUPILOT_VERIFY_CORES` is not `off`, verify it statically on a real
-Drupal 10 core once the loop is clean (see the `minimal-port` skill §6a):
+The validate loop only ever sees the test-bed of the target T. When the requirement
+set in Step 6 still admits the major before it, P (`verify_cores` in the Step 1 JSON
+has a leg of P: 10 for T 11, 11 for T 12; none for T 10, whose Drupal 9 half stays
+declared) and `DRUPILOT_VERIFY_CORES` is not `off`, verify it statically on a real
+Drupal P core once the loop is clean (see the `minimal-port` skill §6a):
 
 ```bash
 !bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/verify-core-matrix.sh" --subject "$1" --json
@@ -557,34 +564,36 @@ Drupal 10 core once the loop is clean (see the `minimal-port` skill §6a):
 It runs the same PHPStan (the test-bed's exact phpstan-drupal toolchain) and
 `php -l` on a cached reference core per extra leg (built once via `ddev exec
 composer` in `<drupal_root>/.drupilot/cores/`, frozen in the lockfile), and lints
-on the leg's lowest PHP (Drupal 10's own minimum or the `require.php` floor) in a
-`php:X.Y-cli` container. Only errors the Drupal 11 baseline does not have count;
+on the leg's lowest PHP (Drupal P's own minimum or the `require.php` floor) in a
+`php:X.Y-cli` container. Only errors the test-bed baseline does not have count;
 deprecations, missing contrib dependencies (sandbox), tests-only typing
 differences, phpstan-drupal advisory rules and runtime-tolerated findings (more
 arguments than an older core's method takes; the result of a newer core's
 `: void` method used) never fail a leg. A baseline leg that cannot be analysed
 makes the other legs `skipped` (declared-not-verified), never `failed`.
 
-- **Exit 3 (`verdict: fail`)** — a real Drupal 10 incompatibility (e.g. an
+- **Exit 3 (`verdict: fail`)** — a real incompatibility on one of the cores (e.g. an
   `#[\Override]` on `buildRevisionCacheId()`, which only 11.3+ core declares; a
   class only Drupal 11 ships; a PHP 8.2+ construct under a `>=8.1` floor).
   **Decision point** — AskUserQuestion (header "Drupal 10 check"), skipped in an
   autonomous run (safe default: fix the code; if that is not mechanical, recommend
-  `^11` in the report): **Fix the code (keep `^10 || ^11`)** (default) · **Raise
-  the floor** (e.g. `^10.3 || ^11`) · **Drop to `^11`** (persist with
-  `prefs_set DRUPILOT_CORE_TARGET_STRATEGY d11-only`) · **Keep it
+  `^T` in the report): **Fix the code (keep the range)** (default) · **Raise
+  the floor** (e.g. `^10.3 || ^11`) · **Drop to `^T`** (persist with
+  `prefs_set DRUPILOT_CORE_TARGET_STRATEGY d11-only`, `target-only` for a T other
+  than 11) · **Keep it
   declared-not-verified** (recorded in the report). Re-run the matrix after a fix.
   A pre-answer replaces the tab, also in an autonomous run: when
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/choice.sh" --key D10_CHECK --subject "$1" --persist --json`
   returns a `value` (`fix` / `raise-floor` / `d11-only` / `declared`), act on that
   option (`d11-only` is already persisted) and say so in one line.
 - **`d10_support: verified-static`** — report it as a static verification
-  (PHPStan + `php -l` on Drupal 10.x.y, including the declared floor minor); the
+  (PHPStan + `php -l` on Drupal P.x.y, including the declared floor minor; the
+  `d10_*` keys keep their 0.9 names and are about P, `prev_major`); the
   runtime is not exercised there.
-- **`d10_support: verified-static-above-floor`** — clean, but only on a 10.x
-  newer than the declared floor (`d10_floor`; a `^10` leg resolves to the newest
-  10.x). Report that the floor itself was not checked: an API added after it
-  would still fatal there. Offer `verify-core-matrix.sh --cores <floor>,11`, or
+- **`d10_support: verified-static-above-floor`** — clean, but only on a P.x
+  newer than the declared floor (`d10_floor`; a `^P` leg resolves to the newest
+  P.x). Report that the floor itself was not checked: an API added after it
+  would still fatal there. Offer `verify-core-matrix.sh --cores <floor>,<T>`, or
   raising the floor to the checked minor.
 - **A skipped leg** (network unavailable, a core that cannot install on the
   container PHP) — exit 0; `d10_support` stays `declared-not-verified`. Never
@@ -788,4 +797,4 @@ relevant subset of:
 - **Done for now** — stop here.
 
 Act on the chosen option (route to the matching command). Phase 1 keeps behavior
-identical and D11-compatible. When in doubt, defer rather than refactor.
+identical and compatible with the target. When in doubt, defer rather than refactor.

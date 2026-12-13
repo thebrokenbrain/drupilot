@@ -14,12 +14,11 @@ A port is a point on three axes.
 - **Source major (S)**: the oldest Drupal whose APIs the code still uses.
   `scripts/analysis/detect-source.sh` reads it from the code: the
   `core_version_requirement`, `.info` files, the APIs it calls (ADR 0016).
-- **Target major (T)**: the Drupal you port to. It is 11 for all of 1.0.x, set
-  by `DRUPILOT_TARGET_MAJOR` or `--target N`. The setup asks for it only when a
-  newer major is opted into as a preview (`DRUPILOT_ALLOW_PRERELEASE`). Asking
-  for a pre-release major without the opt-in shows the `ALLOW_PRERELEASE` tab
-  in a guided run (default: no, Drupal 11); an autonomous run never asks it and
-  stops on the refusal. See the [Drupal 12 preview](../guides/d12-preview.md).
+- **Target major (T)**: the Drupal you port to: 10, 11 or 12. A request that
+  names it ("port this to Drupal 11"), `--target N` or `DRUPILOT_TARGET_MAJOR`
+  sets it. Otherwise a guided setup asks, and an unattended run takes 12, or 11
+  for a module inside a Drupal 11 site: drupilot never upgrades a site. See
+  [the paths](#the-paths).
 - **PHP target (P)**: the PHP the code runs on in the test-bed and on your
   site, set by `DRUPILOT_PHP_TARGET` or the setup's PHP tab.
 
@@ -33,14 +32,65 @@ From these the plan derives:
 PHPStan checks the code against that window (`phpVersion`, ADR 0020), and
 Rector rewrites nothing past L (ADR 0002).
 
+## The paths
+
+Every source goes to every later target in one port; no path needs a stop in
+between.
+
+| From | to Drupal 10 | to Drupal 11 | to Drupal 12 |
+| --- | --- | --- | --- |
+| Drupal 8 or 9 | yes | yes | yes |
+| Drupal 10 | the newest 10.x | yes | yes |
+| Drupal 11 | no | the newest 11.x | yes |
+| Drupal 12 | no | no | the newest 12.x |
+| Drupal 7 | no | a rewrite, experimental | a rewrite, experimental |
+
+What each target means today:
+
+- **Drupal 12** (12.0.0, 2026-12-11) is the newest, and the default. See [Drupal 12](../guides/drupal-12.md).
+- **Drupal 11** is supported until December 2028. Any older module goes there
+  directly, and one already on it goes to the newest 11.x.
+- **Drupal 10** is end of life: it gets no more security releases. Port to it
+  only for a site that cannot move further yet.
+
+A site moves one major at a time, but a module does not have to: one release
+that declares `^11.4 || ^12` works before and after the site's update.
+
+### Updating inside one major
+
+"Update this module to Drupal 11.5", or `--target 11.5`, takes a module that
+already runs on 11.4 to the newest 11.x. The plan has no hop:
+
+- the test-bed runs the newest minor, whichever one you name;
+- Rector gets the sets of the older majors, and those of Drupal 11 up to the
+  lowest minor the module declares. Every core the module supports has those
+  replacements;
+- what a later minor deprecated still works on all of Drupal 11. It is listed
+  as a soft deprecation (`DRUPILOT_SOFT_DEPRECATIONS`). To fix it now, raise the
+  floor: plan with `--range '^11.5'`;
+- the declared range does not change.
+
+A module inside a site on an older minor (11.4) is ported in a test-bed when you
+name the minor or set `DRUPILOT_WORKSPACE_DIR`. With `--target 11` it stays in the site, and is then only tested
+on the site's own version: update the site's core first to test on the newest.
+
+### Pre-releases
+
+A major that has no stable release yet is a pre-release target. It needs an
+opt-in (`DRUPILOT_ALLOW_PRERELEASE`): the `ALLOW_PRERELEASE` tab asks it in a
+guided run (default: no, the newest supported major), and an unattended run stops on the
+refusal. There is none today.
+
 ## Hops
 
 The path from S to T is a list of **hops**, one per major: a Drupal 9 module
 going to 11 takes the hops `9-10` and `10-11`. Each hop brings its
 drupal-rector sets, the per-minor sets of the major it leaves. They are
-rendered into `rector.php` (ADR 0019). The Drupal 8 and 9 sets join once
-their hops are proven; until then, those hops add their detectors only. A
-module already on T (S = T) has no hop: only its PHP moves.
+rendered into `rector.php` (ADR 0019), together with the sets of every major
+from Drupal 8 on: code that declares Drupal 10 can still carry a Drupal 8
+call (ADR 0034). A
+module already on T (S = T) has no hop: see
+[Updating inside one major](#updating-inside-one-major).
 
 A Drupal 7 module takes the `d7-assisted` track. It is a rewrite, not an
 upgrade: it is experimental, and it never runs in an autonomous run.
@@ -50,13 +100,22 @@ upgrade: it is experimental, and it never runs in an autonomous run.
 The range the port declares follows a **strategy**. The `/drupilot-port`
 "Core target" tab answers it, or `DRUPILOT_CORE_TARGET_STRATEGY`.
 
-| Strategy | Declares (for a port to Drupal 11) | 0.9 name |
-| --- | --- | --- |
-| `auto` | Keeps the previous major while the port stays backwards compatible, else the target only. A module already compatible keeps its declaration (`keep-current`). | `auto` |
-| `keep-previous` | `^10 \|\| ^11`, or `^10.N \|\| ^11` when the code needs Drupal 10.N | `keep-d10` |
-| `target-only` | `^11` | `d11-only` |
-| `widest` | The widest range the data allows (for Drupal 11, the same as `keep-previous`) | none |
-| `explicit` | The range you give (`--range`, or a `DRUPILOT_DRUPAL_TARGET` that admits two or more majors, ADR 0021) | none |
+| Strategy | For Drupal 10 | For Drupal 11 | For Drupal 12 | 0.9 name |
+| --- | --- | --- | --- | --- |
+| `auto` | `^10` | `^11` | `^11.4 \|\| ^12` | `auto` |
+| `keep-previous` | `^9.5 \|\| ^10` | `^10 \|\| ^11` | `^11.4 \|\| ^12` | `keep-d10` |
+| `target-only` | `^10` | `^11` | `^12` | `d11-only` |
+| `widest` | as `keep-previous` | as `keep-previous` | as `keep-previous` | none |
+| `explicit` | the range you give | the range you give | the range you give | none |
+
+- `auto` keeps the previous major while that major is supported and the port
+  stays backwards compatible, else it declares the target only. Drupal 10 is
+  end of life, so `auto` for Drupal 11 declares `^11`. A module already
+  compatible keeps its declaration (`keep-current`).
+- A kept floor is raised when the code needs it (`^10.N || ^11`), and a higher
+  floor the module already declares is never lowered.
+- `explicit` is `--range`, or a `DRUPILOT_DRUPAL_TARGET` that admits two or
+  more majors (ADR 0021).
 
 For Drupal 11 drupilot still writes the 0.9 names in its outputs (see
 [Deprecations of drupilot](../reference/deprecations-of-drupilot.md)).

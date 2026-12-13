@@ -193,6 +193,9 @@ CORES_SPEC="$(lc "$(trim "$CORES_SPEC")")"
 
 # --- Subject and test-bed -------------------------------------------------
 SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
+# The major before the target: d10_support and the d10_* keys are its verdict
+# (Drupal 10 for a port to 11; the keys keep their 0.9 names).
+PMAJ=$(($(subject_target_major "${SUBJECT_ABS:-$PWD}") - 1))
 [[ -n "$SUBJECT_ABS" && -d "$SUBJECT_ABS" ]] || die "Subject directory not found: '$SUBJECT'." 1
 is_drupal_extension_dir "$SUBJECT_ABS" || die "No *.info.yml in '$SUBJECT_ABS': not a Drupal module/theme." 1
 SUBJECT_PHYS="$(cd -P "$SUBJECT_ABS" 2>/dev/null && pwd || printf '%s' "$SUBJECT_ABS")"
@@ -225,11 +228,11 @@ add_note() { NOTES_JSON="$(printf '%s' "$NOTES_JSON" | jq -c --arg n "$1" '. + [
 
 if [[ "$CORES_SPEC" == "off" ]]; then
   log_info "Core matrix verification is off (DRUPILOT_VERIFY_CORES / --cores off)."
-  OUT="$(jq -nc --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg req "$CORE_REQ" \
+  OUT="$(jq -nc --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg req "$CORE_REQ" --arg pm "$PMAJ" \
     --argjson dry "$([[ "$DRY_RUN" == 1 ]] && echo true || echo false)" \
     '{tool: "verify-core-matrix", subject: $s, machine_name: $n,
       core_version_requirement: ($req | select(. != "") // null), legs: [],
-      d10_support: (if ($req | test("(^|[^0-9])10([^0-9]|$)")) then "declared-not-verified" else "n/a" end),
+      d10_support: (if ($req | test("(^|[^0-9.])\($pm)([^0-9]|$)")) then "declared-not-verified" else "n/a" end),
       verdict: "off", dry_run: $dry, notes: ["verification disabled"]}')"
   [[ "$AS_JSON" == 1 ]] && printf '%s\n' "$OUT"
   exit 0
@@ -935,24 +938,24 @@ for l in "${LEGS[@]}"; do
 done
 
 # --- Verdicts ---------------------------------------------------------------------
-D10_SUPPORT="$(printf '%s' "$LEGS_JSON" | jq -r '
-  [.[] | select(.core | test("^10(\\.|$)"))] as $d
+D10_SUPPORT="$(printf '%s' "$LEGS_JSON" | jq -r --arg p "$PMAJ" '
+  [.[] | select(.core | test("^\($p)(\\.|$)"))] as $d
   | if ($d | length) == 0 then "n/a"
     elif any($d[]; .status == "fail") then "failed"
     elif all($d[]; .status == "pass") then "verified-static"
     else "declared-not-verified" end')"
-# A Drupal 10 leg that only exists as the test-bed baseline is not a declared
+# A leg of the previous major that only exists as the test-bed baseline is not a declared
 # leg: the declared requirement decides.
-if [[ "$D10_SUPPORT" == "n/a" ]] && printf '%s' "$CORE_REQ" | grep_q -E '(^|[^0-9])10([^0-9.]|\.|$)'; then
+if [[ "$D10_SUPPORT" == "n/a" ]] && printf '%s' "$CORE_REQ" | grep_q -E "(^|[^0-9.])$PMAJ([^0-9]|\$)"; then
   D10_SUPPORT="declared-not-verified"
 fi
-# The declared Drupal 10 FLOOR (^10 -> 10.0, ^10.3 -> 10.3). A '^10' leg
+# The declared FLOOR of the previous major (^10 -> 10.0, ^10.3 -> 10.3). A '^10' leg
 # resolves to the NEWEST 10.x, so a clean leg does not prove the floor: an API
 # added in 10.1-10.x passes there and still fatals on 10.0. verified-static is
 # kept for a run that checked the floor minor itself; otherwise the verdict is
 # verified-static-above-floor and names what was (not) checked.
-D10_FLOOR="$(core_verify_legs "$CORE_REQ" | awk -F. '!d && $1 == "10" { print ($2 == "" ? "10.0" : $0); d = 1 }')"
-D10_CHECKED="$(printf '%s' "$LEGS_JSON" | jq -c '[.[] | select(.core | test("^10(\\.|$)")) | select(.status == "pass") | (.version // .core)]')"
+D10_FLOOR="$(core_verify_legs "$CORE_REQ" | awk -F. -v p="$PMAJ" '!d && $1 == p { print ($2 == "" ? p ".0" : $0); d = 1 }')"
+D10_CHECKED="$(printf '%s' "$LEGS_JSON" | jq -c --arg p "$PMAJ" '[.[] | select(.core | test("^\($p)(\\.|$)")) | select(.status == "pass") | (.version // .core)]')"
 D10_FLOOR_CHECKED="null"
 if [[ -n "$D10_FLOOR" ]]; then
   D10_FLOOR_CHECKED="$(printf '%s' "$D10_CHECKED" | jq --arg f "$D10_FLOOR" \
@@ -971,13 +974,13 @@ DIGEST="$(subject_digest "$SUBJECT_ABS")"
 OUT="$(jq -n --arg s "$SUBJECT_ABS" --arg n "$NAME" --arg r "$ROOT" --arg req "$CORE_REQ" \
   --arg lvl "$LEVEL" --arg php "$CONTAINER_PHP" --arg dg "$DIGEST" --argjson da "$(subject_digest_algo)" \
   --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson legs "$LEGS_JSON" \
-  --arg d10 "$D10_SUPPORT" --arg v "$VERDICT" --argjson notes "$NOTES_JSON" \
+  --argjson pmaj "$PMAJ" --arg d10 "$D10_SUPPORT" --arg v "$VERDICT" --argjson notes "$NOTES_JSON" \
   --arg d10f "$D10_FLOOR" --argjson d10c "$D10_CHECKED" --argjson d10fc "$D10_FLOOR_CHECKED" \
   --argjson tests "$([[ "$EXCLUDE_TESTS" == 1 ]] && echo false || echo true)" \
   '{tool: "verify-core-matrix", subject: $s, machine_name: $n, drupal_root: $r,
     core_version_requirement: ($req | select(. != "") // null), level: $lvl,
     container_php: $php, subject_digest: $dg, digest_algo: $da, generated_at: $at, dry_run: false,
-    legs: $legs, d10_support: $d10,
+    legs: $legs, prev_major: $pmaj, d10_support: $d10,
     d10_floor: ($d10f | select(. != "") // null), d10_checked: $d10c, d10_floor_checked: $d10fc,
     verdict: $v, tests_analysed: $tests, notes: $notes}')"
 printf '%s\n' "$OUT" > "$STATE_FILE" 2>/dev/null || log_warn "Could not persist $STATE_FILE."
@@ -996,9 +999,9 @@ printf '%s' "$OUT" | jq -r '.legs[] |
   + ([.phpstan.findings[] | select(.kind == "tolerated") | "\n      ~ \(.file):\(.line) \(.message | split("\n")[0]) (runtime-tolerated; review)"] | .[0:5] | join(""))
   + ([.lint[] | .php as $p | .files[]? | "\n      ✗ php -l (PHP \($p)) \(.file): \(.error)"] | .[0:10] | join(""))' >&2
 if [[ "$D10_SUPPORT" == "verified-static-above-floor" ]]; then
-  log_warn "Drupal 10 support: $D10_SUPPORT — clean on $(printf '%s' "$D10_CHECKED" | jq -r 'join(", ")') only; the declared floor $D10_FLOOR was NOT checked: an API newer than $D10_FLOOR would still fatal there. Add the floor leg (--cores $D10_FLOOR,...) or raise the declared floor."
+  log_warn "Drupal $PMAJ support: $D10_SUPPORT — clean on $(printf '%s' "$D10_CHECKED" | jq -r 'join(", ")') only; the declared floor $D10_FLOOR was NOT checked: an API newer than $D10_FLOOR would still fatal there. Add the floor leg (--cores $D10_FLOOR,...) or raise the declared floor."
 else
-  log_plain "  Drupal 10 support: $D10_SUPPORT"
+  log_plain "  Drupal $PMAJ support: $D10_SUPPORT"
 fi
 case "$VERDICT" in
   pass) log_ok "Every core leg passed (static: PHPStan + php -l; runtime not exercised).";;

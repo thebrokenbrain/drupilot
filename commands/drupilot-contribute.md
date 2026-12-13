@@ -7,6 +7,13 @@ disable-model-invocation: true
 
 # /drupilot-contribute — publish to Drupal.org (issue fork + MR, or patch)
 
+> **T is the target major** of the port: 10, 11 or 12, the frozen plan's
+> `target.major` (`bash "${CLAUDE_PLUGIN_ROOT}/scripts/drupilot.sh" plan show`),
+> with the range it declares. An example below that names Drupal 11 or
+> `^10 || ^11` is the Drupal 11 one: read T and the plan's range in its place. A
+> fact with its own version ("needs Drupal 11.3", "removed in 11.0") stays as
+> written.
+
 This command performs **outward-facing actions** (git push, opening a Merge
 Request). It is user-only by design (`disable-model-invocation: true`) and must
 never be triggered automatically. It applies **only to contrib projects** that
@@ -62,7 +69,7 @@ both modes.
   ```
 
   This writes `<PROJECT>-issue-summary.md` and `<PROJECT>-issue-comment.md` and
-  prints the mandatory fields. Relay them: **Title** `Drupal 11 compatibility`,
+  prints the mandatory fields. Relay them: **Title** `Drupal <T> compatibility`,
   **Category** `Task`, **Priority** `Normal`, **Version** derived from the base
   branch (`4.0.x` → `4.0.x-dev`), **Component** `Code` (have the user verify it
   against the project's own, project-specific component list), **Assigned** to
