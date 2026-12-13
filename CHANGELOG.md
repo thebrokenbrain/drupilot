@@ -13,6 +13,12 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/dev/release.sh` took the inventory that `claude plugin validate`
+  prints since Claude Code 2.1.346 ("Provides", "Runs") for warnings and
+  refused every release. A warning anywhere else still blocks it.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

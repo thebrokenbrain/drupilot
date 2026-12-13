@@ -146,13 +146,15 @@ fi
 # Only the result's warnings count. A newer CLI prints the plugin directory's
 # own checks after it ("Plugin directory checks ...: these checks do not
 # change the result"): shown, never fatal. A warning line starts with "❯"
-# (">" in the CLI's ASCII figures).
+# (">" in the CLI's ASCII figures). Claude Code 2.1.346 also lists what the
+# plugin holds with the same mark, under "Provides:" and "Runs:": those two
+# sections are no warnings; any other section still counts.
 DIRCHECKS="$(awk '/^Plugin directory checks/ { d = 1 } d' "$TMP/validate.out" | grep -E '^[[:space:]]*(❯|>) ' || true)"
 if [[ -n "$DIRCHECKS" ]]; then
   log_info "claude plugin validate: the plugin directory's checks (they do not change the result):"
   printf '%s\n' "$DIRCHECKS" | sed 's/^/    /' >&2
 fi
-RESULT="$(awk '/^Plugin directory checks/ { d = 1 } !d' "$TMP/validate.out" | grep -E '^[[:space:]]*(❯|>) ' || true)"
+RESULT="$(awk '/^Plugin directory checks/ { d = 1 } /^[^[:space:]]/ { inv = ($0 ~ /^(Provides|Runs):[[:space:]]*$/) } !d && !inv' "$TMP/validate.out" | grep -E '^[[:space:]]*(❯|>) ' || true)"
 # Fail closed: with a CLAUDE.md file at the root (not a symlink, which the CLI
 # does not warn about), the result always warns about it, so its absence means
 # the output was not understood.

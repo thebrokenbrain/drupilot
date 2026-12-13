@@ -92,6 +92,16 @@ assert_match "  the blocking warning under its own heading" "$(t_err | tr '\n' '
 assert_eq "  nothing committed or tagged" "$(untouched)" "$HEAD0|0|0"
 sed 's/^  ❯ /  > /' "$T_TMP/dir-bad.out" > "$T_TMP/dir-ascii.out"
 assert_eq "  the same in the CLI's ASCII figures: refused" "$(rel "$T_TMP/dir-ascii.out" 1.0.0-alpha.1)" "1"
+# The 2.1.346 output lists what the plugin holds, with the same mark: no
+# warning; one before or after that inventory still refuses.
+awk '/^Plugin directory checks/ { print "Provides:\n\n  ❯ skills: drupilot:minimal-port\n\nRuns:\n\n  ❯ inlineShell: drupilot:drupilot \"bash x\"\n\nHosts not read for: hooks (3)\n" } { print }' "$T_TMP/dir.out" > "$T_TMP/inv.out"
+assert_eq "the inventory of the plugin's parts: released" "$(rel "$T_TMP/inv.out" 1.0.0-alpha.1)" "0"
+g tag -d v1.0.0-alpha.1 > /dev/null; g reset -q --hard "$HEAD0"
+awk '{ print } /^  ❯ root: CLAUDE.md/ { print "  ❯ author: No author information provided" }' "$T_TMP/inv.out" > "$T_TMP/inv-bad.out"
+assert_eq "  a warning before it: refused" "$(rel "$T_TMP/inv-bad.out" 1.0.0-alpha.1)" "1"
+awk '/^Plugin directory checks/ { print "⚠ Found 1 warning:\n\n  ❯ author: No author information provided\n" } { print }' "$T_TMP/inv.out" > "$T_TMP/inv-late.out"
+assert_eq "  a warning after it: refused" "$(rel "$T_TMP/inv-late.out" 1.0.0-alpha.1)" "1"
+assert_eq "  nothing committed or tagged" "$(untouched)" "$HEAD0|0|0"
 # With a CLAUDE.md at the root, its warning must be in the result.
 printf '# x\n' > "$r/CLAUDE.md"; g add CLAUDE.md && g commit -qm claude; HEAD0="$(g rev-parse HEAD)"
 grep -v 'CLAUDE.md at the plugin root' "$T_TMP/dir.out" > "$T_TMP/dir-noclaude.out"
