@@ -241,6 +241,23 @@ core_floor_from_requirement() {
   return 0
 }
 
+# core_requirement_widen REQ MINOR -> REQ, widened to admit the core minor
+# MINOR when it stops below it ('~11.4.0' on 11.5 -> '^11.4'; any other form
+# gets an alternative, '>=11.2 <11.5' -> '>=11.2 <11.5 || ^11.5'). REQ as it
+# is when it admits MINOR already, starts above it, or MINOR is no X.Y.
+core_requirement_widen() {
+  local req="${1:-}" minor="${2:-}" floor pin
+  floor="$(core_floor_from_requirement "$req")"
+  if [[ ! "$minor" =~ ^[0-9]+\.[0-9]+$ || -z "$floor" ]] || version_ge "$floor" "$minor" \
+    || [[ -n "$(printf '%s\n' "$minor" | core_requirement_minors "$req")" ]]; then
+    printf '%s' "$req"; return 0
+  fi
+  pin="$(printf '%s' "$req" | tr -d "\"' " | sed -n 's/^~\([0-9][0-9]*\.[0-9][0-9]*\(\.[0-9][0-9]*\)\{0,1\}\)$/\1/p')"
+  if [[ -n "$pin" && "${pin%%.*}" == "${minor%%.*}" ]]; then printf '^%s' "${pin%.0}"
+  else printf '%s || ^%s' "$req" "$minor"; fi
+  return 0
+}
+
 # core_requirement_raise_floor <constraint> <MAJOR.MINOR> -> the constraint with
 # its lowest admitted core raised to MAJOR.MINOR, keeping every higher major:
 # ('^10 || ^11', 10.3) -> '^10.3 || ^11' · ('^10 || ^11', 11.1) -> '^11.1' ·
@@ -344,7 +361,8 @@ core_matrix_legs() {
 #    target-only), prev_decl_floor, api_floor, api_attr, repl_floor,
 #    repl_why, code_floor (the higher of api_floor and repl_floor), core_floor,
 #    d10_dropped, target_compatible (true|false|null), req, composer,
-#    require_php, effective_floor, d10_support, kc_raised, kc_decl_floor,
+#    require_php, effective_floor, d10_support, kc_raised, kc_widened (the core minor a
+#    pinned range was widened to admit, else ""), kc_decl_floor,
 #    req_prev, kc_dropped, current_has_eol, default_floor and keep_range (the
 #    target's default keep-previous range and its floor), prev_php_min and
 #    own_php_min (the PHP minimum of the kept previous-major minor and of T.0)}
@@ -491,7 +509,7 @@ strategy_decide() {
 
   # --- requirement + composer constraint + require.php ----------------------
   local branch req composer require_php="" effective_floor="" d10_support="n/a"
-  local kc_raised=0 kc_decl_floor="" req_pre11=0 kc_dropped=0 current_has_eol=0 f
+  local kc_raised=0 kc_widened="" kc_bed="" kc_decl_floor="" req_pre11=0 kc_dropped=0 current_has_eol=0 f
   if [[ "$keep_current" == "1" ]]; then
     branch="keep-current"
     req="$current_req"; composer="$current_req"
@@ -499,6 +517,15 @@ strategy_decide() {
     if [[ -n "$code_floor" && -n "$kc_decl_floor" ]] && ! version_ge "$kc_decl_floor" "$code_floor"; then
       req="$(core_requirement_raise_floor "$current_req" "$code_floor")"; composer="$req"; kc_raised=1
     fi
+    # A range pinned below the core it has to run on ('~11.4.0', 11.5): the
+    # module could not be installed there. That core is the one its Drupal
+    # root runs when it is a T core, else T's newest released minor (the one
+    # a test-bed gets).
+    kc_bed="$(drupal_run_root "$subject" 2> /dev/null || true)"
+    [[ -z "$kc_bed" ]] || kc_bed="$(drupal_core_version "$kc_bed" | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')"
+    [[ "${kc_bed%%.*}" == "$t" ]] || kc_bed="$(target_released_minor "$t")"
+    f="$(core_requirement_widen "$req" "$kc_bed")"
+    if [[ "$f" != "$req" ]]; then req="$f"; composer="$req"; kc_widened="$kc_bed"; fi
     if printf '%s' "$req" | grep_q -E "(^|[^0-9])($pre_re)([^0-9]|\$)"; then req_pre11=1; fi
     if [[ "$had_pre11" == "1" && "$req_pre11" == "0" ]]; then resolved="d11-only"; kc_dropped=1; fi
     if [[ "$req_pre11" == "1" ]]; then
@@ -551,7 +578,7 @@ strategy_decide() {
     --arg core_floor "$core_floor" --argjson d10_dropped "$d10_dropped" \
     --argjson target_compat "$target_compat" --arg req "$req" --arg composer "$composer" \
     --arg require_php "$require_php" --arg effective_floor "$effective_floor" --arg d10_support "$d10_support" \
-    --argjson kc_raised "$kc_raised" --arg kc_decl_floor "$kc_decl_floor" --argjson req_prev "$req_pre11" \
+    --argjson kc_raised "$kc_raised" --arg kc_widened "$kc_widened" --arg kc_decl_floor "$kc_decl_floor" --argjson req_prev "$req_pre11" \
     --argjson kc_dropped "$kc_dropped" --argjson eol "$current_has_eol" \
     --arg default_floor "$default_floor" --arg kp_range "$kp_range" --arg prev_php_min "$prev_php_min" --arg own_php_min "$own_php_min" \
     '{target: $t, php_target: $php_target, current: $current, floor_strategy: $floor_strategy,
@@ -562,7 +589,7 @@ strategy_decide() {
       repl_floor: $repl_floor, repl_why: $repl_why, code_floor: $code_floor,
       core_floor: $core_floor, d10_dropped: ($d10_dropped == 1), target_compatible: $target_compat,
       req: $req, composer: $composer, require_php: $require_php, effective_floor: $effective_floor,
-      d10_support: $d10_support, kc_raised: ($kc_raised == 1), kc_decl_floor: $kc_decl_floor,
+      d10_support: $d10_support, kc_raised: ($kc_raised == 1), kc_widened: $kc_widened, kc_decl_floor: $kc_decl_floor,
       req_prev: ($req_prev == 1), kc_dropped: ($kc_dropped == 1), current_has_eol: ($eol == 1),
       default_floor: $default_floor, keep_range: $kp_range, prev_php_min: $prev_php_min, own_php_min: $own_php_min}'
 }
@@ -640,7 +667,7 @@ recommend_core_target() {
   # The decision, field by field (one jq call; @sh keeps every value literal).
   local php_target current_req floor_strategy detected_floor has_composer legacy_note
   local branch resolved d10_decl_floor api_floor api_attr repl_floor repl_why code_floor dec_t core_floor d10_dropped target_compat
-  local req composer require_php effective_floor d10_support kc_raised kc_decl_floor
+  local req composer require_php effective_floor d10_support kc_raised kc_widened kc_decl_floor
   local req_pre11 kc_dropped current_has_eol current_has_11 bc_break
   eval "$(printf '%s' "$rec" | jq -r '@sh "php_target=\(.php_target) current_req=\(.current)
     floor_strategy=\(.floor_strategy) detected_floor=\(.detected_floor) has_composer=\(.has_composer)
@@ -649,7 +676,7 @@ recommend_core_target() {
     repl_floor=\(.repl_floor) repl_why=\(.repl_why) code_floor=\(.code_floor) dec_t=\(.target)
     core_floor=\(.core_floor) d10_dropped=\(.d10_dropped) target_compat=\(.target_compatible)
     req=\(.req) composer=\(.composer) require_php=\(.require_php)
-    effective_floor=\(.effective_floor) d10_support=\(.d10_support) kc_raised=\(.kc_raised)
+    effective_floor=\(.effective_floor) d10_support=\(.d10_support) kc_raised=\(.kc_raised) kc_widened=\(.kc_widened)
     kc_decl_floor=\(.kc_decl_floor) req_pre11=\(.req_prev) kc_dropped=\(.kc_dropped)
     current_has_eol=\(.current_has_eol) current_has_11=\(.current_has_target) bc_break=\(.bc_break)
     kp=\(.keep_range) pphp=\(.prev_php_min) ophp=\(.own_php_min) dfloor=\(.default_floor)"')"
@@ -665,7 +692,11 @@ recommend_core_target() {
   fi
 
   if [[ "$branch" == "keep-current" ]]; then
-    rationale+=("The module already declares a Drupal $t-compatible requirement ('$current_req'); keeping it unchanged (minimal change). Use the core-target choice to narrow it if you want.")
+    if [[ -n "$kc_widened" ]]; then
+      rationale+=("The module declares Drupal $t support, but '$current_req' stops below Drupal $kc_widened, where it could not be installed: widened to '$req' (minimal change).")
+    else
+      rationale+=("The module already declares a Drupal $t-compatible requirement ('$current_req'); keeping it unchanged (minimal change). Use the core-target choice to narrow it if you want.")
+    fi
     if [[ "$kc_raised" == "true" ]]; then
       if [[ -n "$api_floor" && "$code_floor" == "$api_floor" ]]; then
         rationale+=("The code uses $api_attr, which exists only from core $api_floor: the declared floor $kc_decl_floor is raised ('$current_req' -> '$req').")

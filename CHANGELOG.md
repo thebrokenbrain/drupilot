@@ -66,6 +66,21 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ### Fixed
 
+- One broken upstream rule no longer stops the whole digests pass: a rule whose
+  constructor asks for a class the installed Rector does not ship is left out
+  on its own (`missing-class` in `digests_filter.broken`) and the others run.
+  The `drupal-digests` commit of 2026-12-12 has such a rule, so a fresh port
+  ended its digests pass with exit 4.
+- A module or theme pinned below the core it has to run on (`~11.4.0` on a
+  Drupal 11.5 site) had no upgrade plan (`range-excludes-bed`). With `auto` its
+  range is now widened to admit that core (`^11.4`).
+- `drupilot.sh plan show` says why no plan resolves, instead of only naming the
+  script that does.
+- The port report counted the files Rector rewrote as changed even when every
+  rewrite was reverted, and said "Remaining deprecations 0" with soft ones left.
+  It now tells the rewrites from what the port changes, and says how many
+  deprecations are only reported.
+- `/drupilot-layers` still described its sandbox for a Drupal 11 target only.
 - The port report of a Drupal 12 port said "PHP target 8.3" while the plan's was
   8.5.
 - On Drupal 10 (PHPUnit 9) `run-phpunit.sh` counted 0 executed tests although

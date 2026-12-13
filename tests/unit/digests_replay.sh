@@ -301,6 +301,22 @@ mk_bin "$STUBS2/php" 'case "$1" in -r) echo 8.3.30;; -v) echo "PHP 8.3.30 (cli)"
 assert_eq "  a rule php -l rejects: left out too" \
   "$T_RC|$(j '[.digests_filter.broken[] | [.rule, .reason]]')|$(j '.digests_filter.kept')" \
   '0|[["BRuleRector","no-open-tag"],["CRuleRector","php-lint"]]|2'
+# A rule whose constructor needs a class the installed Rector does not ship
+# (the 1.1 site test: UseNodesToAddCollector, Rector 2.9): Rector builds every
+# rule first, so the one rule stopped the whole pass. Left out on its own.
+mk_bin "$STUBS2/php" 'case "$1" in -r) echo 8.3.30;; -v) echo "PHP 8.3.30 (cli)";; -l) echo "No syntax errors detected in $2";; *digests-check.php) awk -F"\t" "/d-rule-444/ { print \$1 \"\\tRector\\\\Gone\" }";; esac; exit 0'
+: > "$R/calls"; t_run env PATH="$STUBS2:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --digests --json
+assert_eq "  a rule that needs a class this Rector lacks: left out too, the others run" \
+  "$T_RC|$(j '[.digests_status, [.digests_filter.broken[] | [.rule, .reason]], .digests_filter.kept]')" \
+  '0|["ok",[["BRuleRector","no-open-tag"],["DRuleRector","missing-class"]],2]'
+assert_eq "  nothing of the check is left behind" "$(find "$R/.drupilot/runtime" -name 'digests-check.*.tsv' | wc -l | tr -d ' ')" "0"
+# The same rule when nothing else is broken (an empty list of broken files).
+git -C "$DG" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false reset -q --hard "$SHA"
+DRUPILOT_PROJECT_DIR="$R" lock_set .digests.sha "$SHA" > /dev/null
+: > "$R/calls"; t_run env PATH="$STUBS2:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --digests --json
+assert_eq "  it is the only broken one: left out as well" \
+  "$T_RC|$(j '[.digests_status, [.digests_filter.broken[] | [.rule, .reason]], .digests_filter.kept]')" \
+  '0|["ok",[["DRuleRector","missing-class"]],3]'
 # An uppercase open tag loads in PHP: kept, nothing broken.
 git -C "$DG" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false reset -q --hard "$SHA"
 printf '<?PHP\n\ndeclare(strict_types=1);\n\nfinal readonly class BRuleRector extends AbstractRector\n{\n}\n' > "$DG/rector/rules/b-rule-222.php"

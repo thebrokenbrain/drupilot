@@ -232,6 +232,8 @@ assert_eq "  it validates against the schema" "$(valid "$T_OUT")" ""
 t_run "$T_SH" "$T_REPO/scripts/analysis/port-report.sh" --subject "$S" --manifest "$SD/port-manifest.json"
 REP="$(cat "$(t_out)" 2> /dev/null || true)"
 assert_match "port-report.sh: the resolved item's why" "$REP" '`W-00000000000a` \(resolved by the port; ai-free, `src/Form/WidgetImportForm.php`\): Fixed by hand'
+assert_match "port-report.sh: Rector's rewrites apart from what the port changes" "$REP" '^[0-9]+ file\(s\) rewritten\. The port as a whole changes [0-9]+ file\(s\)'
+assert_match "  the deprecations left say what they count" "$REP" '^[0-9]+ to fix for Drupal 1[0-9]\.'
 assert_match "  the manual edit's why" "$REP" '- legacy_widgets.info.yml — _why:_ core_version_requirement raised'
 mf --json
 assert_eq "  a later run without --rationale keeps both" \

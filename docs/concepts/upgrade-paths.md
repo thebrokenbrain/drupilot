@@ -111,7 +111,9 @@ The range the port declares follows a **strategy**. The `/drupilot-port`
 - `auto` keeps the previous major while that major is supported and the port
   stays backwards compatible, else it declares the target only. Drupal 10 is
   end of life, so `auto` for Drupal 11 declares `^11`. A module already
-  compatible keeps its declaration (`keep-current`).
+  compatible keeps its declaration (`keep-current`). One pinned below the core
+  it has to run on (`~11.4.0` on an 11.5 site) is widened to admit it
+  (`^11.4`), since it could not be installed there otherwise.
 - A kept floor is raised when the code needs it (`^10.N || ^11`), and a higher
   floor the module already declares is never lowered.
 - `explicit` is `--range`, or a `DRUPILOT_DRUPAL_TARGET` that admits two or

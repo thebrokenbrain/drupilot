@@ -108,7 +108,8 @@
 #                      config_only (kept: drupal-rector has them in a set this
 #                      port does not load, or the yml names no class),
 #                      rejected: [rules], broken: [{rule, file, reason:
-#                      no-open-tag | php-lint}] (left out: they cannot load),
+#                      no-open-tag | php-lint |
+#                      missing-class}] (left out: they cannot load),
 #                      kept: n} and digests_review:
 #                      {digests_sha, input_hash, rules: [{rule, files,
 #                      verdict: accept | reject | pending}], rejected,
@@ -892,6 +893,31 @@ elif [[ "$USE_DIGESTS" == "1" ]]; then
           _c="$(jq -r --arg f "$_b" '.kept[] | select(.file == $f) | .rule' <<< "$DIGESTS_FILTER" | sed -n '1p')"
           [[ -n "$_c" ]] && printf '%s\t%s\t%s\n' "$_b" "$_c" "php-lint" >> "$TMP_DIGESTS_BROKEN"
         done
+      fi
+      # A rule whose constructor asks for a class the installed Rector does not
+      # ship (UseNodesToAddCollector, gone from Rector 2.9): Rector builds
+      # every registered rule first, so it would stop the whole pass too. Asked
+      # of that Rector (scripts/php/digests-check.php), in one run; no answer
+      # leaves every rule in.
+      _rt=""
+      if [[ -n "$_lint_files" ]] && { [[ -n "$DIGESTS_RUNNER" ]] || have_cmd php; }; then _rt="$(stage_runtime "$DRUPAL_ROOT" || true)"; fi
+      if [[ -n "$_rt" ]]; then
+        _list="$_rt/digests-check.$$.tsv"
+        jq -r --arg d "$_rel" '.kept[] | "\($d)/\(.file)\t\(.rule)"' <<< "$DIGESTS_FILTER" \
+          | awk -F'\t' -v d="$_rel/" 'FILENAME == ARGV[1] { bad[d $1] = 1; next } !($1 in bad)' "$TMP_DIGESTS_BROKEN" - > "$DRUPAL_ROOT/$_list"
+        _chk_cmd="php $_rt/digests-check.php < $_list"
+        if [[ -n "$DIGESTS_RUNNER" ]]; then
+          _bad="$(cd "$DRUPAL_ROOT" && $DIGESTS_RUNNER "$_chk_cmd" < /dev/null 2> /dev/null || true)"
+        else
+          _bad="$(cd "$DRUPAL_ROOT" && sh -c "$_chk_cmd" < /dev/null 2> /dev/null || true)"
+        fi
+        rm -f "$DRUPAL_ROOT/$_list"
+        while IFS=$'\t' read -r _b _miss; do
+          [[ -n "$_b" && -n "$_miss" ]] || continue
+          _b="${_b#"$_rel"/}"
+          _c="$(jq -r --arg f "$_b" '.kept[] | select(.file == $f) | .rule' <<< "$DIGESTS_FILTER" | sed -n '1p')"
+          [[ -n "$_c" ]] && printf '%s\t%s\t%s\n' "$_b" "$_c" "missing-class" >> "$TMP_DIGESTS_BROKEN"
+        done <<< "$_bad"
       fi
       DIGESTS_FILTER="$(jq -c -R -s --argjson f "$DIGESTS_FILTER" '
         (split("\n") | map(select(length > 0) | split("\t") | {file: .[0], rule: .[1], reason: .[2]}) | sort_by(.rule)) as $b

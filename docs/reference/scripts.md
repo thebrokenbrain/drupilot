@@ -16,7 +16,8 @@ to when the span did not run (AR-26).
 `plan show` prints the upgrade plan of the subject: the plan frozen in its
 Drupal root's lock when it is the subject's (plan_for_subject), else a fresh
 draft from scripts/analysis/upgrade-path.sh (nothing is written). Without a
-subject or a plan (the resolver refuses), it says so in one line. Read-only.
+subject or a plan (the resolver refuses: with its reason), it says so in one
+line. Read-only.
 
 Usage:
   drupilot.sh plan show [--subject DIR] [--root DIR] [--json]
@@ -2357,7 +2358,8 @@ Options:
                      config_only (kept: drupal-rector has them in a set this
                      port does not load, or the yml names no class),
                      rejected: [rules], broken: [{rule, file, reason:
-                     no-open-tag | php-lint}] (left out: they cannot load),
+                     no-open-tag | php-lint |
+                     missing-class}] (left out: they cannot load),
                      kept: n} and digests_review:
                      {digests_sha, input_hash, rules: [{rule, files,
                      verdict: accept | reject | pending}], rejected,

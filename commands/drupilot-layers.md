@@ -144,17 +144,18 @@ Adding the proposed dependencies is never pre-answered:
    (never under `web/modules`), and a module that is a sub-directory of a
    repository is **copied**, never moved out of it:
    - `in-place` — `<dir>` is inside a Drupal root whose core is installed. If
-     `.in_place_ok` is true (the site already runs Drupal 11, `.core_version`),
+     `.in_place_ok` is true (the site already runs T, `.core_version`; a site
+     that runs a supported major keeps it as T unless another one is asked for),
      every module is ported **in place, in that one site**: the modules a layer
      depends on are installed alongside it, which is what lets its tests run.
-     If it is false the site is still on Drupal 10, where a Drupal 11 port
+     If it is false the site is still on an older major, where the port to T
      cannot run: say so and port in a test-bed instead — set
-     `DRUPILOT_WORKSPACE_DIR=<parent of the project>/<project dir>-d11` (outside
+     `DRUPILOT_WORKSPACE_DIR=<parent of the project>/<project dir>-d<T>` (outside
      the repository) for every module and continue as `project-no-core`.
    - `project-no-core` — a Composer project checkout without installed core (a
      monorepo clone: `web/core` and `vendor/` are gitignored). Every module goes
      into ONE shared test-bed outside the repository, `.shared_root`
-     (`<parent>/<project dir>-d11`, the resolver's default `drupal_root` for each
+     (`<parent>/<project dir>-d<T>`, the resolver's default `drupal_root` for each
      module, so nothing needs to be set), with `copy` placement. Nothing to choose.
    - `repo-subdir` / `standalone` — a loose folder of modules (in a git
      repository that is not a Drupal project, or not in git). Ask with
@@ -162,7 +163,7 @@ Adding the proposed dependencies is never pre-answered:
      option, it changes nothing):
      - **One test-bed per module** (today's behavior, recommended when the
        layer's modules do not depend on each other or on earlier layers) — each
-       module gets its own `<name>-d11` test-bed, next to the repository
+       module gets its own `<name>-d<T>` test-bed, next to the repository
        (`repo-subdir`) or next to the module (`standalone`).
      - **One shared test-bed for the whole set** — set
        `DRUPILOT_WORKSPACE_DIR=<.shared_root>` for every module, so a module and
@@ -184,9 +185,9 @@ Adding the proposed dependencies is never pre-answered:
 
    **Patches of a copied module.** The copy gets a git baseline (its own
    repository whose first commit is the module as committed in the origin), so
-   `make-patch.sh --local` on the copy writes `<name>-port-to-drupal-11.patch`
+   `make-patch.sh --local` on the copy writes `<name>-port-to-drupal-<T>.patch`
    relative to the module, as for a single module, plus
-   `<name>-port-to-drupal-11-repo.patch` with paths relative to the origin
+   `<name>-port-to-drupal-<T>-repo.patch` with paths relative to the origin
    repository's root (`web/modules/custom/<name>/...`), to `git apply` at the
    monorepo root. Relay both paths. The origin repository is never written to:
    `origin-hygiene.sh --check --subject <origin module dir>` proves it.

@@ -196,6 +196,9 @@ PHP_TARGET="$(mget '.php_target' "$(resolve_php_target "$SUBJECT")")"
 BUMP="$(mget '.version_bump' 'n/a')"
 RECTOR_FILES="$(mget '.rector_official_files' 'n/a')"
 DEPR="$(mget '.deprecations_remaining' 'n/a')"
+SOFT_DEPR="$(mget '.soft_deprecations | objects | .counts.soft' '')"
+FILES_CHANGED="$(mget '.files_changed | if type == "array" then length else . end' '')"
+REVERTS="$(mget '.decisions | objects | .by_kind["rector-revert"]' '0')"
 D10="$(mget '.d10_support' '')"
 PATCH="$(mget '.patch' '')"
 
@@ -407,7 +410,12 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   fi
 
   printf '## What changed\n\n'
-  printf '### Rector (official pass)\n\n%s file(s) changed.\n\n' "$RECTOR_FILES"
+  # What the pass rewrote, and what the port still changes: a rewrite that was
+  # reverted (or redone by hand) is not part of the port.
+  printf '### Rector (official pass)\n\n%s file(s) rewritten.' "$RECTOR_FILES"
+  [[ -z "$FILES_CHANGED" ]] || printf ' The port as a whole changes %s file(s)%s.' "$FILES_CHANGED" \
+    "$([[ "$REVERTS" == "0" ]] || printf ' (%s Rector change(s) reverted, see the decision log)' "$REVERTS")"
+  printf '\n\n'
 
   printf '### Digests layer (AI-generated, unlicensed)\n\n'
   if [[ "$(printf '%s' "$M" | jq -r '.digests.skipped // false' 2>/dev/null)" == "true" ]]; then
@@ -450,7 +458,14 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   ' 2>/dev/null || true)"
   [[ -z "$_also" ]] || printf '\n_Also explained:_\n\n%s\n' "$_also"
   printf '\n'
-  printf '### Remaining deprecations\n\n%s\n\n' "$DEPR"
+  printf '### Remaining deprecations\n\n'
+  if [[ "$DEPR" =~ ^[0-9]+$ ]]; then
+    printf '%s to fix for Drupal %s.' "$DEPR" "$TMAJ"
+    [[ ! "$SOFT_DEPR" =~ ^[1-9][0-9]*$ ]] || printf ' %s more still work on every Drupal %s core and are only reported (removed in a later major).' "$SOFT_DEPR" "$TMAJ"
+    printf '\n\n'
+  else
+    printf '%s\n\n' "$DEPR"
+  fi
 
   # A generated manifest (manifest.sh, schema 1): the worklist by lane and
   # status, the codemods in effect, and the rationale the model gave per item.

@@ -9,7 +9,8 @@
 # `plan show` prints the upgrade plan of the subject: the plan frozen in its
 # Drupal root's lock when it is the subject's (plan_for_subject), else a fresh
 # draft from scripts/analysis/upgrade-path.sh (nothing is written). Without a
-# subject or a plan (the resolver refuses), it says so in one line. Read-only.
+# subject or a plan (the resolver refuses: with its reason), it says so in one
+# line. Read-only.
 #
 # Usage:
 #   drupilot.sh plan show [--subject DIR] [--root DIR] [--json]
@@ -69,8 +70,11 @@ fi
 
 if [[ -z "$PLAN" ]]; then
   if is_subject "$SUBJECT"; then
-    printf 'drupilot plan: none resolves for %s (run scripts/analysis/upgrade-path.sh --subject "%s" for the reason).\n' \
-      "$(basename "$SUBJECT")" "$SUBJECT"
+    # The resolver's own reason, so nobody has to guess one.
+    WHY="$("$BASH" "$(plugin_root)/scripts/analysis/upgrade-path.sh" --subject "$SUBJECT" ${ROOT:+--root "$ROOT"} 2> /dev/null < /dev/null \
+      | jq -r 'select(.status == "refused") | .message // empty' 2> /dev/null || true)"
+    printf 'drupilot plan: none resolves for %s. %s (scripts/analysis/upgrade-path.sh --subject "%s" lists the choices.)\n' \
+      "$(basename "$SUBJECT")" "${WHY:-The resolver gave no reason.}" "$SUBJECT"
   else
     printf 'drupilot plan: no module or theme here (%s); pass --subject DIR.\n' "$SUBJECT"
   fi
