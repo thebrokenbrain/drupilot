@@ -207,7 +207,7 @@ REPORT="$(jq -n --argjson L "$LAYERS" --argjson R "$REG" --argjson H "$HYG" --ar
 while IFS=$'\x1f' read -r i subj; do
   [[ -n "$subj" ]] || continue
   rec="$(port_record_json "$subj" 2>/dev/null || true)"
-  printf '%s' "$rec" | jq -e 'type == "object"' >/dev/null 2>&1 || continue
+  [[ -n "$rec" ]] && printf '%s' "$rec" | jq -e 'type == "object"' >/dev/null 2>&1 || continue
   REPORT="$(printf '%s' "$REPORT" | jq -c --argjson i "$i" --argjson p "$rec" \
     '.modules[$i].port = (if $p.manifest or $p.decisions > 0 or ($p.rector_rules | length) > 0 then $p else null end)')"
 done < <(printf '%s' "$REPORT" | jq -r '.modules | to_entries[] | [(.key | tostring), .value.subject] | join("\u001f")')

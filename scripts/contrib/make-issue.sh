@@ -44,7 +44,8 @@
 #   --phase        'port' (default) or 'refactor' — drives the default Problem/
 #                  Proposed-resolution prose (a minimal port preserves behavior;
 #                  a refactor modernizes to the Drupal 11 way with a major bump).
-#   --title        issue title (default: DRUPILOT_ISSUE_TITLE).
+#   --title        issue title (default: DRUPILOT_ISSUE_TITLE, else
+#                  "Drupal <target> compatibility").
 #   --summary      one/two-line summary of what the port did (comment body).
 #   --problem      Problem/Motivation prose (default: a generic port rationale).
 #   --resolution   Proposed resolution prose (default: the minimal-port steps).
@@ -178,7 +179,8 @@ MODULE_SLUG="$(patch_project_slug "$PROJECT")"
 # ---------------------------------------------------------------------------
 # Recommended field values (DRUPILOT_ISSUE_* defaults; env overrides win).
 # ---------------------------------------------------------------------------
-[[ -n "$TITLE" ]] || TITLE="$(config_get DRUPILOT_ISSUE_TITLE "Drupal $TMAJ compatibility")"
+[[ -n "$TITLE" ]] || TITLE="$(config_get DRUPILOT_ISSUE_TITLE "")"
+[[ -n "$TITLE" ]] || TITLE="Drupal $TMAJ compatibility"
 CATEGORY="$(config_get DRUPILOT_ISSUE_CATEGORY "Task")"
 PRIORITY="$(config_get DRUPILOT_ISSUE_PRIORITY "Normal")"
 COMPONENT="$(config_get DRUPILOT_ISSUE_COMPONENT "Code")"
@@ -335,6 +337,7 @@ render() {  # render <template_file>
       line = repl(line, "{{PROBLEM_MOTIVATION}}",  ENVIRON["T_PROBLEM"])
       line = repl(line, "{{PROPOSED_RESOLUTION}}", ENVIRON["T_RESOLUTION"])
       line = repl(line, "{{REMAINING_TASKS}}",     ENVIRON["T_REMAINING"])
+      line = repl(line, "{{TARGET_MAJOR}}",        ENVIRON["T_TARGET_MAJOR"])
       line = repl(line, "{{KIND}}",                ENVIRON["T_KIND"])
       line = repl(line, "{{SUMMARY}}",             ENVIRON["T_SUMMARY"])
       line = repl(line, "{{PATCH_NAME}}",          ENVIRON["T_PATCH_NAME"])
@@ -347,7 +350,7 @@ render() {  # render <template_file>
 
 export T_PROJECT="$PROJECT" T_PROBLEM="$PROBLEM" T_RESOLUTION="$RESOLUTION" \
        T_REMAINING="$REMAINING" T_KIND="$KIND_TEXT" T_SUMMARY="$SUMMARY" \
-       T_PATCH_NAME="$PATCH_NAME" T_BASE="$BASE_TEXT" T_ISSUE_URL="$ISSUE_URL"
+       T_TARGET_MAJOR="$TMAJ" T_PATCH_NAME="$PATCH_NAME" T_BASE="$BASE_TEXT" T_ISSUE_URL="$ISSUE_URL"
 
 TPL_DIR="$(plugin_root)/templates"
 SUMMARY_TPL="$TPL_DIR/issue-summary.md.tmpl"

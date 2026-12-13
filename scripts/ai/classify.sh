@@ -28,6 +28,9 @@
 #                 files are not read: every applied action counts as in
 #                 effect.)
 #   ai-free       an analysis error or deprecation no recipe matches
+#                 (advisory PHPStan rules, which ask for a change no Drupal
+#                 version requires, never make an item block:
+#                 PHPSTAN_ADVISORY_RULES_ERE)
 #   human         a catalog finding no recipe matches; the PHP window's are
 #                 too, with a reason: removed-in-target-php (a construct
 #                 php-target.sh finds removed, or syntax a php -l leg rejects
@@ -138,7 +141,7 @@ if [[ -n "$SUBJECT" ]]; then ERA="$(plan_get_own "$SUBJECT" .source.major)"; fi
 
 # Every finding with its lane, recipe and reason; then the items.
 jq -c --slurpfile rc "$TMP/recipes.json" --slurpfile asf "$TMP/actions.json" --arg floor "$FLOOR" --arg era "$ERA" --arg fh "$FHASH" \
-  "$(actions_jq_defs)"'
+  --arg adv "$PHPSTAN_ADVISORY_RULES_ERE" "$(actions_jq_defs)"'
   ["rector", "rector-custom", "codemod", "ai-templated", "ai-free", "test-adapt", "human", "deferred"] as $order
   | $rc[0].recipes as $recipes | $asf[0] as $st
   | (if $floor == "" then null else $floor end) as $F
@@ -219,9 +222,9 @@ jq -c --slurpfile rc "$TMP/recipes.json" --slurpfile asf "$TMP/actions.json" --a
          category: ($t.category // $h.class),
          explanation: ($t.why // $h.message),
          change_record_search_url: ($t.change_record_search_url // null),
-         # (new.static is how core writes create(): a port leaves it alone, and
-         # new self() there breaks subclasses, port-safety static-factory.)
-         blocking: ($h.c.lane != "deferred" and any($g[]; .severity == "error" and (.rule // "") != "new.static")),
+         # (An advisory PHPStan rule asks for a change no Drupal version
+         # requires: PHPSTAN_ADVISORY_RULES_ERE.)
+         blocking: ($h.c.lane != "deferred" and any($g[]; .severity == "error" and (.tool != "phpstan" or ((.rule // "") | test($adv) | not)))),
          reason: ([$g[] | .c.reason | select(. != null)] | unique | if length == 0 then null else join("; ") end),
          status: (if $h.c.lane == "deferred" then "deferred" elif all($g[]; .c.applied == true) then "applied" else "open" end)})
   | sort_by([(.lane as $l | $order | index($l)), .file, .anchor])' "$FINDINGS" > "$TMP/items.json"

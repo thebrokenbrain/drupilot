@@ -695,6 +695,9 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
     printf '\n'
   fi
 
+  NEXTM="$(next_major_section "$(next_major_removals "$SUBJECT" "$TMAJ")")"
+  [[ -z "$NEXTM" ]] || printf '%s\n\n' "$NEXTM"
+
   if [[ -n "$HYG" ]]; then
     printf '## Origin hygiene\n\n'
     printf '%s' "$HYG" | jq -r '

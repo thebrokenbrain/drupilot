@@ -1,6 +1,6 @@
 {
   "counts": {
-    "blocking": 1,
+    "blocking": 0,
     "by_lane": {
       "ai-free": 1,
       "deferred": 1
@@ -15,7 +15,7 @@
         "src/AcmeFormatter.php"
       ],
       "anchor": "Drupal\\acme_core\\AcmeFormatter::__construct",
-      "blocking": true,
+      "blocking": false,
       "category": "analysis",
       "change_record_search_url": null,
       "era": null,
@@ -64,7 +64,7 @@
   "meta": {
     "findings_hash": "sha256:7ae0922d32c50405a02714b54995a5cdc7639a37ad71fdbb095c3b84a5c44138",
     "recipes_hash": "sha256:4b912d18e4e730aabe74fd43969078e01de438c21fa70f60f32045b1a8ce4cc7",
-    "worklist_hash": "sha256:7818547245c9f6efbda65f0221f5d49141a4ac6249c118eb927cb444904d32e6"
+    "worklist_hash": "sha256:315cd8bb9d839cac8e497d22fbbb2d11554ca1f95632ead517e25a5b10cf8bd0"
   },
   "schema": 1,
   "stage": "assess",

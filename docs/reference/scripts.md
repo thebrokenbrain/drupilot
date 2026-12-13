@@ -168,6 +168,9 @@ codemod > ai-templated > ai-free > test-adapt > human > deferred.
                 files are not read: every applied action counts as in
                 effect.)
   ai-free       an analysis error or deprecation no recipe matches
+                (advisory PHPStan rules, which ask for a change no Drupal
+                version requires, never make an item block:
+                PHPSTAN_ADVISORY_RULES_ERE)
   human         a catalog finding no recipe matches; the PHP window's are
                 too, with a reason: removed-in-target-php (a construct
                 php-target.sh finds removed, or syntax a php -l leg rejects
@@ -556,7 +559,9 @@ hard-break files, the hygiene totals, findings_hash, worklist_hash and
 subject_digest; its time under meta) to the subject's hidden state dir,
 renders viability-report.md from templates/viability-report.md.tmpl into
 the visible .drupilot/ dir, and records the assessed stage with its effort.
-Next-major findings never count (X18). The settings are read from the
+Next-major findings never count (X18); next_major lists what the major
+after the target removes from core that the code still uses (absent when
+nothing). The settings are read from the
 subject's Drupal root (DRUPILOT_PROJECT_DIR), wherever it is run from. When
 Rector, PHPStan, the port-safety checks or the signature scan gave no
 verdict (findings.json tools: failed or missing), the verdict is
@@ -3149,7 +3154,8 @@ Usage:
   --phase        'port' (default) or 'refactor' — drives the default Problem/
                  Proposed-resolution prose (a minimal port preserves behavior;
                  a refactor modernizes to the Drupal 11 way with a major bump).
-  --title        issue title (default: DRUPILOT_ISSUE_TITLE).
+  --title        issue title (default: DRUPILOT_ISSUE_TITLE, else
+                 "Drupal <target> compatibility").
   --summary      one/two-line summary of what the port did (comment body).
   --problem      Problem/Motivation prose (default: a generic port rationale).
   --resolution   Proposed resolution prose (default: the minimal-port steps).

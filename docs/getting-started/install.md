@@ -48,7 +48,8 @@ Claude Code can also update the plugin on its own. Auto-update is off by default
 as drupilot's: turn it on in `/plugin` → Marketplaces. When it runs, it fires within a few minutes of a session's
 first message and asks you to run `/reload-plugins`.
 
-Coming from drupilot 0.9? Read [Upgrading from 0.9 to 1.0](../upgrading/0.9-to-1.0.md) first.
+Coming from drupilot 1.0? Read [Upgrading from 1.0 to 1.1](../upgrading/1.0-to-1.1.md): the default target is now
+Drupal 12. Coming from 0.9? Read [Upgrading from 0.9 to 1.0](../upgrading/0.9-to-1.0.md) first.
 
 ## Develop or test a checkout
 

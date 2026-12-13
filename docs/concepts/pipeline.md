@@ -15,7 +15,7 @@ the stages in the records and in these docs (and in the progress view drupilot
 [pipeline reference](../reference/pipeline.md) lists each stage with its
 inputs, outputs and the gate to leave it.
 
-In order, for a port of a Drupal 10 module to Drupal 11:
+In order, whatever the source and the target:
 
 1. **doctor**: the requirements of the next stage are there.
 2. **plan-draft**: the target and the PHP are chosen, and the upgrade plan is

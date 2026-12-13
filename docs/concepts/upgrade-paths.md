@@ -176,6 +176,14 @@ lock, per project and declared range), counts the hard breaks in its verdict, an
 `viability-report.md`. Each one is a `human` item of the worklist, and an open
 blocking one keeps a ported module `blocked` in `port-summary.sh`.
 
+### The major after the target
+
+A port to Drupal 11.5 also says what Drupal 12 will remove. `toolbar`, for
+example, still works in 11.5 and is gone from core in 12. Both
+`viability-report.md` and `port-report.md` get a "What Drupal 12 will remove"
+section, only when the code uses something on that list. `assess.json` has it as
+`next_major`. It never counts in the verdict and never blocks the port.
+
 ## Refusals
 
 When no plan fits the request, the resolver writes nothing and exits 2. It

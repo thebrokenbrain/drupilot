@@ -4,6 +4,8 @@ Recorrido completo de una portabilidad con **drupilot**: qué **herramienta** ac
 
 *Léelo en inglés: [FLOW.md](FLOW.md).*
 
+> El ejemplo es un port a **Drupal 11**. Un port a Drupal 12 o 10 sigue los mismos pasos con su propio banco de pruebas, rango de core y sets de Rector: ver [Upgrade paths](docs/concepts/upgrade-paths.md) (en inglés).
+
 ## Cómo verlo
 
 Este documento usa **Mermaid**. Para verlo renderizado:

@@ -81,7 +81,7 @@ Oldest cached base core `auto` reuses when no core version is frozen yet (`0` = 
 
 ### `DRUPILOT_CORE_TARGET_STRATEGY`
 
-Core compatibility decision: `auto` (keep `^10 || ^11` while backwards-compatible, switch to `^11` on a BC break / refactor), `d11-only`, or `keep-d10`. For another target the names are `target-only` (`^T`) and `keep-previous` (the major before T as well: `^11.4 || ^12`, `^9.5 || ^10`). The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.
+Core compatibility decision: `auto` (keeps the previous major while it is supported and the port is backwards-compatible: `^11` for Drupal 11, `^11.4 || ^12` for Drupal 12), `d11-only`, or `keep-d10`. For another target the names are `target-only` (`^T`) and `keep-previous` (the major before T as well: `^11.4 || ^12`, `^9.5 || ^10`). The 1.0 names `target-only` and `keep-previous` are accepted as `d11-only` and `keep-d10` (config/migrations.json value_aliases), and `widest` as `keep-d10` for Drupal 11; drupilot itself still writes the 0.9 names for Drupal 11 (CC-07). Keeping D10 also declares a composer `require.php` floor (see `DRUPILOT_REQUIRE_PHP_FLOOR`), and the choice yields a SemVer version-bump verdict.
 
 - **Default:** `auto`
 - **Type:** enum — one of `auto`, `d11-only`, `keep-d10`, `target-only`, `keep-previous`, `widest`
@@ -175,9 +175,9 @@ Default issue Priority, as the Drupal.org form names it (`Critical` / `Major` / 
 
 ### `DRUPILOT_ISSUE_TITLE`
 
-Default title for the generated Drupal.org issue.
+Default title for the generated Drupal.org issue. Empty means `Drupal <target> compatibility`.
 
-- **Default:** `Drupal 11 compatibility`
+- **Default:** empty
 - **Type:** string
 
 ### `DRUPILOT_LAYERS_SANDBOX`
@@ -341,7 +341,7 @@ Whether you opted into the Phase 2 refactor for the next-step recommendation (`n
 
 ### `DRUPILOT_WORKSPACE_DIR`
 
-Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d11`, or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d11` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not.
+Explicit path for the Drupal test-bed root. Empty means a sibling `<parent>/<machine_name>-d<T>` (`-d12` for Drupal 12), or, for a module inside a repository, a test-bed next to that repository (`<parent>/<project>-d<T>` for a Drupal project without installed core). Keep it outside your repository: `resolve-workspace.sh` warns when it is not.
 
 - **Default:** empty
 - **Type:** path

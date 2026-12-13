@@ -250,7 +250,7 @@ rector_skip_block() {
 # code (AddCommentService; ADR 0034).
 rector_bc_block() {
   local min en
-  if printf '%s' "${1:-}" | jq -e 'any((.rector.drupal_sets // [])[]; test("^Drupal[89]SetList::"))' > /dev/null 2>&1; then
+  if [[ -n "${1:-}" ]] && printf '%s' "$1" | jq -e 'any((.rector.drupal_sets // [])[]; test("^Drupal[89]SetList::"))' > /dev/null 2>&1; then
     cat <<'EOF'
 
 // The Drupal 8 and 9 rules would leave "TODO: Drupal Rector Notice" comments
@@ -494,6 +494,14 @@ phpstan_profile_block() {
   fi
   return 0
 }
+
+# The PHPStan findings no Drupal version requires a change for, so a worklist
+# item made only of them never blocks a port (classify.sh): new static() (how
+# core writes create(); new self() there breaks subclasses), phpstan-drupal's
+# opinion rules the compat profile turns off (a site without drupilot's
+# phpstan.neon runs them: the 1.1 site test), and PHPDoc tags PHP never reads.
+# shellcheck disable=SC2034  # read by scripts/ai/classify.sh
+PHPSTAN_ADVISORY_RULES_ERE='^(new\.static|globalDrupalDependencyInjection\..+|drupal\.entityStorage(DirectInjection|PropertyAssignment)|nonAbstractTestClass\.NameNoSuffixTest|classExtendsInternalClass\..+|varTag\..+|phpDoc\..+|phpDocSee\..+|parameter\.notFound)$'
 
 # phpstan_cache_key PLAN [MIN MAX] -> the first 12 hex digits of the plan's
 # hash (upgrade_plan_hash's form: meta excluded), the directory of

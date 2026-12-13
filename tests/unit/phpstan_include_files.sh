@@ -23,7 +23,12 @@ cat > "$R/vendor/bin/phpstan" <<EOF
 echo "\$*" > "$T_TMP/args"
 echo '{"totals":{"errors":0,"file_errors":0},"files":{},"errors":[]}'
 EOF
-chmod +x "$R/vendor/bin/phpstan"
+# run-phpstan.sh asks for php or composer, which the CI containers do not have.
+mkdir -p "$T_TMP/stubs"
+printf '#!/bin/sh\necho "PHP 8.3.0 (cli)"\n' > "$T_TMP/stubs/php"
+printf '#!/bin/sh\necho "Composer version 2.8.0 2025-01-01 00:00:00"\n' > "$T_TMP/stubs/composer"
+chmod +x "$R/vendor/bin/phpstan" "$T_TMP/stubs/php" "$T_TMP/stubs/composer"
+PATH="$T_TMP/stubs:$PATH"; export PATH
 ps_() { t_run "$T_SH" "$T_REPO/scripts/analysis/run-phpstan.sh" --subject "$M" --json; }
 conf() { sed -n 's/.*--configuration \([^ ]*\).*/\1/p' "$T_TMP/args"; }
 W="$R/.drupilot/phpstan-include-files.neon"

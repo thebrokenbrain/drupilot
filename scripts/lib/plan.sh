@@ -63,6 +63,7 @@
 # plan_freeze writes it to the root's lock (upgrade-path.sh --freeze only),
 # plan_frozen and plan_get read it back without creating anything;
 # plan_for_subject / plan_render_fallback give the configs their plan.
+# next_major_removals / next_major_section: what the major after T removes.
 # =============================================================================
 
 version_data_dir() {
@@ -1150,4 +1151,44 @@ target_ddev_type() {
 # new one (09-R10).
 target_patch_globs() {
   printf '%s\n' '*-port-to-drupal-11.patch' '*-port-to-drupal-11-*.patch' '*-port-to-drupal-*.patch'
+}
+
+# next_major_removals SUBJECT [T] -> what the code takes from core that the
+# major after T removes, {major, removals[{name, kind, removed_in,
+# replacement_project, core_alternative, files}]}: a module updated to 11.5
+# that declares drupal:toolbar stops installing on Drupal 12. Nothing when
+# there is none, no data for that major (config/targets/<T+1>.json), or no
+# scan. Offline, informative: it never counts in a verdict nor blocks.
+next_major_removals() {
+  local s="${1:-}" t n
+  t="$(target_names_major "${2:-}")"
+  [[ -d "$s" && "$t" =~ ^[0-9]+$ ]] && have_cmd jq || return 0
+  n=$((t + 1))
+  [[ -n "$(target_get "$n" '.major')" ]] || return 0
+  "$BASH" "$(plugin_root)/scripts/analysis/scan-removals.sh" --subject "$s" --target "$n" --source "$t" --offline --json \
+    2> /dev/null < /dev/null | jq -c --argjson n "$n" '
+      # A theme composer.json already requires from contrib needs nothing.
+      [.core_removals[] | select((.kind == "theme" and .action == "composer-required") | not)]
+      | group_by([.kind, .name])
+      | map({name: .[0].name, kind: .[0].kind, removed_in: .[0].removed_in, replacement_project: .[0].replacement_project,
+             core_alternative: .[0].core_alternative, files: ([.[].files[]] | unique)})
+      | select(length > 0) | {major: $n, removals: .}' 2> /dev/null || true
+  return 0
+}
+
+# next_major_section JSON -> next_major_removals' answer as a Markdown section
+# (the viability and port reports); nothing for an empty one.
+next_major_section() {
+  [[ -n "${1:-}" ]] || return 0
+  printf '%s' "$1" | jq -r '
+    def cell: tostring | gsub("\\|"; "\\|");
+    "## What Drupal \(.major) will remove\n",
+    "Nothing to do for this port: all of it still works on Drupal \(.major - 1). It has to change before this code can run on Drupal \(.major).\n",
+    "| Removed | In | Then | Where |", "|---|---|---|---|",
+    (.removals[] | "| \(.kind) `\(.name | cell)` | \(.removed_in) | "
+      + ([(if .core_alternative then "core has `\(.core_alternative)`" else empty end),
+          (if .replacement_project then "the drupal.org project `\(.replacement_project)` carries it on" else empty end)]
+         | if length == 0 then "no replacement known: the code must change" else join("; ") end)
+      + " | \(.files | map("`" + cell + "`") | join(", ")) |")' 2> /dev/null || true
+  return 0
 }

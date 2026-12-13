@@ -180,6 +180,9 @@ Follow the `viability-assessment` skill: its §3 is the field guide to
 - **Core removals** — `core_removals`: what the code takes from core that the
   target removes, each with its action (`decision`, `hard-break`, `blocked`,
   `rewrite`, `verify`, `composer-required`, `test-update`, `note`) and files.
+- **The next major** — `next_major`, when present: what the code uses that the
+  major after the target removes from core. Name it; it needs nothing in this
+  port and never counts.
 - **info.yml status + core target** — `info_yml` (present, admits the target
   major, submodules) and `core_target`: the recommended requirement, its
   `require_php`, the `version_bump` verdict, `d10_support` and the warnings.

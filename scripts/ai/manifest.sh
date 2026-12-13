@@ -145,7 +145,7 @@ _rp="$(find "$SD/raw" -name "[0-9][0-9]-$STAGE-phpstan.json" 2> /dev/null | LC_A
 if [[ -n "$_rp" ]]; then
   bash "$(plugin_root)/scripts/analysis/classify-deprecations.sh" --file "$_rp" --subject "$SUBJECT" --target-major "$TMAJ" \
     --policy "$POLICY" --phase "$PHASE" --json < /dev/null > "$TMP/soft.raw" 2> /dev/null || true
-  jq -e 'type == "object"' "$TMP/soft.raw" > /dev/null 2>&1 && jq -c 'del(.meta)' "$TMP/soft.raw" > "$TMP/soft.json"
+  [[ -s "$TMP/soft.raw" ]] && jq -e 'type == "object"' "$TMP/soft.raw" > /dev/null 2>&1 && jq -c 'del(.meta)' "$TMP/soft.raw" > "$TMP/soft.json"
 fi
 
 # d10_support: the core matrix when it is fresh, else declared or n/a.

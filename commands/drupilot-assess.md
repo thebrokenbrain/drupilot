@@ -167,6 +167,9 @@ Hand `assess.json` to the analyst (it reads that file and does not run
 - **Core removals**: `core_removals`, what the code takes from core that the
   target removes, each with its action and files: a `decision` or `hard-break`
   is a hard break, a `blocked` dependency a blocking one (ADR 0031).
+- **The next major**: `next_major`, when present: what the code uses that the
+  major after the target removes from core. Name each one in a line; it needs
+  nothing now and never counts.
 - **Soft deprecations**: `soft_deprecations` with the policy
   `soft_deprecations_policy`; they never count.
 - **`info.yml`** and the core target: `info_yml`, `core_target`

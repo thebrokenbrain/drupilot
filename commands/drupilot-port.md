@@ -773,6 +773,8 @@ there is enough. Given the manifest, it also records the **ported** stage in the
 subject's `state.json` (the per-module registry), so `/drupilot-status` and the
 router move past `/drupilot-port`. `SendUserFile` it so it surfaces as a deliverable. The
 report still renders from partial data, and never invents a value.
+When it has a "What Drupal N will remove" section, name those modules, themes
+and libraries in your final summary, in one line: nothing to do in this port.
 It also refreshes `port-summary.json` beside the report: the versioned machine
 summary (`scripts/analysis/port-summary.sh --subject <dir> --json`: status,
 effort, files changed, Rector rules, reverted rules, manual fixes, preservation,

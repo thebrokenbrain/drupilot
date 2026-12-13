@@ -431,7 +431,8 @@ if [[ "$AS_JSON" == "1" ]]; then
     --slurpfile rt "$OUT_F.rtjson" \
     '{status: $status, exit_code: $rc, phpstan_exit_code: $prc, notices: $notices, crash: $crash, runner: $prov}
      + (if ($rt[0] | length) > 0 then {runtime_deprecations: $rt[0]} else {} end)')"
-  if [[ "$STATUS" != "crashed" ]] || printf '%s' "${JSON_OUT:-}" | jq -e 'has("totals")' >/dev/null 2>&1; then
+  # (jq 1.6 -e exits 0 on an empty input: test that there is one first.)
+  if [[ "$STATUS" != "crashed" ]] || { [[ -n "${JSON_OUT:-}" ]] && printf '%s' "$JSON_OUT" | jq -e 'has("totals")' >/dev/null 2>&1; }; then
     # Sorted (DET-2): files by path, each file's messages by line, identifier
     # and message, the general errors by text.
     # META goes through a file too (its runtime_deprecations can be long).

@@ -148,7 +148,8 @@ degrade() {
   local fb
   log_warn "PHPCompatibility degraded ($1): falling back to detect-php-floor.sh."
   fb="$("$BASH" "$(plugin_root)/scripts/analysis/detect-php-floor.sh" --subject "$SUBJECT_ABS" ${RANGE:+--range "$RANGE"} --json < /dev/null 2> /dev/null || true)"
-  printf '%s' "$fb" | jq -e 'type == "object"' > /dev/null 2>&1 || fb=null
+  # (jq 1.6 -e exits 0 on an empty input, here and below.)
+  { [[ -n "$fb" ]] && printf '%s' "$fb" | jq -e 'type == "object"' > /dev/null 2>&1; } || fb=null
   emit degraded "$1" "" "$fb"
 }
 
@@ -243,7 +244,7 @@ else
 fi
 # PHPCS 4's exit code is a bitmask: 1 fixable, 2 non-fixable findings.
 [[ "$_rc" -le 3 ]] || degrade "exit $_rc"
-jq -e '(.totals | type) == "object" and (.files | type) == "object"' "$TMP/report.json" > /dev/null 2>&1 || degrade "no-json-report"
+{ [[ -s "$TMP/report.json" ]] && jq -e '(.totals | type) == "object" and (.files | type) == "object"' "$TMP/report.json" > /dev/null 2>&1; } || degrade "no-json-report"
 if jq -e '[.files[] | (.messages // [])[] | select((.source // "") == "Internal.Exception")] | length > 0' "$TMP/report.json" > /dev/null 2>&1; then
   degrade "internal-exception: $(jq -r '[.files[] | (.messages // [])[] | select(.source == "Internal.Exception") | .message] | .[0]' "$TMP/report.json" | cut -c1-160)"
 fi

@@ -92,7 +92,7 @@ if [[ -z "$FINDINGS" ]]; then
   bash "$S/ai/classify.sh" --subject "$SUBJECT" < /dev/null || die "classify.sh failed." 1
   FINDINGS="$SD/findings.json"; WORKLIST="$(worklist_file "$SUBJECT")"
   bash "$S/ai/apply-recipes.sh" --subject "$SUBJECT" --dry-run --json < /dev/null > "$TMP/apply.raw" 2> /dev/null || true
-  jq -e '(.applications | type) == "array"' "$TMP/apply.raw" > /dev/null 2>&1 && cp "$TMP/apply.raw" "$TMP/apply.json"
+  [[ -s "$TMP/apply.raw" ]] && jq -e '(.applications | type) == "array"' "$TMP/apply.raw" > /dev/null 2>&1 && cp "$TMP/apply.raw" "$TMP/apply.json"
 fi
 jq -e '.schema == 1 and (.findings | type) == "array"' "$FINDINGS" > /dev/null 2>&1 || die "$FINDINGS is not a findings.json." 1
 jq -e '.schema == 1 and (.items | type) == "array"' "$WORKLIST" > /dev/null 2>&1 || die "$WORKLIST is not a worklist.json." 1

@@ -37,6 +37,10 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 - The soft deprecations list the plugin annotations (`@Block`, removed in
   Drupal 13) and a theme's `.theme` file (deprecated in 11.5), which PHPStan
   cannot see: a module with two of them read "0 soft deprecations".
+- The assessment and the port report say what the major after the target
+  removes from core that the code still uses: a module updated to 11.5 that
+  declares `drupal:toolbar` is told that Drupal 12 no longer has it
+  (`next_major` in `assess.json`). It never counts in the verdict.
 - `digests-decisions.sh --reason TEXT`: the port report shows why a digests
   rule was rejected, not always "rejected by the developer".
 - `docs/guides/site-update.md`: the order of work, and a prompt, to take a
@@ -69,7 +73,10 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   deprecations speak of the target and the major before it, instead of Drupal
   11 and Drupal 10.
 - The documentation page of the Drupal 12 preview is now
-  `docs/guides/drupal-12.md`.
+  `docs/guides/drupal-12.md`, and `docs/upgrading/1.0-to-1.1.md` lists the
+  defaults that change.
+- `DRUPILOT_ISSUE_TITLE` is empty by default, which means `Drupal <target>
+  compatibility`; it was the fixed text `Drupal 11 compatibility`.
 
 ### Fixed
 
@@ -105,8 +112,11 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   break: the `spaceless` and `convert_encoding` filters still work on Drupal 11
   and 12. It gives the versions of a soft deprecation its catalog does not have
   (they were `?`).
-- `new static()` in a `create()` method is no longer a blocking worklist item:
-  drupilot's own rules say to leave it.
+- A worklist item no longer blocks for a PHPStan finding no Drupal version
+  requires a change for: `new static()` in a `create()` method, a `\Drupal::`
+  call or an `@internal` parent class (phpstan-drupal's opinion rules, which run
+  on a site without drupilot's `phpstan.neon`), and wrong PHPDoc tags. They stay
+  in the list.
 - The modules of one site each keep their `viability-report.md`
   (`.drupilot/modules/<module>/`); each assessment overwrote the last one.
 - `next-step.sh` no longer proposes contributing a module that lives in its
@@ -125,6 +135,12 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   current directory, and with `<path> --no-confirm` the steps showed
   `--no-confirm` as the path. The commands use named arguments now, and
   `check.sh` refuses a `$N` in them.
+- With jq 1.6 (Debian 12), `run-phpstan.sh --json` printed nothing when PHPStan
+  crashed without a report, instead of the JSON that says it crashed: that jq
+  accepts an empty input. The other readers of a tool's output are guarded too.
+- A port to Drupal 12 no longer gets a Drupal.org issue titled "Drupal 11
+  compatibility", a comment that says it ports to Drupal 11, nor a viability
+  report and a port plan headed "Drupal 11".
 - A theme with no PHP file (templates and CSS only) can be ported: PHPStan's "No
   files found to analyse" stopped its assessment and its port as a crash, and
   left its core matrix not verified.

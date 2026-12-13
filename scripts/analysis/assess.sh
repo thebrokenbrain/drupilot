@@ -46,7 +46,9 @@
 # subject_digest; its time under meta) to the subject's hidden state dir,
 # renders viability-report.md from templates/viability-report.md.tmpl into
 # the visible .drupilot/ dir, and records the assessed stage with its effort.
-# Next-major findings never count (X18). The settings are read from the
+# Next-major findings never count (X18); next_major lists what the major
+# after the target removes from core that the code still uses (absent when
+# nothing). The settings are read from the
 # subject's Drupal root (DRUPILOT_PROJECT_DIR), wherever it is run from. When
 # Rector, PHPStan, the port-safety checks or the signature scan gave no
 # verdict (findings.json tools: failed or missing), the verdict is
@@ -123,14 +125,15 @@ jq -e '.schema == 1 and (.items | type) == "array"' "$WORKLIST" > /dev/null 2>&1
 
 # The core-target decision and the dependencies.
 bash "$S/analysis/core-strategy.sh" --subject "$SUBJECT" --json < /dev/null > "$TMP/cs.json" 2> /dev/null || true
-jq -e 'type == "object"' "$TMP/cs.json" > /dev/null 2>&1 || printf '{}\n' > "$TMP/cs.json"
+# (-s first: jq 1.6 -e exits 0 on an empty file.)
+{ [[ -s "$TMP/cs.json" ]] && jq -e 'type == "object"' "$TMP/cs.json" > /dev/null 2>&1; } || printf '{}\n' > "$TMP/cs.json"
 if [[ -n "$DEPS" ]]; then
   cp "$DEPS" "$TMP/deps.json" 2> /dev/null || die "Cannot read $DEPS." 1
 else
   set -- --subject "$SUBJECT" --json; [[ "$OFFLINE" == "1" ]] && set -- "$@" --offline
   bash "$S/analysis/deps-status.sh" "$@" < /dev/null > "$TMP/deps.json" 2> /dev/null || true
 fi
-jq -e 'type == "object"' "$TMP/deps.json" > /dev/null 2>&1 || printf '{}\n' > "$TMP/deps.json"
+{ [[ -s "$TMP/deps.json" ]] && jq -e 'type == "object"' "$TMP/deps.json" > /dev/null 2>&1; } || printf '{}\n' > "$TMP/deps.json"
 
 # The hard breaks: each catalog category's matching files (vendor/,
 # node_modules/ and .git/ left out; an unreadable directory skipped), relative
@@ -163,7 +166,8 @@ for _c in "$ROOT/web/core" "$ROOT/docroot/core" "$ROOT/core"; do
 done
 
 DOC="$TMP/assess.json"
-jq -n -c --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TMP/cs.json" --slurpfile dp "$TMP/deps.json" \
+NEXTM="$(next_major_removals "$SUBJECT" "$TMAJ")"
+jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TMP/cs.json" --slurpfile dp "$TMP/deps.json" \
   --slurpfile life "$(plugin_root)/config/deprecations.json" --argjson hb "$HB" --slurpfile cat "$CAT" \
   --arg mn "$MN" --arg type "$TYPE" --arg curreq "$CUR_REQ" --argjson admits "$CUR_ADMITS" --arg thr "$THRESH" \
   --arg policy "$POLICY" --arg dt "$(resolve_drupal_target)" --arg pt "$(resolve_php_target)" \
@@ -262,7 +266,8 @@ jq -n -c --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TM
      tools: $F.tools,
      worklist: {items: $W.counts.items, open: $W.counts.open, by_lane: $W.counts.by_lane},
      findings_hash: ($F.meta.findings_hash // null), worklist_hash: ($W.meta.worklist_hash // null),
-     subject_digest: $sd, digest_algo: $da}' | canon_json > "$DOC"
+     subject_digest: $sd, digest_algo: $da}
+  + (if $nm == null then {} else {next_major: $nm} end)' | canon_json > "$DOC"
 jq -e '.schema == 1' "$DOC" > /dev/null 2>&1 || die "Could not compute assess.json." 1
 PROV="$(jq -r '.provisional' "$DOC")"
 [[ "$PROV" == "true" ]] && RC=3
@@ -285,7 +290,7 @@ rawsum() {  # rawsum TOOL -> a short summary of the stage's raw report
 hbs() { if [[ "$(j ".hard_break_categories.$1 | length")" -gt 0 ]]; then printf 'present'; else printf 'not detected'; fi; }
 hbn() { jc ".hard_break_categories.$1 | if length == 0 then \"-\" else map(\"\`\" + . + \"\`\") | join(\", \") end"; }
 render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viability-report.md" \
-  "SUBJECT_NAME=$MN" "SUBJECT_MACHINE_NAME=$MN" "SUBJECT_TYPE=$TYPE" "SUBJECT_PATH=$(jc '.subject // ""')" \
+  "TARGET_MAJOR=$TMAJ" "SUBJECT_NAME=$MN" "SUBJECT_MACHINE_NAME=$MN" "SUBJECT_TYPE=$TYPE" "SUBJECT_PATH=$(jc '.subject // ""')" \
   "CURRENT_CORE_REQUIREMENT=$(jc '.current_core_version_requirement // "(none)"')" "DATE=$(date -u +%Y-%m-%d)" \
   "DRUPAL_TARGET=$(jc .drupal_target)" "PHP_TARGET=$(j .php_target)" "PHP_TARGET_NOTE=" \
   "CORE_TARGET_STRATEGY=$(jc '.core_target.strategy // "-"')" "RECOMMENDED_CORE_REQUIREMENT=$(jc '.recommended_core_version_requirement // "-"')" \
@@ -302,6 +307,7 @@ render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viabil
   "TWIG3_STATUS=$(hbs twig3)" "TWIG3_NOTES=$(hbn twig3)" "CKEDITOR5_STATUS=$(hbs ckeditor5)" "CKEDITOR5_NOTES=$(hbn ckeditor5)" \
   "JQUERY_STATUS=$(hbs jquery_ui)" "JQUERY_NOTES=$(hbn jquery_ui)" "SYMFONY7_STATUS=$(hbs symfony7)" "SYMFONY7_NOTES=$(hbn symfony7)" \
   "CORE_REMOVAL_ROWS=$(j '(.core_removals // []) | if length == 0 then "| - | - | - | - |" else map("| `\(.name | gsub("\\|"; "\\|"))` | \(.detector) | \(.action) | \(.files | map("`" + gsub("\\|"; "\\|") + "`") | join(", ")) |") | join("\n") end')" \
+  "NEXT_MAJOR_SECTION=$(next_major_section "$NEXTM")" \
   "INFO_YML_STATUS=$(j '.info_yml | "- `core_version_requirement` present: \(.core_version_requirement_present)\n- admits the target major: \(.d11_compatible)\n- every submodule admits it: \(.submodules_d11_compatible)"')" \
   "TARGET_CORE_REQUIREMENT=$(j '.recommended_core_version_requirement // "-"')" \
   "HYGIENE_SUMMARY=$(j '"\(.hygiene.error) error(s), \(.hygiene.warn) warning(s), \(.hygiene.info) info."')" \
