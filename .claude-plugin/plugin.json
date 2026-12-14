@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "drupilot",
   "displayName": "drupilot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Port Drupal modules and themes to Drupal 10, 11 or 12 from any older major: viability assessment, minimal port (drupal-rector + AI digests rules), optional full \"modern Drupal way\" refactor, the complete PHPUnit suite in DDEV (Unit/Kernel/Functional/FunctionalJavascript), and Drupal.org contribution (issue fork + Merge Request, or legacy patch).",
   "author": {
     "name": "Josemi Rodríguez",

@@ -13,6 +13,8 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Added
 
 - **What a port cost**: when a port, a refactor or a test run ends, drupilot
@@ -4426,7 +4428,8 @@ verdict, what-changed report card, frozen lock), and new insight tools
   PHP target defaults to 8.3 and drives all tuning.
 - Bilingual documentation (`README.md` / `README_es.md`) and an MIT license.
 
-[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/thebrokenbrain/drupilot/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/thebrokenbrain/drupilot/compare/v1.0.1...v1.0.2
