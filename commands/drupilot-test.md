@@ -239,6 +239,9 @@ Summarize in English:
   subject's `state.json` and, for a whole-suite run whose preservation is
   `verified` / `verified-partial`, recorded the **tested** stage — never record
   it by hand for a red or partial run.
+- What the port cost so far: the one line that
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-cost.sh" --subject "$subject" --record`
+  prints (leave it out when it says `n/a` or `off`).
 - Next suggested step: `/drupilot-refactor` (if not yet done and the user wants
   it) or `/drupilot-contribute` (for contrib projects).
 

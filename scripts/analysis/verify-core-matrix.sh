@@ -200,6 +200,7 @@ SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
 # (Drupal 10 for a port to 11; the keys keep their 0.9 names).
 PMAJ=$(($(subject_target_major "${SUBJECT_ABS:-$PWD}") - 1))
 [[ -n "$SUBJECT_ABS" && -d "$SUBJECT_ABS" ]] || die "Subject directory not found: '$SUBJECT'." 1
+usage_mark "$SUBJECT_ABS"   # port-cost.sh
 is_drupal_extension_dir "$SUBJECT_ABS" || die "No *.info.yml in '$SUBJECT_ABS': not a Drupal module/theme." 1
 SUBJECT_PHYS="$(cd -P "$SUBJECT_ABS" 2>/dev/null && pwd || printf '%s' "$SUBJECT_ABS")"
 NAME="$(subject_machine_name "$SUBJECT_ABS")"

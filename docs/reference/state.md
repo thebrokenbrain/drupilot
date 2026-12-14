@@ -32,6 +32,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/env/state.sh" refresh --subject web/modules/cu
 `show` and `list` are read-only (they never create a state dir); the table goes to stderr and `--json` puts the payload on stdout. A module ported before this record existed is still listed by `--root` or `--subject`, its stage derived from its older records.
 
 
+## Cost
+
+`usage/<session>.tsv`, in drupilot's data dir, logs when a Claude Code session worked on which module. `port-cost.json`, in the module's state dir, is the estimate `port-cost.sh --record` made from it, with the totals of each session in `by_session`, so it outlives the transcripts it came from. Neither holds any text of the conversation. See [What a port costs](../guides/port-cost.md).
+
 ## Freshness
 
 A verdict is only shown as current while the module's sources are the ones it was computed on. Each record tied to a version of the sources — a test run (`last-test.json`) and the pre-port baseline (`test-baseline.json`), a negative control, a core matrix, the metadata lint, the Rector dry-run — keeps the `subject_digest` of those sources and `digest_algo`, the algorithm that computed it. The digest covers the PHP family (`*.php`, `*.module`, `*.inc`, `*.install`, `*.theme`, `*.profile`, `*.engine`), `*.yml`, `composer.json`, `*.twig`, `*.js` and `*.css`, skipping `.git/`, `vendor/` and `node_modules/`; a patch or issue text next to the module does not count. A verdict whose digest differs from the current one is reported stale (`fresh: false` above, "stale" in the port report); a baseline taken on the current code is noted as unable to show what the port changed.

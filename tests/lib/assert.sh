@@ -27,7 +27,8 @@
 # Helpers:
 #   t_isolate   a temp dir ($T_TMP) as HOME, XDG dirs and working directory
 #               (so no caller's .drupilot.json is found); every DRUPILOT_*,
-#               CLAUDE_PLUGIN_DATA and CLAUDE_CONFIG_DIR unset, then
+#               CLAUDE_PLUGIN_DATA, CLAUDE_CONFIG_DIR and
+#               CLAUDE_CODE_SESSION_ID unset, then
 #               DRUPILOT_NONINTERACTIVE=1 (prompts take their default; note
 #               guard-contrib then asks before any push: unset it to test
 #               another mode);
@@ -75,7 +76,7 @@ t_isolate() {
   # No test may block on one of drupilot's /dev/tty prompts (confirm,
   # choose_one), on any platform; a test of the interactive path unsets it.
   export DRUPILOT_NONINTERACTIVE=1
-  unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR
+  unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR CLAUDE_CODE_SESSION_ID
   export CLAUDE_PLUGIN_ROOT="$T_REPO"
   export HOME="$T_TMP/home"
   export XDG_DATA_HOME="$T_TMP/home/.local/share" XDG_STATE_HOME="$T_TMP/home/.local/state"

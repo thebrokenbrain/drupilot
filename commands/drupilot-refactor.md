@@ -343,7 +343,12 @@ enough; it writes into the visible `.drupilot/` dir at the Drupal root and, give
 the manifest (`phase: "refactor"`), records the **refactored** stage in the
 subject's `state.json`, and refreshes the machine summary `port-summary.json`
 beside the report (`port-summary.sh`; `manifest.sh` fills `files_changed`).
-`SendUserFile` the refreshed `port-report.md`.
+`SendUserFile` the refreshed `port-report.md`. End your summary with what the port
+cost so far, the one line this prints (leave it out when it says `n/a` or `off`):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-cost.sh" --subject "$subject" --record
+```
 
 ## Step 8 — What next? (developer chooses)
 

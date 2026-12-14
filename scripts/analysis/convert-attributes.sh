@@ -164,6 +164,7 @@ DRUPAL_ROOT="$(find_drupal_root "$SUBJECT" 2>/dev/null || find_drupal_root "$PWD
 SUBJECT_ABS="$(cd "$SUBJECT" 2>/dev/null && pwd || true)"
 [[ -n "$SUBJECT_ABS" ]] || SUBJECT_ABS="$(cd "$DRUPAL_ROOT/$SUBJECT" 2>/dev/null && pwd || true)"
 [[ -n "$SUBJECT_ABS" && -d "$SUBJECT_ABS" ]] || die "Subject directory not found: '$SUBJECT'." 1
+usage_mark "$SUBJECT_ABS"   # port-cost.sh
 case "$SUBJECT_ABS" in
   "$DRUPAL_ROOT"/*) SUBJECT_REL="${SUBJECT_ABS#"$DRUPAL_ROOT"/}";;
   *) die "Subject '$SUBJECT_ABS' is outside the Drupal root '$DRUPAL_ROOT' (place it with scripts/env/place-subject.sh)." 1;;

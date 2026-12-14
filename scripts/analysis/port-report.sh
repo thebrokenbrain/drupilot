@@ -90,6 +90,8 @@
 # learned_patterns is optional; when present the report renders a "Learned
 # patterns" section: the catalog hits found before the port (patterns.sh scan:
 # pitfalls earlier ports of the project hit) and the ids recorded at its end.
+# "Approximate cost" comes from port-cost.sh (the model usage of the port at API
+# list prices), recorded here too; there is no section when nothing was recorded.
 # origin_hygiene is optional; without it the report runs origin-hygiene.sh
 # --check itself, and renders an "Origin hygiene" section only when a baseline
 # was recorded (place-subject.sh takes it before placing).
@@ -146,6 +148,7 @@ have_cmd jq || die "jq is required to render the port report." 1
 [[ -n "$SUBJECT" ]] || SUBJECT="$PWD"
 [[ -d "$SUBJECT" ]] || die "Subject directory not found: $SUBJECT" 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 # The target major, and the one before it (what d10_support is about: Drupal
 # 10 for a port to 11).
 TMAJ="$(subject_target_major "$SUBJECT")"
@@ -364,6 +367,10 @@ D10_VERSIONS=""; D10_FLOOR=""
 # Rector record are read.
 PREC="$(port_record_json "$SUBJECT" "${MANIFEST:-/dev/null}" 2>/dev/null || true)"
 printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
+
+# What the port cost so far (an estimate, port-cost.sh): no section without one.
+COST="$(bash "$(dirname "${BASH_SOURCE[0]}")/port-cost.sh" --subject "$SUBJECT" --record --json 2>/dev/null || true)"
+[[ -n "$COST" ]] && printf '%s' "$COST" | jq -e '.status == "ok" or .status == "partial"' >/dev/null 2>&1 || COST=""
 
 {
   printf '# Port report — %s\n\n' "$NAME"
@@ -811,6 +818,19 @@ printf '%s' "$PREC" | jq -e 'type == "object"' >/dev/null 2>&1 || PREC=""
   fi
 
   printf '## Deferred to Phase 2 (the Drupal %s way)\n\n' "$TMAJ"; mlist '.deferred_to_phase2' | bullets; printf '\n'
+
+  if [[ -n "$COST" ]]; then
+    printf '## Approximate cost\n\n'
+    printf '%s' "$COST" | jq -r "$(port_cost_jq_defs)"'
+      cost_line,
+      "",
+      "| Model | Requests | Input | Cache read | Cache write | Output | Cost |",
+      "|---|---|---|---|---|---|---|",
+      (.models[] | "| \(.model) | \(.requests) | \(.input | cost_tokens_text) | \(.cache_read | cost_tokens_text) | \(.cache_write | cost_tokens_text) | \(.output | cost_tokens_text) | \(if .cost_usd == null then "no known price" else (.cost_usd | cost_usd_text) end) |"),
+      "",
+      "_The requests in which drupilot worked on this subject, up to this report; a later step adds to it (`port-cost.sh`). Read from the Claude Code transcripts of this machine; nothing is sent anywhere._"' 2>/dev/null || printf '_unreadable_\n'
+    printf '\n'
+  fi
 
   printf '## Artifacts\n\n'
   if [[ -n "$PATCH" ]]; then

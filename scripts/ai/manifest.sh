@@ -91,6 +91,7 @@ done
 case "$PHASE" in port|refactor) ;; *) die "--phase is port or refactor." 1;; esac
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 2
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 SD="$(project_state_path "$SUBJECT")"
 F="$SD/findings.json"; W="$(worklist_file "$SUBJECT")"
 jq -e '.schema == 1 and (.findings | type) == "array"' "$F" > /dev/null 2>&1 || die "No findings.json for $SUBJECT: run the pipeline first." 1

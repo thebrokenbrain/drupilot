@@ -138,6 +138,7 @@ if [[ -z "$SUBJECT_ABS" ]]; then
   SUBJECT_ABS="$(cd "$DRUPAL_ROOT/$SUBJECT" 2>/dev/null && pwd || true)"
 fi
 [[ -n "$SUBJECT_ABS" && -d "$SUBJECT_ABS" ]] || die "Subject directory not found: '$SUBJECT'." 1
+usage_mark "$SUBJECT_ABS"   # port-cost.sh
 
 case "$SUBJECT_ABS" in
   "$DRUPAL_ROOT"/*) SUBJECT_REL="${SUBJECT_ABS#"$DRUPAL_ROOT"/}";;

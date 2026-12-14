@@ -331,6 +331,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/analysis/port-summary.sh" --subject ~/src/my_m
 | `preservation` | `{verdict, status, executed, tests_failed, fresh, recorded_at}` of the last test run. `verdict` is one of `verified`, `verified-partial`, `regression`, `pre-existing-failures`, `not-verified-unbaselined`, `not-verified-blocked` or `not-verified-no-tests`. `regression`, `not-verified-blocked` and `not-verified-unbaselined` make `status` `blocked`, but only once the module is `ported` or later, and not when the test result is known to be stale (`fresh: false`, computed on older sources); a result of unknown freshness still blocks. |
 | `matrix` | `{verdict, d10_support, fresh, generated_at}` of the core matrix. |
 | `patch` | `{path, kind, at, exists}` of the last patch. |
+| `cost` | What the port cost in model usage so far, an estimate at API list prices (`status`, `usd`, `tokens`, `models`, `prices_as_of`, `to`), or `null`. |
 | `reports` | Paths of `port-report.md`, `viability-report.md`, `decisions.md` and `port-summary.json`. |
 
 `--strict` makes the script exit 3 when the status is `blocked`, for a CI gate. The full schema is in the script's header.
@@ -502,6 +503,7 @@ Defaults live in `config/defaults.json`. **Every `DRUPILOT_*` key can be overrid
 | `DRUPILOT_PHPCS_TEST_VERSION` | _(empty)_ | PHPCompatibility `testVersion` passed on every `run-phpcs.sh` run with `--runtime-set` (e.g. `8.1-`). Empty = `<DRUPILOT_PHP_TARGET>-`, except that a ruleset's own `<config name="testVersion">` is never overridden and a testVersion declared as a `<property>` inside a `<rule>` is passed through. |
 | `DRUPILOT_HOOKS_GUARD` | `ask` | `ask`: the `guard-contrib` hook asks before a `git commit` that skips the repository's git hooks (`--no-verify`, `-n`, `git -c core.hooksPath=…`) where a pre-commit/commit-msg hook is really installed — in every contribution mode and in autonomous mode. `off` disables that check. It never denies and does not change the push/MR guard. |
 | `DRUPILOT_SESSION_CONTEXT` | `on` | `on`/`off` toggle for the SessionStart environment summary. |
+| `DRUPILOT_COST_REPORT` | `on` | `on`/`off`: whether the port report, `port-summary.json` and the final summary say what the port cost in model usage, an estimate at Anthropic's API list prices. Computed on your machine from Claude Code's own transcripts; nothing is sent anywhere. See [What a port costs](docs/guides/port-cost.md). |
 | `DRUPILOT_REFACTOR_SCOPE` | _(asked)_ | Persisted set of Phase 2 modernizations to apply, a comma-separated subset of `attributes`, `di`, `strict-types`, `final`, `deprecations`. Normally chosen via the `/drupilot-refactor` multi-select and remembered in `.drupilot.json`. |
 | `DRUPILOT_CHOICE_<KEY>` | _(unset)_ | Pre-answers one tabbed choice, so it is not asked. See [Pre-answering tabbed choices](#pre-answering-tabbed-choices) for the keys and their values. |
 
@@ -789,6 +791,7 @@ Every runnable script lives under `scripts/` (or `hooks/scripts/` for the hooks)
 | `patterns.sh` | The project's catalog of learned port pitfalls (`scan`, `add`, `harvest`, ...). |
 | `log-decision.sh` | The decision log: every divergence from a tool's output, with what and why. |
 | `port-report.sh` | The human report card `port-report.md` (also refreshes `port-summary.json`). |
+| `port-cost.sh` | What the port cost in model usage, an estimate at API list prices. |
 | `port-summary.sh` | The versioned machine summary of a port, for wrappers (`--json`, `--strict`). |
 | `refresh-artifacts.sh` | Brings the core matrix, the local patch and the report up to the module as it is after the test stage (`--dry-run`, `--json`). |
 | **`tests/`** | |

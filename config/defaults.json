@@ -61,6 +61,9 @@
   "DRUPILOT_POST_EDIT_LINT": "autofix",
   "DRUPILOT_SESSION_CONTEXT": "on",
 
+  "_cost_report_comment": "DRUPILOT_COST_REPORT: 'on' (default) lets the port report, port-summary.json and the final summary say what the port cost in model usage, an estimate at Anthropic's API list prices (scripts/analysis/port-cost.sh, config/pricing.json). It reads the token counts Claude Code keeps in its transcripts on this machine and sends nothing anywhere. 'off' neither logs the sessions nor shows an estimate.",
+  "DRUPILOT_COST_REPORT": "on",
+
   "_phpcs_ruleset_comment": "Which PHPCS ruleset scripts/analysis/run-phpcs.sh (and the post-edit-lint hook, through the resolution run-phpcs.sh records) lints with. DRUPILOT_PHPCS_RULESET: 'auto' (default) uses the subject's OWN ruleset (.phpcs.xml, phpcs.xml, .phpcs.xml.dist or phpcs.xml.dist, in PHPCS's discovery order) found from the subject up to the Drupal root, then up to the subject's git top level, then in the origin checkout of a copy placement; drupilot's own generated phpcs.xml.dist never counts as the project's. Without one, or when PHPCS cannot load it (e.g. it references PHPCompatibility, not installed in the test-bed), it uses Drupal,DrupalPractice and says so. 'drupilot' always uses Drupal,DrupalPractice (the behavior of drupilot 0.8.4 and earlier). Any other value is a ruleset file path (absolute, or relative to the Drupal root). DRUPILOT_PHPCS_TEST_VERSION: the PHPCompatibility testVersion passed with --runtime-set (e.g. '8.1-'). Empty (default) = '<DRUPILOT_PHP_TARGET>-', except that a ruleset's own <config name=\"testVersion\"> is never overridden and a testVersion wrongly declared as a <property> inside a <rule> is passed through. Passing it avoids PHPCompatibility's 'trim(): Passing null' failure when the ruleset leaves the config unset.",
   "DRUPILOT_PHPCS_RULESET": "auto",
   "DRUPILOT_PHPCS_TEST_VERSION": "",

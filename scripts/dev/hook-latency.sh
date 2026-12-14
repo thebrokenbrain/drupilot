@@ -58,7 +58,7 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/drupilot-latency.XXXXXX")"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 for _v in $(env | sed -n 's/^\(DRUPILOT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$_v"; done
-unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR
+unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR CLAUDE_CODE_SESSION_ID
 export CLAUDE_PLUGIN_ROOT="$PR" HOME="$TMP/home" XDG_DATA_HOME="$TMP/home/.local/share"
 mkdir -p "$HOME"
 

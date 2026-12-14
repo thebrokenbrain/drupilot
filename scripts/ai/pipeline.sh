@@ -92,6 +92,7 @@ done
 case "$PHASE" in port|refactor) ;; *) die "--phase is port or refactor." 1;; esac
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 git -C "$SUBJECT" rev-parse --git-dir > /dev/null 2>&1 || die "$SUBJECT is not in a git repository: the stage checkpoints need one (git init, and commit the module as it is)." 1
 [[ -z "$RUN" || "$RUN" =~ ^[A-Za-z0-9._-]+$ ]] || die "--run takes letters, digits, '.', '_' and '-' only." 1
 ROOT="$(subject_project_root "$SUBJECT" 2> /dev/null || true)"

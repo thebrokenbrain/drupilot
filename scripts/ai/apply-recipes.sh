@@ -58,6 +58,7 @@ done
 [[ -d "$SUBJECT" ]] || die "Subject '$SUBJECT' is not a directory." 1
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 SD="$(project_state_dir "$SUBJECT")"
 WL="$(worklist_file "$SUBJECT")"; FJ="$SD/findings.json"; ACT="$SD/actions.jsonl"
 [[ -f "$WL" ]] || die "No worklist.json for $SUBJECT (run scripts/ai/classify.sh first)." 1

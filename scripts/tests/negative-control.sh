@@ -137,6 +137,7 @@ fi
 SUBJECT_PHYS="$(cd -P "$SUBJECT" 2>/dev/null && pwd)" || die "Cannot resolve subject path." 1
 SUBJECT="$(cd "$SUBJECT" 2>/dev/null && pwd)" || die "Cannot resolve subject path." 1
 STATE_DIR="$(project_state_dir "$SUBJECT")"
+usage_mark "$SUBJECT"   # port-cost.sh
 RUNNER_SH="$(plugin_root)/scripts/tests/run-phpunit.sh"
 [[ -r "$RUNNER_SH" ]] || die "run-phpunit.sh not found at $RUNNER_SH" 1
 

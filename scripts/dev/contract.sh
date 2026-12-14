@@ -86,7 +86,7 @@ trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 
 # --- Isolated environment (as smoke.sh) -----------------------------------------
 for _v in $(env | sed -n 's/^\(DRUPILOT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$_v"; done
-unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR
+unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR CLAUDE_CODE_SESSION_ID
 export CLAUDE_PLUGIN_ROOT="$PR" HOME="$TMP/home" LC_ALL=C GIT_CONFIG_NOSYSTEM=1
 export XDG_DATA_HOME="$TMP/home/.local/share" XDG_STATE_HOME="$TMP/home/.local/state"
 export XDG_CACHE_HOME="$TMP/home/.cache" XDG_CONFIG_HOME="$TMP/home/.config"

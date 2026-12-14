@@ -67,6 +67,7 @@ done
 [[ -z "$FINDINGS" && -z "$WORKLIST" || -n "$FINDINGS" && -n "$WORKLIST" ]] || die "Pass --findings and --worklist together." 1
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 ROOT="$(find_drupal_root "$SUBJECT" 2> /dev/null || true)"
 if [[ -n "$ROOT" && -z "${DRUPILOT_PROJECT_DIR:-}" ]]; then export DRUPILOT_PROJECT_DIR="$ROOT"; fi
 MODE="$(lc "$(config_get DRUPILOT_FIXPOINT enforce)")"

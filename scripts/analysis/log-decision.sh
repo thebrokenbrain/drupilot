@@ -113,6 +113,7 @@ have_cmd jq || die "jq is required for log-decision.sh." 1
 [[ -n "$SUBJECT" ]] || SUBJECT="$PWD"
 [[ -d "$SUBJECT" ]] || die "Subject directory not found: $SUBJECT" 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 MN="$(subject_machine_name "$SUBJECT" 2>/dev/null || basename "$SUBJECT")"
 LOG="$(decisions_log_file "$SUBJECT")"
 MD="$(dirname "$LOG")/decisions.md"

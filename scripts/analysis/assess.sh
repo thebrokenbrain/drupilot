@@ -97,6 +97,7 @@ done
 [[ -z "$FINDINGS" && -z "$WORKLIST" || -n "$FINDINGS" && -n "$WORKLIST" ]] || die "Pass --findings and --worklist together." 1
 have_cmd jq || die "jq is required (run /drupilot-doctor)." 2
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 S="$(plugin_root)/scripts"
 MN="$(subject_machine_name "$SUBJECT" 2> /dev/null || basename "$SUBJECT")"
 TYPE="$(subject_type "$SUBJECT" 2> /dev/null || echo module)"

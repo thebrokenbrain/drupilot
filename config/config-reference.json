@@ -424,6 +424,17 @@
       "description": "`on`/`off` toggle for the SessionStart environment summary.",
       "see": "concepts/safety.md"
     },
+    "DRUPILOT_COST_REPORT": {
+      "type": "enum",
+      "enum": [
+        "on",
+        "off"
+      ],
+      "tier": "public",
+      "default_ref": "defaults.json#/DRUPILOT_COST_REPORT",
+      "description": "`on`/`off`: whether the port report, `port-summary.json` and the final summary say what the port cost in model usage, an estimate at Anthropic's API list prices. It is computed on your machine from the token counts in Claude Code's own transcripts, and nothing is sent anywhere.",
+      "see": "guides/port-cost.md"
+    },
     "DRUPILOT_PHPCS_RULESET": {
       "type": "string",
       "enum": null,

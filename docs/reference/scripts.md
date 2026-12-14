@@ -1302,7 +1302,9 @@ Options:
                   {modules, ported, preservation_verified, regressions,
                    hygiene_errors, undeclared, with_port_record,
                    rector_reversions, post_port_fixes, preexisting_bugs,
-                   behavior_changes, tooling_deviations},
+                   behavior_changes, tooling_deviations,
+                   cost_usd (the modules' port-cost.sh estimates added up;
+                   null when none was recorded)},
                   modules:[{machine, layer, in_cycle, subject, found, stage,
                             effort, preservation, d10_support, d10_fresh,
                             patch,
@@ -1731,6 +1733,58 @@ Exit codes: 0 scanned (findings or not) · 1 usage error, or a bound that is
 not X.Y.
 ```
 
+### analysis/port-cost.sh
+
+```text
+drupilot — scripts/analysis/port-cost.sh
+Estimate what porting a module or theme cost in model usage: the tokens of
+the Claude Code requests that worked on it, at Anthropic's API list prices
+(config/pricing.json). It is an ESTIMATE for the developer, not a bill: with a
+Claude subscription nothing is charged per token.
+
+How a request is attributed: the flow's scripts log "this session works on
+this subject now" (usage_mark in scripts/lib/state.sh). Of a session, only the
+turns (from one message of the developer to the next) with such a mark count,
+and in a turn that worked on several subjects each request goes to the subject
+of the next mark, or of the last one. Subagents count too. So unrelated work in
+the same session is left out, and so is a turn that only edited files by hand.
+
+Where the tokens come from: the usage Claude Code records in its own local
+transcripts (${CLAUDE_CONFIG_DIR:-~/.claude}/projects/). Only the time, the
+model and the token counts are read; nothing leaves the machine. Claude Code
+deletes old transcripts, so --record keeps the totals of each session.
+
+Usage:
+  port-cost.sh [--subject DIR] [--json | --line] [--record]
+
+Options:
+  --subject DIR  The module/theme directory (default: current directory).
+  --json         Print the JSON below on STDOUT.
+  --line         Print one sentence for a summary (the default output).
+  --record       Also keep the result in the subject's hidden state dir
+                 (port-cost.json), which port-report.sh and port-summary.sh
+                 read. Without it nothing is written.
+  -h, --help     Show this help.
+
+JSON:
+  {schema: 1, subject,
+   status,       ok | partial (a model without a known price, or a session that
+                 can no longer be read: the cost is a lower bound) |
+                 unavailable (nothing recorded) | off (DRUPILOT_COST_REPORT)
+   cost_usd,     null when nothing could be priced
+   prices: {source, verified_at},
+   tokens: {input, output, cache_read, cache_write, total}, requests,
+   models: [{model, cost_usd (null: no known price), requests, input, output,
+             cache_read, cache_write}],
+   sessions: {counted, unreadable}, from, to,
+   by_session: {SESSION: {requests, from, to, models}}}
+The final answer of the running turn is not in the transcript yet, so a later
+run gives slightly more.
+
+Exit codes: 0 ok (also when unavailable or off) · 1 usage error / not a module
+            or theme / jq missing.
+```
+
 ### analysis/port-report.sh
 
 ```text
@@ -1824,6 +1878,8 @@ in Phase 1)" table, marked stale when the subject changed since the lint.
 learned_patterns is optional; when present the report renders a "Learned
 patterns" section: the catalog hits found before the port (patterns.sh scan:
 pitfalls earlier ports of the project hit) and the ids recorded at its end.
+"Approximate cost" comes from port-cost.sh (the model usage of the port at API
+list prices), recorded here too; there is no section when nothing was recorded.
 origin_hygiene is optional; without it the report runs origin-hygiene.sh
 --check itself, and renders an "Origin hygiene" section only when a baseline
 was recorded (place-subject.sh takes it before placing).
@@ -1911,6 +1967,9 @@ removed key bumps it):
    matrix: {verdict, d10_support, fresh, generated_at} | null,
    safety: {port_safety_errors, signature_errors} | null,
    patch: {path, kind, at, exists} | null,
+   cost: {status: ok | partial, usd, tokens, models: [name], prices_as_of, to}
+                    | null: the estimate port-cost.sh --record kept (model usage
+                    at API list prices; usd null without a known price),
    reports: {port_report, viability_report, decisions, summary},
    decisions}                      number of decision-log entries
 status is derived deterministically: the stage, except "blocked" once the

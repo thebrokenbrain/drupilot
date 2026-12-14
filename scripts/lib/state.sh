@@ -841,3 +841,59 @@ env_status_record() {
   done < <(subjects_with_state_under "$root")
   return 0
 }
+
+# --- What a port cost (port-cost.sh) -----------------------------------------
+
+# cost_report_on -> 0 unless DRUPILOT_COST_REPORT is off.
+cost_report_on() {
+  case "$(lc "$(config_get DRUPILOT_COST_REPORT on)")" in off|false|no|0) return 1;; esac
+  return 0
+}
+
+# usage_log_dir -> where usage_mark logs, one file per Claude Code session. Pure.
+usage_log_dir() { printf '%s/usage' "$(data_dir_path)"; }
+
+# usage_mark <subject> -> log that this Claude Code session works on <subject>
+# now: one "<UTC time>\t<subject>" line in <data dir>/usage/<session>.tsv, which
+# port-cost.sh reads to tell which requests of the session belong to which
+# module. The scripts of the flow that work on one subject call it; it does
+# nothing outside Claude Code, with DRUPILOT_COST_REPORT=off, or when <subject>
+# is no extension. Never fails and prints nothing.
+usage_mark() {
+  local s sid="${CLAUDE_CODE_SESSION_ID:-}" d
+  [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || return 0
+  cost_report_on || return 0
+  s="$(cd "${1:-$PWD}" 2>/dev/null && pwd)" || return 0
+  is_drupal_extension_dir "$s" || return 0
+  d="$(usage_log_dir)"
+  mkdir -p "$d" 2>/dev/null || return 0
+  { printf '%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$s" >> "$d/$sid.tsv"; } 2>/dev/null || true
+  return 0
+}
+
+# port_cost_file <subject> -> the estimate port-cost.sh --record keeps (hidden
+# state dir), whether or not it exists yet. Pure.
+port_cost_file() { printf '%s/port-cost.json' "$(project_state_path "${1:-$PWD}")"; }
+
+# port_cost_jq_defs -> the jq definitions that word an estimate of port-cost.sh
+# the same way everywhere: `cost_usd_text` ("$4.31") and `cost_line` (one
+# sentence).
+port_cost_jq_defs() {
+  cat <<'JQ'
+def cost_usd_text:
+  if . * 100 < 1 then "less than a cent"
+  else (. * 100 | round) as $c | ($c % 100) as $d
+    | "$\(($c - $d) / 100).\("0\($d)"[-2:])" end;
+def cost_tokens_text:
+  if . >= 1000000 then "\((. / 1e5 | round) / 1e1)M" elif . >= 1000 then "\(. / 1000 | round)k" else tostring end;
+def cost_line:
+  if .status == "off" then "Approximate cost: off (DRUPILOT_COST_REPORT)."
+  elif .status == "unavailable" then "Approximate cost: n/a (no Claude Code usage recorded for this subject)."
+  else
+    "Approximate cost: " + (if .cost_usd == null then "no known price for the model used" else
+      (if .status == "partial" then "at least " else "about " end) + (.cost_usd | cost_usd_text) + " at API list prices" end)
+    + " (\(.tokens.total | cost_tokens_text) tokens, \(.tokens.output | cost_tokens_text) of them output; \([.models[].model] | join(", ")); prices of \(.prices.verified_at))."
+    + " An estimate, not a bill: a Claude subscription is not charged per token."
+  end;
+JQ
+}

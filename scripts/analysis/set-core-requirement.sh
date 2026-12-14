@@ -69,6 +69,7 @@ TMAJ="$(subject_target_major "$SUBJECT")"
 core_requirement_admits "$REQ" "$((TMAJ - 1))" || core_requirement_admits "$REQ" "$TMAJ" \
   || die "'$REQ' admits neither Drupal $((TMAJ - 1)) nor $TMAJ: refusing to write it." 1
 SUBJECT="$(cd "$SUBJECT" && pwd)"
+usage_mark "$SUBJECT"   # port-cost.sh
 MAIN="$(subject_info_file "$SUBJECT" 2>/dev/null || true)"
 [[ -n "$MAIN" ]] || die "No *.info.yml in $SUBJECT: not a Drupal extension directory." 1
 

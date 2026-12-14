@@ -217,7 +217,7 @@ If the mode is `full` (or the user explicitly asks to "do the whole thing"):
    tool, in the foreground (`run_in_background: false`): wait for its result (a headless `claude -p` run ends with your final message, and stops a subagent still running in the background), passing the plugin root (`${CLAUDE_PLUGIN_ROOT}`), the subject directory, the detected PHP target, the environment
    readiness, the cached assessment state, `target_major` and `allow_prerelease`
    (when settled above), and whether the user opted into refactor and/or
-   contribution. Let the orchestrator decide when to delegate to the other
+   contribution. Keep its "Approximate cost" line in your final message. Let the orchestrator decide when to delegate to the other
    subagents and when to gate.
 
 ### `auto` — hands-off, unattended
