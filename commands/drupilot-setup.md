@@ -447,8 +447,8 @@ It renders, validates and writes, at the Drupal root:
   (never merged into the generated `config.yaml`). ddev-drupal-contrib already provides
   `SIMPLETEST_DB`, `SIMPLETEST_BASE_URL=http://web`, `BROWSERTEST_*` and `DTT_*` in its
   `config.contrib.yaml`, and the Selenium add-on provides `MINK_DRIVER_ARGS_WEBDRIVER`
-  (with `"w3c":true`) in its own config; this file only adds `SYMFONY_DEPRECATIONS_HELPER`,
-  so it merges cleanly instead of clobbering them. It must NOT re-declare
+  (with `"w3c":true`) in its own config; this file only adds `SYMFONY_DEPRECATIONS_HELPER`
+  and `DRUPAL_DEPRECATION_FILTER_CONFIG`, so it merges cleanly instead of clobbering them. It must NOT re-declare
   `MINK_DRIVER_ARGS_WEBDRIVER`: it loads after the add-on's file and would replace its
   working value (Drupal 11.4 forces `w3c` to false when the value omits it, and the
   Selenium image then refuses every FunctionalJavascript session). An older generated

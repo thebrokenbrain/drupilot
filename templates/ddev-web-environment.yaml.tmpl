@@ -1,5 +1,5 @@
 # drupilot — .ddev/config.testing.yaml (web_environment fragment for testing)
-# drupilot-template-version: 3
+# drupilot-template-version: 4
 #
 # Extra testing environment variables for the Drupal 11 PHPUnit suite, written as
 # a SEPARATE .ddev/config.testing.yaml so it MERGES with — and does not fight —
@@ -13,6 +13,11 @@
 # SYMFONY_DEPRECATIONS_HELPER; 11.5 deprecates it and 12 ignores it, in favor
 # of DRUPAL_DEPRECATION_FILTER_CONFIG (https://www.drupal.org/node/3594014),
 # which the older cores ignore. The two values mean the same.
+#
+# The \" in a value is needed: DDEV copies each entry between double quotes into
+# its generated compose file without escaping it, so a bare " makes `ddev start`
+# fail ("did not find expected key"). The container sees plain quotes. The
+# Selenium add-on writes its JSON values the same way.
 #
 # Do NOT re-declare MINK_DRIVER_ARGS_WEBDRIVER here. DDEV merges config.*.yaml
 # files in name order, so this file would REPLACE the Selenium add-on's value.
@@ -28,4 +33,4 @@
 # ddev.site URL would override that with a worse value.
 web_environment:
   - SYMFONY_DEPRECATIONS_HELPER=disabled
-  - 'DRUPAL_DEPRECATION_FILTER_CONFIG={"enableProjectIgnores":false,"enableDebugClassLoader":false}'
+  - 'DRUPAL_DEPRECATION_FILTER_CONFIG={\"enableProjectIgnores\":false,\"enableDebugClassLoader\":false}'

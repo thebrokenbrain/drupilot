@@ -123,6 +123,19 @@ ddev_running() {
   return 1
 }
 
+# ddev_repair_testing_env <root> -> escape the double quotes of the one line of
+# .ddev/config.testing.yaml that template 3 wrote without escaping them: DDEV
+# cannot start such a project ("did not find expected key"). Any other content
+# is left alone. Call it before `ddev start`. Never fails.
+ddev_repair_testing_env() {
+  local f="${1:-}/.ddev/config.testing.yaml"
+  grep -qxF "  - 'DRUPAL_DEPRECATION_FILTER_CONFIG={\"enableProjectIgnores\":false,\"enableDebugClassLoader\":false}'" "$f" 2> /dev/null || return 0
+  if sed_inplace "$f" -e "/^  - 'DRUPAL_DEPRECATION_FILTER_CONFIG=/s/\"/\\\\\"/g"; then
+    log_info "Repaired .ddev/config.testing.yaml: an older drupilot left quotes in it that stop DDEV from starting."
+  fi
+  return 0
+}
+
 # ddev_ensure_running [root] -> for scripts that RUN the toolchain (Rector,
 # PHPStan, PHPCS, PHPUnit, Composer): when root has a DDEV project that is not
 # up, start it explicitly with `ddev start` (logged on stderr, stdin closed) and
@@ -136,6 +149,7 @@ ddev_ensure_running() {
   [[ -n "$r" && -f "$r/.ddev/config.yaml" ]] || return 0
   ddev_running "$r" && return 0
   st="$(ddev_project_status "$r")"
+  ddev_repair_testing_env "$r"
   log_step "Starting the DDEV project at $r (status: ${st:-unknown})"
   if ! ( cd "$r" 2>/dev/null && ddev start </dev/null >&2 ); then
     log_err "'ddev start' failed for $r. Check the Docker daemon and 'ddev logs'."

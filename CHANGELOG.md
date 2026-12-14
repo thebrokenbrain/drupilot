@@ -13,6 +13,14 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ddev start` and `ddev restart` failed ("did not find expected key") in every
+  test-bed whose `.ddev/config.testing.yaml` came from drupilot 1.1.0 or 1.2.0:
+  a JSON value in it had quotes that DDEV does not escape. The template escapes
+  them (template 4), and a project with the old line is repaired before it is
+  started.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added
