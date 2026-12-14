@@ -54,7 +54,7 @@ assert_eq "no text of the conversation is kept" "$(grep -rl SECRET "$XDG_DATA_HO
 "$T_SH" "$C" --subject "$B" --json --record > /dev/null 2>&1
 "$T_SH" "$T_REPO/scripts/analysis/layer-report.sh" --subject "$A" --subject "$B" --json --no-write > "$T_TMP/lr.json" 2>/dev/null
 assert_eq "layer-report.sh adds up its modules" "$(jq -c .totals.cost_usd "$T_TMP/lr.json")" '27.57'
-rm -f "$XDG_DATA_HOME"/drupilot/state/*b*/port-cost.json
+rm -f "$XDG_DATA_HOME"/drupilot/state/*_b/port-cost.json   # b's only: the key is the path, whose temp part varies
 mv "$P/s1.jsonl" "$T_TMP/gone.jsonl"
 assert_eq "a deleted transcript: the recorded totals stay" "$(cost "$A" | jq -c '[.status, .cost_usd]')" '["ok",17.57]'
 assert_eq "  and an unrecorded one is unavailable" "$(cost "$B" | jq -c '[.status, .sessions.unreadable]')" '["unavailable",1]'
