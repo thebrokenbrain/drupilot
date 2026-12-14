@@ -560,6 +560,7 @@ _STATUS="$(ddev_project_status "$PROJECT_DIR")"
 if ddev_running "$PROJECT_DIR"; then
   log_ok "DDEV project is already running (status: ${_STATUS:-running}) — skipping 'ddev start'."
 else
+  ddev_repair_testing_env "$PROJECT_DIR"
   log_step "Starting DDEV (status: ${_STATUS:-not created}; this may pull container images on first run)"
   ( cd "$PROJECT_DIR" && ddev start </dev/null >&2 ) \
     || die "'ddev start' failed. Check the Docker daemon and the DDEV logs ('ddev logs')." 1
