@@ -223,7 +223,7 @@ trap cleanup EXIT
 for _v in $(env | sed -n 's/^\(DRUPILOT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$_v"; done
 export CLAUDE_PLUGIN_ROOT="$REPO"
 export HOME="$TMP/home"
-unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR
+unset CLAUDE_PLUGIN_DATA CLAUDE_CONFIG_DIR CLAUDE_CODE_SESSION_ID
 export XDG_DATA_HOME="$TMP/home/.local/share" XDG_STATE_HOME="$TMP/home/.local/state"
 export XDG_CACHE_HOME="$TMP/home/.cache" XDG_CONFIG_HOME="$TMP/home/.config"
 export GIT_CONFIG_NOSYSTEM=1

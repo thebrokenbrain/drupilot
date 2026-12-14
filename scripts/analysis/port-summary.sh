@@ -57,6 +57,9 @@
 #    matrix: {verdict, d10_support, fresh, generated_at} | null,
 #    safety: {port_safety_errors, signature_errors} | null,
 #    patch: {path, kind, at, exists} | null,
+#    cost: {status: ok | partial, usd, tokens, models: [name], prices_as_of, to}
+#                     | null: the estimate port-cost.sh --record kept (model usage
+#                     at API list prices; usd null without a known price),
 #    reports: {port_report, viability_report, decisions, summary},
 #    decisions}                      number of decision-log entries
 # status is derived deterministically: the stage, except "blocked" once the
@@ -175,7 +178,14 @@ if [[ "$_rstale" =~ ^[1-9] ]]; then
   log_warn "$_rstale blocking core-removal item(s) were found in a file that changed since: re-run the assessment to check them."
 fi
 
-SUMMARY="$(jq -n \
+COST=null
+if cost_report_on && [[ -s "$(port_cost_file "$SUBJECT")" ]]; then
+  COST="$(jq -c 'if type == "object" then {status, usd: .cost_usd, tokens: .tokens.total, models: [.models[].model], prices_as_of: .prices.verified_at, to} else null end' \
+    "$(port_cost_file "$SUBJECT")" 2>/dev/null || true)"
+  [[ -n "$COST" ]] || COST=null
+fi
+
+SUMMARY="$(jq -n --argjson cost "$COST" \
   --argjson v "$VIEW" --argjson r "$RECORD" --argjson m "$MANIFEST" --argjson pw "$PHPW" --argjson rw "$RMW" \
   --arg subject "$SUBJECT" --arg ver "$(plugin_version)" \
   --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -258,6 +268,7 @@ SUMMARY="$(jq -n \
               else {port_safety_errors: ($m.port_safety.errors // null | num),
                     signature_errors: ($m.signature_changes.errors // null | num)} end),
      patch: ($v.patch // null),
+     cost: $cost,
      reports: {port_report: ($r_port | nz), viability_report: ($r_viab | nz),
                decisions: ($r_dec | nz), summary: ($r_sum | nz)},
      decisions: ($r.decisions // 0)}')"
@@ -285,6 +296,7 @@ if [[ "$AS_JSON" != "1" ]]; then
     "  files       : \(.files_changed // "n/a") changed  ·  Rector rules: \(.rector_rules | length)  ·  reverted: \(.reverted_rules | length)  ·  manual fixes: \(.manual_fixes | length)",
     "  preservation: \(.preservation.verdict // "n/a")",
     "  patch       : \(.patch.path // "none")",
+    (.cost // empty | "  cost        : \(if .usd == null then "n/a" else "~$\(.usd * 100 | round / 100)" end) at API list prices (\(.tokens) tokens; an estimate)"),
     (.blockers[] | "  blocked by  : [\(.source)] \(.reason)")' >&2 || true
 fi
 printf '%s\n' "$SUMMARY"

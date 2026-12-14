@@ -42,6 +42,7 @@ record forks the working session decided on its own, choosing the option that ke
 | [0032](0032-tests-pass-as-a-plan-set.md) | The tests pass is a set of the plan, not a sibling config |
 | [0033](0033-1.0-is-the-drupal-11-release.md) | 1.0.0 is the Drupal 11 release; the Drupal 12 preview stays experimental |
 | [0034](0034-drupal-12-and-10-targets.md) | Drupal 10, 11 and 12 are targets, from any older major |
+| [0035](0035-port-cost-estimate.md) | What a port cost, estimated from Claude Code's own transcripts |
 
 A new ADR takes the next free number, gets a line here and a nav line in
 `mkdocs.yml` in the same change (the `docs` gate rejects an orphan page).

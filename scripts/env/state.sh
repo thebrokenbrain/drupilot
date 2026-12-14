@@ -202,6 +202,7 @@ case "$CMD" in
   # -------------------------------------------------------------------------
   record|refresh)
     SUBJ="$(one_subject)" || exit 1
+usage_mark "$SUBJ"   # port-cost.sh
     need_extension "$SUBJ"
     if [[ "$CMD" == "record" ]]; then
       [[ -n "$STAGE" ]] || die "record needs --stage (setup, assessed, ported, refactored, tested, contributed)." 1

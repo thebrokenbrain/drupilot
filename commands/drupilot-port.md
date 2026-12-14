@@ -775,6 +775,13 @@ router move past `/drupilot-port`. `SendUserFile` it so it surfaces as a deliver
 report still renders from partial data, and never invents a value.
 When it has a "What Drupal N will remove" section, name those modules, themes
 and libraries in your final summary, in one line: nothing to do in this port.
+End that summary with what the port cost so far, the one line this prints (leave
+it out when it says `n/a` or `off`; never work out a figure yourself):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-cost.sh" --subject "$subject" --record
+```
+
 It also refreshes `port-summary.json` beside the report: the versioned machine
 summary (`scripts/analysis/port-summary.sh --subject <dir> --json`: status,
 effort, files changed, Rector rules, reverted rules, manual fixes, preservation,

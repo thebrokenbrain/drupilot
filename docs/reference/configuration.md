@@ -87,6 +87,14 @@ Core compatibility decision: `auto` (keeps the previous major while it is suppor
 - **Type:** enum — one of `auto`, `d11-only`, `keep-d10`, `target-only`, `keep-previous`, `widest`
 - **See:** [concepts/php-and-core-target.md](../concepts/php-and-core-target.md)
 
+### `DRUPILOT_COST_REPORT`
+
+`on`/`off`: whether the port report, `port-summary.json` and the final summary say what the port cost in model usage, an estimate at Anthropic's API list prices. It is computed on your machine from the token counts in Claude Code's own transcripts, and nothing is sent anywhere.
+
+- **Default:** `on`
+- **Type:** enum — one of `on`, `off`
+- **See:** [guides/port-cost.md](../guides/port-cost.md)
+
 ### `DRUPILOT_DDEV_CREATE_TIMEOUT`
 
 Seconds `/drupilot-setup` lets `ddev composer create-project` run (and `ddev composer install`, when `vendor/` is missing) before stopping it with a clear error (`0` = no limit). Needs `timeout` (or `gtimeout` on macOS); without it the step is unbounded.

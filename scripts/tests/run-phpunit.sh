@@ -173,6 +173,7 @@ esac
 if [[ -n "$BASELINE_MODE" ]] && ! have_cmd jq; then die "jq is required to record a test baseline." 1; fi
 
 STATE_DIR="$(project_state_dir "$SUBJECT")"
+usage_mark "$SUBJECT"   # port-cost.sh
 BASELINE_FILE="$STATE_DIR/test-baseline.json"
 
 # --baseline-from-last: promote the last recorded run (it must carry per-test

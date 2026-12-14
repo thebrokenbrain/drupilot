@@ -13,6 +13,19 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- **What a port cost**: when a port, a refactor or a test run ends, drupilot
+  says about how much model usage it took, in tokens and at Anthropic's API list
+  prices. It is also in `port-report.md`, `port-summary.json` (`cost`), the
+  layer report and `/drupilot-status`, and on demand with
+  `scripts/analysis/port-cost.sh`. It is an estimate, not a bill, worked out on
+  your machine from Claude Code's own transcripts; nothing is sent anywhere.
+  Only the requests that worked on the module count, subagents included. The
+  prices are in `config/pricing.json` with the date they were checked; a model
+  without one is reported in tokens. `DRUPILOT_COST_REPORT=off` turns it off
+  (ADR 0035).
+
 ### Fixed
 
 - `scripts/dev/release.sh` took the inventory that `claude plugin validate`

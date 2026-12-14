@@ -118,6 +118,10 @@ Read these if they exist (do not recompute anything):
 
   !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/origin-hygiene.sh" --check --subject "$subject" --json 2>/dev/null || true`
 
+- what the port cost so far, an estimate at API list prices (read-only):
+
+  !`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-cost.sh" --subject "$subject" --line 2>/dev/null || true`
+
 If a file is absent, report that part as "not done yet" rather than inventing a value.
 
 ## Step 4 — Print the summary and the suggested next step
@@ -146,6 +150,7 @@ Render an English summary covering:
   PHPStan + `php -l` were clean on that core (including the declared floor
   minor); `verified-static-above-floor` means clean only on a newer 10.x — the
   floor (`d10_floor`) was not checked. Neither is a runtime test.
+- **Approximate cost:** the line from Step 3; leave it out when it says `n/a` or `off`.
 - **Origin hygiene:** one line — "clean", the drupilot-attributable residue it lists
   (`attributable`), or "no baseline" when `clean` is null. Never suggest deleting
   anything automatically.

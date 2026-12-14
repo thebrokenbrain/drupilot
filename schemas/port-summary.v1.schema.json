@@ -288,6 +288,23 @@
         "exists": {"type": "boolean"}
       }
     },
+    "cost": {
+      "description": "What the port cost in model usage so far, an estimate at Anthropic's API list prices that port-cost.sh --record kept. Null when nothing was recorded. Added in drupilot 1.2 (not in required, for files saved before).",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["status", "usd", "tokens"],
+      "properties": {
+        "status": {
+          "description": "partial: a model without a known price, or a session that can no longer be read, so usd is a lower bound.",
+          "enum": ["ok", "partial"]
+        },
+        "usd": {"type": ["number", "null"], "minimum": 0},
+        "tokens": {"type": "integer", "minimum": 0},
+        "models": {"type": "array", "items": {"type": "string"}},
+        "prices_as_of": {"type": ["string", "null"]},
+        "to": {"description": "UTC time of the last request counted.", "type": ["string", "null"]}
+      }
+    },
     "reports": {
       "description": "Paths of the human reports that exist (null otherwise); summary is this file's path when --write saved it.",
       "type": "object",

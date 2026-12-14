@@ -191,6 +191,7 @@ DESC_SLUG="$(slugify "$DESCRIPTION")"
 if [[ "$LOCAL" == "1" ]]; then
   # Where is the subject? Default to the current directory.
   SUBJ_DIR="${SUBJECT:-$PWD}"
+usage_mark "$SUBJ_DIR"   # port-cost.sh
   [[ -d "$SUBJ_DIR" ]] || die "Subject directory not found: $SUBJ_DIR" 1
 
   # The local patch only needs git — no SSH/PAT, no `contribute` gate. If the
@@ -448,6 +449,7 @@ fi
 
 keep_patch_untracked "$PATCH_PATH"
 _state_subj="${SUBJECT:-$PWD}"
+usage_mark "$_state_subj"   # port-cost.sh
 if is_drupal_extension_dir "$_state_subj"; then
   state_patch_record "$_state_subj" "$PATCH_PATH" contribution
 fi

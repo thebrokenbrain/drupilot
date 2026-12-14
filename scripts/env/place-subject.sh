@@ -392,6 +392,7 @@ testbed_record_subject "$ROOT" "$MACHINE" "$DEST_ABS" "$SUBJECT_ABS" "$PLACEMENT
   || log_warn "Could not record the subject's origin in $ROOT/.drupilot.json (non-fatal)."
 # A module placed back into a rebuilt test-bed has its environment again.
 env_status_record "$ROOT" ready
+usage_mark "$DEST_ABS"   # port-cost.sh
 
 GITIGNORE="$(plugin_root)/scripts/env/ensure-gitignore.sh"
 [[ -r "$GITIGNORE" ]] && bash "$GITIGNORE" --root "$ROOT" >&2 || true

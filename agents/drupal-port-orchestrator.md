@@ -566,4 +566,6 @@ reported with its list, never as green; every new test has an `effective` negati
 in the decision log (`log-decision.sh --subject <path> --list` shows it), every
 hit of the pre-port `patterns.sh scan` was checked, and the pitfalls this port
 hit are in the pattern catalog (or the developer declined them). Always end with a concise English summary:
-current phase, what changed, gate status, and the suggested next step.
+current phase, what changed, gate status, what the port cost so far (the one line
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/analysis/port-cost.sh" --subject <path> --record` prints; leave it out when
+it says `n/a` or `off`, and never work out a figure yourself), and the suggested next step.

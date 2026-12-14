@@ -71,6 +71,7 @@ nav:
   - Guides:
       - guides/drupal-12.md
       - guides/site-update.md
+      - guides/port-cost.md
   - Concepts:
       - concepts/upgrade-paths.md
       - concepts/pipeline.md
@@ -128,4 +129,5 @@ nav:
           - contributing/adr/0032-tests-pass-as-a-plan-set.md
           - contributing/adr/0033-1.0-is-the-drupal-11-release.md
           - contributing/adr/0034-drupal-12-and-10-targets.md
+          - contributing/adr/0035-port-cost-estimate.md
   - Changelog: changelog.md
