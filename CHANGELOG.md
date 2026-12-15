@@ -13,6 +13,14 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Each module keeps its own frozen upgrade plan.** On a Drupal root with
+  several modules, planning one replaced the plan of the one before: going back
+  to it resolved it again, and a step could read the other module's core range.
+  The lock now keeps them all (`upgrade_plans`, ADR 0036). A root with one
+  module has the same lock as before, and existing locks need nothing.
+
 ### Fixed
 
 - `ddev start` and `ddev restart` failed ("did not find expected key") in every

@@ -1,6 +1,6 @@
 # 0018 — Freezing the upgrade plan in the lock
 
-- **Status:** accepted
+- **Status:** accepted; point 2 amended by [ADR 0036](0036-one-frozen-plan-per-module.md)
 - **Date:** 2026-10-05
 - **Decided by:** the 1.0 working session (R-AUTO-3), during M3 (T-M3-04)
 

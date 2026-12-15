@@ -153,7 +153,8 @@ else
 fi
 
 # The index.
-TARGET="$(plan_get .target.major "$ROOT" 2> /dev/null || true)"
+TARGET="$(plan_get_own "$SUBJECT" .target.major)"
+[[ -n "$TARGET" ]] || TARGET="$(plan_get .target.major "$ROOT" 2> /dev/null || true)"
 [[ "$TARGET" =~ ^[0-9]+$ ]] || TARGET="$(DRUPILOT_PROJECT_DIR="$ROOT" resolve_target_major)"
 jq -R -s --arg st "$STAGE" --arg mn "$MACHINE" --arg sp "$SUBJECT_REL" --argjson t "$TARGET" \
   --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" '

@@ -374,7 +374,7 @@ Apply only the mechanical, behavior-preserving fixes:
   `--range '<the draft's .range.constraint>'` and no tab when the draft's range is
   `explicit`, ADR 0021; exit 2: back to `/drupilot-setup`), and the value to apply
   is the plan's, read with
-  `plan_get .range.constraint "<drupal_root>"` (and `plan_get .php.require_php`
+  `plan_get_own "<subject>" .range.constraint` (and `.php.require_php` the same way
   for composer's `require.php`): core-strategy shows each option's consequences,
   the plan decides. For Drupal 12
   it is `^11.4 || ^12` while the code allows it, for Drupal 10 `^10`. For Drupal 11 that range is core-strategy's

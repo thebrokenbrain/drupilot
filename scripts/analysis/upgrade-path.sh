@@ -363,10 +363,7 @@ if [[ -n "$ROOT" ]]; then
   [[ -r "$LOCK_F" ]] && LOCK_CORE="$(jq -r '.drupal.core // empty' "$LOCK_F" 2> /dev/null || true)"
 fi
 FROZEN=""
-[[ -z "$ROOT" ]] || FROZEN="$(plan_frozen "$ROOT")"
-if [[ -n "$FROZEN" ]] && [[ "$(printf '%s' "$FROZEN" | jq -r '.subject.machine_name // ""')" != "$MACHINE" ]]; then
-  FROZEN=""   # another subject's plan: stale
-fi
+[[ -z "$ROOT" ]] || FROZEN="$(plan_frozen "$ROOT" "$MACHINE")"
 DET=0
 deterministic_mode && DET=1
 FROZEN_T=""

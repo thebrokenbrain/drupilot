@@ -130,4 +130,5 @@ nav:
           - contributing/adr/0033-1.0-is-the-drupal-11-release.md
           - contributing/adr/0034-drupal-12-and-10-targets.md
           - contributing/adr/0035-port-cost-estimate.md
+          - contributing/adr/0036-one-frozen-plan-per-module.md
   - Changelog: changelog.md

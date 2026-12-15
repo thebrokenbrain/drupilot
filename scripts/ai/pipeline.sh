@@ -119,7 +119,7 @@ nn_of() { printf '%02d' "$(( $(jq -r --arg s "$1" '[.stages[].id] | index($s)' "
 digest_now() {
   local ph lh sd
   ph="$(plan_get_own "$SUBJECT" .subject.machine_name)"
-  if [[ -n "$ph" ]]; then ph="$(lock_get .upgrade_plan_hash "")"; fi
+  if [[ -n "$ph" ]]; then ph="$(plan_frozen_hash "$(subject_project_root "$SUBJECT" 2> /dev/null || printf '%s' "$SUBJECT")" "$ph")"; fi
   lh="$(canon_json_hashable < "$(drupilot_lock_file 2> /dev/null || printf /dev/null)" 2> /dev/null | json_hash || true)"
   sd="$(subject_digest "$SUBJECT")"
   printf 'plan:%s\nlock:%s\nsubject:%s\n' "$ph" "$lh" "$sd" | json_hash
