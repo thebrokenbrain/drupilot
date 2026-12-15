@@ -98,7 +98,18 @@ fi
 # a rare omission just degrades to "not-on-drupalorg" (verify by hand), never to a
 # false blocker.
 CORE_MODULES=" action announcements_feed automated_cron ban basic_auth big_pipe block block_content book breakpoint ckeditor5 comment config config_translation contact content_moderation content_translation contextual datetime datetime_range dblog dynamic_page_cache editor field field_ui file filter help help_topics history image inline_form_errors jsonapi language layout_builder layout_discovery link locale media media_library menu_link_content menu_ui migrate migrate_drupal migrate_drupal_ui mysql navigation node options package_manager page_cache path path_alias pgsql responsive_image rest search serialization settings_tray shortcut sqlite syslog system taxonomy telephone text toolbar tour update user views views_ui workflows workspaces "
-is_core_module() { [[ "$CORE_MODULES" == *" $1 "* ]]; }
+# A module the target major (or one before it) moved out of core is a contrib
+# project there (contact and toolbar in Drupal 12): its release feed decides.
+REMOVED_MODULES=" "
+_tm="$(subject_target_major "$SUBJECT")"
+if [[ "$_tm" =~ ^[0-9]+$ ]]; then
+  for _m in $(seq 9 "$_tm"); do
+    for _n in $(target_get "$_m" '(.removed_extensions // [])[] | select(.kind == "module") | .name' 2> /dev/null || true); do
+      REMOVED_MODULES="$REMOVED_MODULES$_n "
+    done
+  done
+fi
+is_core_module() { [[ "$CORE_MODULES" == *" $1 "* && "$REMOVED_MODULES" != *" $1 "* ]]; }
 
 # --- Classify each dependency's Drupal 11 readiness --------------------------
 # d11_status <project> -> echoes ready|not-ready|unknown|not-on-drupalorg; sets

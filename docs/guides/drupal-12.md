@@ -57,6 +57,14 @@ module with `^11.4 || ^12` serves the site before and after its update.
   error. The `hook-not-collected` check of `check-port-safety.sh` reports each one, and the port moves it into the
   `.module` file, which every core reads. It also reports `hook_hook_info()` and `hook_module_implements_alter()`,
   which Drupal 12 no longer calls.
+- **Cache bins: `invalidateAll()`.** Drupal 12 removes it, and drupal-rector writes `deleteAll()` instead. That is
+  right unless the code later reads the invalidated items with `get($cid, TRUE)`: a deleted item is gone. The
+  `cache-delete-all` check warns when the port leaves `deleteAll()` next to such a read; tag the items and call
+  `Cache::invalidateTags()` there instead.
+- **Modules and themes moved to contrib.** contact, toolbar, search, history, shortcut, the claro, olivero and stable9
+  themes and others leave core. A dependency on one of them is a contrib project for a Drupal 12 target, and a site
+  whose `composer.json` already requires that project has it: the port then only changes the dependency to
+  `<project>:<name>`.
 - **PHPUnit attributes.** PHPUnit 12 no longer reads annotations such as `@dataProvider`, `@covers` or `@group`.
   The plan adds Rector's `PHPUnitSetList::ANNOTATIONS_TO_ATTRIBUTES` ahead of the Drupal sets
   ([ADR 0032](../contributing/adr/0032-tests-pass-as-a-plan-set.md)). It adds nothing that changes what a test

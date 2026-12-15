@@ -42,4 +42,15 @@ assert_eq "  composer.json ^1.8 admits no ready major (2); ^1.15 admits 1" \
   '[["addr","^1.8",false,["2"]],["token","^1.15",true,["1"]]]'
 t_run env PATH="$STUBS:$PATH" "$T_SH" "$DS" --subject "$M"
 assert_match "  the table tells to widen it" "$(cat "$T_ERR")" "addr .*D11-ready from major 2, but composer.json requires '\^1\.8': widen the constraint"
+
+# Drupal 12 moved contact and toolbar to contrib (site test acme115): there they
+# are projects with releases, while filter stays core.
+feed contact '<project_status>published</project_status>' "$(rel 1.0.0 '&gt;11.3')"
+printf 'name: N\ntype: module\ncore_version_requirement: ^11.4 || ^12\ndependencies:\n  - drupal:contact\n  - drupal:toolbar\n  - drupal:filter\n' > "$M/m.info.yml"
+rm -f "$M/composer.json"
+t_run env PATH="$STUBS:$PATH" DRUPILOT_TARGET_MAJOR=12 "$T_SH" "$DS" --subject "$M" --json
+assert_eq "Drupal 12: contact from its feed, toolbar not in core either (no feed here), filter core" \
+  "$(jq -c '[.dependencies[] | [.project, .d11]]' "$T_OUT")" '[["contact","ready"],["filter","core"],["toolbar","unknown"]]'
+t_run env PATH="$STUBS:$PATH" "$T_SH" "$DS" --subject "$M" --json
+assert_eq "  Drupal 11: still core" "$(jq -c '[.dependencies[] | [.project, .d11]]' "$T_OUT")" '[["contact","core"],["filter","core"],["toolbar","core"]]'
 t_done

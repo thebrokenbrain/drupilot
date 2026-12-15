@@ -25,7 +25,7 @@ rector_php_set_arg() {
                    | sort_by(split(".") | map(tonumber)) | last // empty' "$file" 2>/dev/null || true)"
   fi
   [[ "$best" =~ ^8\.[0-9]$ ]] || best="8.4"
-  log_warn "PHP target '$v' is not a confirmed Rector PHP set for Drupal 11; using php${best//./} (PHP $best)."
+  log_warn "PHP target '$v' is not a PHP set drupilot confirmed in Rector; using php${best//./} (PHP $best)."
   printf 'php%s' "${best//./}"
   return 0
 }
@@ -1109,4 +1109,18 @@ PHP
     return 1
   fi
   return 0
+}
+
+# composer_allow_plugin ROOT PLUGIN -> let Composer run PLUGIN in ROOT's project
+# (`ddev composer config allow-plugins.PLUGIN true`), unless the project already
+# allows every plugin ("allow-plugins": true): adding one key there would turn
+# that true into a list of one, and Composer would then refuse every other
+# plugin, composer/installers included. Returns the config command's status.
+composer_allow_plugin() {
+  local root="${1:-}" plugin="${2:-}"
+  [[ -n "$root" && -n "$plugin" ]] || return 1
+  if [[ "$(jq -c '.config["allow-plugins"] // null' "$root/composer.json" 2> /dev/null || true)" == "true" ]]; then
+    return 0
+  fi
+  ( cd "$root" && ddev composer config --no-plugins "allow-plugins.$plugin" true > /dev/null 2>&1 < /dev/null )
 }

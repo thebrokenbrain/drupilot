@@ -114,6 +114,16 @@
         "unknown": "error"
       }
     },
+    "cache-delete-all": {
+      "description": "A `->deleteAll()` call in a file that also reads cache items with allow_invalid (`->get($cid, TRUE)` or `->getMultiple($cids, TRUE)`). drupal-rector's MethodToMethodWithCheckRector replaces `invalidateAll()`, removed in `removed_in`, with `deleteAll()`, one of the two replacements core names (https://www.drupal.org/node/3500622). An invalidated item can still be read with allow_invalid; a deleted one cannot, so code that falls back to the last known value loses it. Then tag the items when they are written and call `Cache::invalidateTags()` instead, the other replacement, which keeps them readable. A heuristic: it does not follow which bin each call uses.",
+      "removed_in": "12.0.0",
+      "verified": "core/lib/Drupal/Core/Cache/CacheBackendInterface.php of drupal/core 11.5.0 (invalidateAll() deprecated in 11.2.0, removed from 12.0.0; get($cid, $allow_invalid)) and 12.0.0 (no invalidateAll()); MemoryBackend and DatabaseBackend 12.0.0: deleteAll() removes the items, invalidateTags() keeps them readable with allow_invalid; site test acme115, 2026-12-15.",
+      "severity": {
+        "introduced": "warn",
+        "preexisting": "info",
+        "unknown": "warn"
+      }
+    },
     "hook-not-collected": {
       "description": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is loaded apart). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone.",
       "removed_in": "12.0.0",

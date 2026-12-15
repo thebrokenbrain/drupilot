@@ -695,6 +695,17 @@ else
 fi
 [[ -z "$BLOCKED_REASON" && -n "$SELENIUM_NOTE" ]] && BLOCKED_REASON="$SELENIUM_NOTE"
 
+# A Kernel or Functional test that dies before its tearDown (a module that
+# cannot be installed yet, as in a pre-port baseline) leaves its prefixed
+# tables in the test database, often the site's own, and its directory under
+# sites/simpletest. Core's run-tests.sh --clean removes them, and only them.
+if [[ "$FAILED" -gt 0 && ${#RUNNER[@]} -gt 0 && -f "$DRUPAL_ROOT/web/core/scripts/run-tests.sh" ]]; then
+  # shellcheck disable=SC2016  # expanded in the container
+  if ( cd "$DRUPAL_ROOT" && "${RUNNER[@]}" ${NONJS_ENV[@]+"${NONJS_ENV[@]}"} sh -c '[ -n "$SIMPLETEST_DB" ] && php web/core/scripts/run-tests.sh --dburl "$SIMPLETEST_DB" --clean' < /dev/null > /dev/null 2>&1 ); then
+    log_info "Removed what the failed tests left in the test database (core's run-tests.sh --clean)."
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------

@@ -121,10 +121,12 @@ LOG="$DRUPAL_ROOT/.drupilot/smoke/$MN/phpunit.log"
 log_step "Install smoke: $MN ($TYP) on core ${CORE:-?}"
 RC=0
 if [[ ${#RUNNER[@]} -gt 0 ]]; then
-  run_dropping_ddev_failure_line ${RUNNER[@]+"${RUNNER[@]}"} ${ENVV[@]+"${ENVV[@]}"} vendor/bin/phpunit -c web/core "$TEST_REL" > "$LOG" 2>&1 || RC=$?
+  run_dropping_ddev_failure_line ${RUNNER[@]+"${RUNNER[@]}"} ${ENVV[@]+"${ENVV[@]}"} vendor/bin/phpunit --colors=never -c web/core "$TEST_REL" > "$LOG" 2>&1 || RC=$?
 else
-  vendor/bin/phpunit -c web/core "$TEST_REL" > "$LOG" 2>&1 || RC=$?
+  vendor/bin/phpunit --colors=never -c web/core "$TEST_REL" > "$LOG" 2>&1 || RC=$?
 fi
+# A phpunit.xml that forces colors still colors the verdict line: read it plain.
+sed_inplace "$LOG" -e "s/$(printf '\033')\\[[0-9;]*m//g" 2> /dev/null || true
 # "OK (1 test, ...)" or "OK, but there were issues!" (deprecations): passed.
 DEPR="$(grep -o -E '(^|[^t] )Deprecations: [0-9]+' "$LOG" | grep -o -E '[0-9]+$' | sed -n '1p' || true)"
 if [[ "$RC" -eq 0 ]] && grep_q -E '^OK( \(|,)' "$LOG"; then

@@ -713,6 +713,13 @@ Checks (--checks selects a subset; default all):
                      calls from there. On when the range or the target
                      admits that major. An error: the hook would stop
                      running silently; move it into the .module file.
+  cache-delete-all   A ->deleteAll() call in a file that also reads cache
+                     items with allow_invalid (->get($cid, TRUE),
+                     ->getMultiple($cids, TRUE)): drupal-rector replaces
+                     invalidateAll(), removed in the check's removed_in,
+                     with deleteAll(), and a deleted item can no
+                     longer be read that way. A warning when the port added
+                     it: tag the items and call Cache::invalidateTags().
 
 Diff-aware: when the subject is tracked by git, every finding is attributed —
 "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -2602,7 +2609,8 @@ Each finding has an action:
                      blocking dependency, never rewritten
   verify             whether a release covers C is unknown (--offline, no
                      curl, the feed unreachable)
-  composer-required  composer.json already requires drupal/PROJECT
+  composer-required  composer.json (the subject's, or its Drupal root's,
+                     which installs it) already requires drupal/PROJECT
   decision           a removed base theme: a person picks the new one
   test-update        a removed theme a test runs on: the test names a theme
                      core still ships ('stark' unless it needs a theme's
