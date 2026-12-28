@@ -13,6 +13,11 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+
+- [ADR 0037](docs/contributing/adr/0037-what-2.0-would-break.md), what 2.0
+  removes and renames, is accepted, with no date. Nothing changes in 1.x.
+
 ## [1.7.0] - 2026-12-28
 
 ### Added
