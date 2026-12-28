@@ -15,6 +15,11 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ### Fixed
 
+- The Drupal 12 guide explains why a functional test counts one assertion
+  fewer on Drupal 12 (core no longer asserts that the test's modules
+  installed), and that a site updated from Drupal 11 needs a cache rebuild
+  before `updatedb`.
+
 - The toolchain data said no drush release installs on Drupal 12; it now says
   that drush 15.0.0-rc1 does, and why drupilot still pins none.
 - A test that died before its tearDown, as in a pre-port baseline where the

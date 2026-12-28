@@ -92,3 +92,15 @@ module with `^11.4 || ^12` serves the site before and after its update.
   which PHPUnit 12 ignores. Convert them by hand where a test needs them.
 - PHPUnit 12 reports a mock that sets no expectation as a notice, and the notice fails the group. Use
   `createStub()`, or `#[AllowMockObjectsWithoutExpectations]`, as a test adaptation.
+- A functional test counts one assertion fewer on Drupal 12 than on Drupal 11. Drupal 11's `BrowserTestBase` asserted
+  that the test's `$modules` installed (`Enabled modules: ...`); Drupal 12 installs them with the test site and asserts
+  nothing. A suite with N functional tests reports N assertions fewer with the same tests, while Unit and Kernel counts
+  stay equal. Compare test by test (PHPUnit's `--log-junit` file gives each test's count) before you read a lower total
+  as a weakened test.
+
+## Updating the site itself
+
+When the site you port on goes from Drupal 11 to 12 (a site test rather than a test-bed), rebuild the caches
+(`vendor/bin/dr cache:rebuild`, or `drush cr`) before the database updates. In drupilot's site test, `updatedb` failed
+in its requirements check until then: the extension list cached on Drupal 11 still described the custom modules as
+they were before the port.
