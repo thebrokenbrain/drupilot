@@ -13,6 +13,39 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs macOS's two gates (bash 5 and the stock bash 3.2) as two jobs at the
+  same time, and the three slowest unit tests run their independent cases side
+  by side. The checks are the same.
+
+### Fixed
+
+- `manifest.sh` refused the rationale of a worklist item fixed by hand when
+  the pipeline then ran again from its upgrade stage, which starts the record
+  of resolved items afresh. Such an id is kept, with a warning, when the
+  subject's decision log names it; an id nothing names is still refused.
+- A dependency on a module Drupal 12 moved to contrib that the site already
+  requires (`composer-required`) was an info note the worklist deferred,
+  although the module's info.yml still names it as core's: it is a warning
+  now, in the human lane as a replaceable dependency (depend on
+  `contact:contact`). A theme composer already provides stays an info note.
+- The viability report showed "?" as the replacement of a plugin annotation:
+  it is now the first core minor that has the attribute of every annotation
+  type the module uses (`config/plugin-attributes.json`: 10.2 for `@Block`).
+- The viability report's hygiene table left the suggested fix empty ("-")
+  although the metadata lint gives one ("Add '- acme_core:acme_core' to
+  dependencies:").
+- The install smoke test counted every runtime deprecation of the site as the
+  subject's (29 for a theme). It still reports the total, and now how many
+  name the subject (`own_deprecations`).
+- PHPCompatibility's "no PHPCompatibilitySymfonyPolyfillPHP86 ruleset" note
+  showed on every run; it shows once per Drupal root (the lock keeps the
+  missing rulesets, `.phpcompat.missing`).
+- The port manifest listed an info.yml whose only change is its
+  `core_version_requirement` (what `set-core-requirement.sh` writes) as a
+  manual edit with no reason; with no rationale for it, it now says so.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added
