@@ -276,7 +276,7 @@ When keeping `^10 || ^11`, how to set composer `require.php`: `detect` derives t
 
 ### `DRUPILOT_RUNS_KEEP`
 
-How many run manifests (`<state>/runs/<run_id>/run-manifest.json`: a run's input and output hashes) each module keeps; the oldest are removed.
+How many run manifests (`<state>/runs/<run_id>/run-manifest.json`: a run's input and output hashes) each module keeps, and how many runs' stage checkpoints (`refs/drupilot/stages/<run>/<stage>`) a repository keeps; the oldest are removed.
 
 - **Default:** `10`
 - **Type:** int

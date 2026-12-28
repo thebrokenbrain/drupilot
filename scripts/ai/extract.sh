@@ -101,8 +101,14 @@ extract() {
 extract rector bash "$S/analysis/run-rector.sh" --subject "$SUBJECT_REL" --json
 extract phpstan bash "$S/analysis/run-phpstan.sh" --subject "$SUBJECT_REL" --json
 extract phpcs bash "$S/analysis/run-phpcs.sh" --subject "$SUBJECT_REL" --json
-extract port-safety bash "$S/analysis/check-port-safety.sh" --subject "$SUBJECT_REL" --no-diff --json
-extract signatures bash "$S/analysis/scan-signature-changes.sh" --subject "$SUBJECT_REL" --json
+# The core range the port declares is the plan's, not the info.yml's before
+# the port (the 1.3 site test: an assess judged ~11.5.0 for a '^11.5 || ^12'
+# plan), as scan-removals.sh reads it.
+RANGE_ARGS=()
+_range="$(plan_get_own "$SUBJECT" .range.constraint)"
+[[ -n "$_range" && "$_range" != "null" ]] && RANGE_ARGS=(--core-req "$_range")
+extract port-safety bash "$S/analysis/check-port-safety.sh" --subject "$SUBJECT_REL" --no-diff --json ${RANGE_ARGS[@]+"${RANGE_ARGS[@]}"}
+extract signatures bash "$S/analysis/scan-signature-changes.sh" --subject "$SUBJECT_REL" --json ${RANGE_ARGS[@]+"${RANGE_ARGS[@]}"}
 extract metadata bash "$S/analysis/lint-extension-metadata.sh" --subject "$SUBJECT_REL" --json
 extract php-target bash "$S/analysis/php-target.sh" --subject "$SUBJECT_REL" --json
 extract php-lint bash "$S/analysis/php-lint-window.sh" --subject "$SUBJECT_REL" --json

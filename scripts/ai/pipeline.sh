@@ -49,17 +49,21 @@
 #             or fixpoint-no-verdict, and validate is up to date only while
 #             fixpoint.json says converged
 #   report    the generated manifest (manifest.sh, with --rationale when
-#             given) and port-report.sh
+#             given) and port-report.sh (into --output DIR when given: the
+#             modules of one site each pass .drupilot/modules/<machine>)
 #
 # Usage:
 #   pipeline.sh --subject DIR [--stages S1,S2,...] [--phase port|refactor]
-#               [--rationale FILE] [--run ID] [--force] [--json] [-h|--help]
+#               [--rationale FILE] [--output DIR] [--run ID] [--force]
+#               [--json] [-h|--help]
 #     --subject DIR      the module/theme, inside its Drupal root and a git
 #                        repository (the checkpoints need one)
 #     --stages LIST      the stages to run, in their catalog order (default:
 #                        upgrade,php,validate,report)
 #     --phase P          port (default) or refactor: the manifest's phase
 #     --rationale FILE   passed to manifest.sh (report)
+#     --output DIR       passed to port-report.sh (report): where port-report.md
+#                        and port-summary.json go
 #     --run ID           the run id (default: the UTC time and a hash)
 #     --force            run every stage, even an up-to-date one
 #     --json             {run_id, stages: [{id, status, reason, input_digest,
@@ -73,7 +77,8 @@ set -euo pipefail
 # shellcheck source=../lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-SUBJECT=""; STAGES="upgrade,php,validate,report"; PHASE="port"; RATIONALE=""; RUN=""; FORCE=0; AS_JSON=0
+SUBJECT=""; STAGES="upgrade,php,validate,report"; PHASE="port"; RATIONALE=""
+OUTPUT=""; RUN=""; FORCE=0; AS_JSON=0
 usage() { print_usage "${BASH_SOURCE[0]}"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -81,6 +86,7 @@ while [[ $# -gt 0 ]]; do
     --stages) STAGES="${2:-}"; shift 2 || die "--stages needs a value" 1;;
     --phase) PHASE="${2:-}"; shift 2 || die "--phase needs a value" 1;;
     --rationale) RATIONALE="${2:-}"; shift 2 || die "--rationale needs a value" 1;;
+    --output) OUTPUT="${2:-}"; shift 2 || die "--output needs a value" 1;;
     --run) RUN="${2:-}"; shift 2 || die "--run needs a value" 1;;
     --force) FORCE=1; shift;;
     --json) AS_JSON=1; shift;;
@@ -198,7 +204,9 @@ stage_report() {
   set -- --subject "$SUBJECT" --phase "$PHASE"
   [[ -z "$RATIONALE" ]] || set -- "$@" --rationale "$RATIONALE"
   bash "$S/ai/manifest.sh" "$@" < /dev/null || return $?
-  bash "$S/analysis/port-report.sh" --subject "$SUBJECT" --manifest "$SD/port-manifest.json" < /dev/null > /dev/null || return $?
+  set -- --subject "$SUBJECT" --manifest "$SD/port-manifest.json"
+  [[ -z "$OUTPUT" ]] || set -- "$@" --output "$OUTPUT"
+  bash "$S/analysis/port-report.sh" "$@" < /dev/null > /dev/null || return $?
   return 0
 }
 
@@ -243,6 +251,10 @@ for s in $ORDER; do
   OUT="$(jq -c --arg s "$s" --arg st "$st" --arg r "${SKIP_REASON:-$DONE_REASON}" --arg d "$D" --arg o "$D2" \
     '. + [{id: $s, status: $st, reason: (if $r == "" then null else $r end), input_digest: $d, output_digest: $o, rc: 0}]' <<< "$OUT")"
 done
+# Keep the checkpoints of the newest DRUPILOT_RUNS_KEEP runs only: a site's
+# repository otherwise collects three refs per module and run.
+_pruned="$(git_stage_refs_prune "$SUBJECT")"
+[[ "${_pruned:-0}" == "0" ]] || log_info "pipeline: deleted the $_pruned stage checkpoint(s) of runs older than the newest $(config_get DRUPILOT_RUNS_KEEP "")."
 run_manifest_record "$SUBJECT" pipeline "$STARTED" \
   "$(jq -n -c --arg d "$D0" --arg st "$STAGES" '{digest: $d, stages: ($st | split(","))}')" \
   "$(jq -c --arg d "$(digest_now)" '{digest: $d, stages: map({id, status})}' <<< "$OUT")" > /dev/null || true

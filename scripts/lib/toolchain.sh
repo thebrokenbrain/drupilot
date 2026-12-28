@@ -1111,6 +1111,39 @@ PHP
   return 0
 }
 
+# toolchain_origin_file ROOT -> <ROOT's state dir>/toolchain-origin.json: what
+# a site's composer.json had before drupilot installed its toolchain there
+# (written by toolchain_origin_snapshot, read by remove-toolchain.sh).
+toolchain_origin_file() {
+  printf '%s/toolchain-origin.json' "$(project_state_path "${1:-$PWD}")"
+}
+
+# toolchain_origin_snapshot ROOT -> keep ROOT's composer.json require-dev and
+# config.allow-plugins as they are, once: on your own site, before
+# install-toolchain.sh adds the dev toolchain, so remove-toolchain.sh can take
+# out exactly what drupilot added. An existing snapshot is never overwritten.
+# Never fails.
+toolchain_origin_snapshot() {
+  local root="${1:-}" f
+  [[ -n "$root" && -f "$root/composer.json" ]] && have_cmd jq || return 0
+  f="$(toolchain_origin_file "$root")"
+  [[ -f "$f" ]] && return 0
+  mkdir -p "$(dirname "$f")" 2> /dev/null || return 0
+  jq --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{schema: 1, require_dev: (."require-dev" // {}), allow_plugins: (.config["allow-plugins"] // null), meta: {at: $at}}' \
+    "$root/composer.json" > "$f.tmp.$$" 2> /dev/null && mv -f "$f.tmp.$$" "$f" || rm -f "$f.tmp.$$"
+  return 0
+}
+
+# toolchain_package_names -> the Composer packages drupilot's toolchain installs
+# (config/defaults.json .packages but drush, which is a regular require of the
+# test-bed), one per line.
+toolchain_package_names() {
+  jq -r '.packages // {} | to_entries[] | select(.key != "drush") | .value | split(":")[0]' \
+    "$(plugin_root)/config/defaults.json" 2> /dev/null || true
+  return 0
+}
+
 # composer_allow_plugin ROOT PLUGIN -> let Composer run PLUGIN in ROOT's project
 # (`ddev composer config allow-plugins.PLUGIN true`), unless the project already
 # allows every plugin ("allow-plugins": true): adding one key there would turn

@@ -143,6 +143,21 @@ mkf "$T_TMP/f.json" < "$T_TMP/k.json"
 t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.json" --worklist "$WL" --deps "$T_TMP/d0.json" --no-record --json
 assert_eq "manual: a class a core module lost and too few arguments for a core callee (not a contrib class, too many arguments, the module's own method, nor one the signature catalog counts)" \
   "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-k1","F-k3","F-k7"]'
+# What the target removed, seen on its own core (the 1.3 site test, acme_core
+# on a Drupal 12 bed): a missing method of a core class and a missing core
+# include file, unless a Drupal Rector rule changes the same method.
+{
+  fnd F-m1 phpstan method.notFound src/P.php 'P::forget' error current analysis | jq -c '.message = "Call to an undefined method Drupal\\Core\\Cache\\CacheBackendInterface::invalidateAll()."'
+  fnd F-m2 phpstan method.notFound src/Q.php 'Q::q' error current analysis | jq -c '.message = "Call to an undefined method Drupal\\m\\X::y()."'
+  fnd F-m3 phpstan loadIncludes.fileNotLoadable m.module 'm_set_status()' error current analysis | jq -c '.message = "File core/modules/node/node.admin.inc could not be loaded from Drupal\\Core\\Extension\\ModuleHandlerInterface::loadInclude"'
+  fnd F-m4 phpstan staticMethod.notFound src/R.php 'R::r' error current analysis | jq -c '.message = "Call to an undefined static method Drupal\\user\\Entity\\User::gone()."'
+  fnd F-m5 rector 'DrupalRector\Drupal12\Rector\Deprecation\X' src/R.php 'R::r' info current rector
+  fnd F-m6 phpstan method.notFound tests/src/Kernel/T.php 'T::t' error current analysis | jq -c '.message = "Call to an undefined method Drupal\\Core\\Cache\\CacheBackendInterface::invalidateAll()."'
+} | jq -s . > "$T_TMP/m.json"
+mkf "$T_TMP/f.json" < "$T_TMP/m.json"
+t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.json" --worklist "$WL" --deps "$T_TMP/d0.json" --no-record --json
+assert_eq "manual: a method a core class lost and a core include file that is gone (not the module's own method, not one Rector changes, not in tests/)" \
+  "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-m3","F-m1"]'
 assert_eq "  a module of a site keeps its own viability-report.md" "$([[ -f "$BED/.drupilot/modules/m/viability-report.md" ]] && echo yes)" "yes"
 fnd F-s1 phpstan function.deprecated m.module 'f1()' error next-major soft \
   | jq -c '.symbol = "node_access_grants" | .message = "Call to deprecated function node_access_grants(): in drupal:11.4.0 and is removed from drupal:13.0.0. Use x."' | jq -s . | run

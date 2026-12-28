@@ -332,6 +332,35 @@ git_active_commit_hooks() {
 # throwaway GIT_INDEX_FILE (as make-patch.sh --local), a commit object made
 # with commit-tree under drupilot's own identity, never on a branch. Returns 1
 # when DIR is not in a git repository or git fails.
+# git_stage_refs_prune DIR [KEEP] -> delete the stage checkpoints
+# (refs/drupilot/stages/<run>/<stage>) of all but the KEEP newest runs of the
+# repository DIR is in (KEEP: DRUPILOT_RUNS_KEEP, default 10; a value that is
+# not a positive integer keeps every run). A run id starts with its UTC time,
+# so the newest sort last. They are only history: a failed stage restores the
+# checkpoint of its own run, and a resumed port reads stages.json. Prints the
+# number of refs deleted. Never fails.
+git_stage_refs_prune() {
+  local dir="${1:-}" keep="${2:-}" runs old ref n=0
+  [[ -n "$dir" ]] && git -C "$dir" rev-parse --git-dir > /dev/null 2>&1 || { printf '0\n'; return 0; }
+  [[ -n "$keep" ]] || keep="$(config_get DRUPILOT_RUNS_KEEP "")"
+  if [[ "$keep" =~ ^[0-9]+$ ]]; then keep="$(printf '%s' "$keep" | sed 's/^0*//')"; else keep=""; fi
+  [[ -n "$keep" && "$keep" -ge 1 ]] || { printf '0\n'; return 0; }
+  runs="$(git -C "$dir" for-each-ref --format='%(refname)' refs/drupilot/stages/ 2> /dev/null \
+    | sed -n 's#^refs/drupilot/stages/\([^/]*\)/.*#\1#p' | LC_ALL=C sort -u || true)"
+  old="$(printf '%s\n' "$runs" | sed '/^$/d' | LC_ALL=C sort -r | awk -v k="$keep" 'NR > k')"
+  [[ -n "$old" ]] || { printf '0\n'; return 0; }
+  while IFS= read -r ref; do
+    case "$ref" in refs/drupilot/stages/*) ;; *) continue;; esac
+    if printf '%s\n' "$old" | grep_q -x -F "$(printf '%s' "$ref" | sed 's#^refs/drupilot/stages/\([^/]*\)/.*#\1#')"; then
+      git -C "$dir" update-ref -d "$ref" > /dev/null 2>&1 && n=$((n + 1))
+    fi
+  done <<EOF_REFS
+$(git -C "$dir" for-each-ref --format='%(refname)' refs/drupilot/stages/ 2> /dev/null || true)
+EOF_REFS
+  printf '%s\n' "$n"
+  return 0
+}
+
 git_stage_checkpoint() {
   local dir="${1:-}" ref="${2:-}" idx parent tree c
   [[ -n "$dir" && -n "$ref" ]] && git -C "$dir" rev-parse --git-dir > /dev/null 2>&1 || return 1

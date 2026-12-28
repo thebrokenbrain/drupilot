@@ -63,6 +63,11 @@
 # Idempotent: when every pinned package is already installed at its exact
 # version, Composer is not run at all.
 #
+# On your own site (a root drupilot did not build: testbed_kind none), the
+# site's require-dev and allow-plugins are kept first, once, in the root's
+# state dir (toolchain-origin.json), so scripts/env/remove-toolchain.sh can
+# take the toolchain out again when the port is done.
+#
 # Usage:
 #   install-toolchain.sh [--subject DIR | --dir ROOT] [--source auto|reference|range]
 #                        [--with-upgrade-status] [--no-core-dev] [--smoke-only]
@@ -411,6 +416,9 @@ if all_exact_installed; then
   log_ok "Every package is already installed at its pinned version — Composer not run."
   STATUS="unchanged"
 else
+  # On your own site (not a test-bed drupilot built), what the toolchain
+  # changes is kept first, once: remove-toolchain.sh takes exactly that out.
+  [[ "$(testbed_kind "$ROOT")" != "none" ]] || toolchain_origin_snapshot "$ROOT"
   # Composer plugins the toolchain relies on must be allowed explicitly, or a
   # non-interactive require refuses to run them.
   for plugin in phpstan/extension-installer dealerdirect/phpcodesniffer-composer-installer; do

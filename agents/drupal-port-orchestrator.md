@@ -254,6 +254,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/state.sh" record --subject <DIR> --stage
 `state.sh show --subject <DIR>` prints the record. Stages never go down, so a
 re-run of an earlier stage does not undo a later one.
 
+### On the developer's own site
+
+When the Drupal root is the developer's own site (not a test-bed drupilot built:
+`testbed_kind` is `none`), the final summary says that drupilot's dev toolchain
+is in the site's `composer.json`, and that
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/remove-toolchain.sh" --dir <root> --dry-run`
+shows what it would take out (`--yes` removes it). Run the removal only when the
+developer asks: it changes the site's `composer.json` and `composer.lock`.
+
 ### Batch context (`/drupilot-layers`)
 
 When `/drupilot-layers` delegates a module to you it passes `portfolio=<dir>`,
@@ -263,7 +272,8 @@ artifacts directory (`<Drupal root>/.drupilot/modules/<machine>`). Then: pass
 the pitfalls earlier layers learned are checked on this module before it is
 ported and what it teaches is checked on the later layers; run the module's normal flow
 (Phase 1; refactor and contribute stay opt-in, and you never contribute from a
-layer run); pass that directory to `port-report.sh --output` so modules sharing a
+layer run); pass that directory to `pipeline.sh --output` (its report stage) or
+`port-report.sh --output` so modules sharing a
 site do not overwrite each other's report; treat the modules of earlier layers as
 already ported dependencies (do not edit them — a needed change there is reported
 back, not made); and finish with

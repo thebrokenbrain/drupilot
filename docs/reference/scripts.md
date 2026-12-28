@@ -487,17 +487,21 @@ The stages:
             or fixpoint-no-verdict, and validate is up to date only while
             fixpoint.json says converged
   report    the generated manifest (manifest.sh, with --rationale when
-            given) and port-report.sh
+            given) and port-report.sh (into --output DIR when given: the
+            modules of one site each pass .drupilot/modules/<machine>)
 
 Usage:
   pipeline.sh --subject DIR [--stages S1,S2,...] [--phase port|refactor]
-              [--rationale FILE] [--run ID] [--force] [--json] [-h|--help]
+              [--rationale FILE] [--output DIR] [--run ID] [--force]
+              [--json] [-h|--help]
     --subject DIR      the module/theme, inside its Drupal root and a git
                        repository (the checkpoints need one)
     --stages LIST      the stages to run, in their catalog order (default:
                        upgrade,php,validate,report)
     --phase P          port (default) or refactor: the manifest's phase
     --rationale FILE   passed to manifest.sh (report)
+    --output DIR       passed to port-report.sh (report): where port-report.md
+                       and port-summary.json go
     --run ID           the run id (default: the UTC time and a hash)
     --force            run every stage, even an up-to-date one
     --json             {run_id, stages: [{id, status, reason, input_digest,
@@ -532,8 +536,12 @@ only narrates it.
                  Symfony, Drupal\Core / Drupal\Component or a module or
                  theme of the bed's core: the bed always has them, so the
                  class was removed or moved (training run module 13,
-                 log_entity: Symfony\Component\EventDispatcher\Event), and
-                 its arguments.count there with too few arguments for a
+                 log_entity: Symfony\Component\EventDispatcher\Event),
+                 its method.notFound / staticMethod.notFound on such a class
+                 and loadIncludes.fileNotLoadable of a core/ file (what the
+                 target removed, which PHPStan reports as missing, not as
+                 deprecated, on that core) no Drupal Rector rule covers,
+                 and its arguments.count there with too few arguments for a
                  callee of that core (a constructor that gained one)
                  (manual_items, each with its occurrences)
   hard_breaks    the categories of config/catalog/hard-breaks.json with at
@@ -3884,6 +3892,11 @@ re-syncs the lock (lock-sync.sh) so the exact installed toolchain is frozen.
 Idempotent: when every pinned package is already installed at its exact
 version, Composer is not run at all.
 
+On your own site (a root drupilot did not build: testbed_kind none), the
+site's require-dev and allow-plugins are kept first, once, in the root's
+state dir (toolchain-origin.json), so scripts/env/remove-toolchain.sh can
+take the toolchain out again when the port is done.
+
 Usage:
   install-toolchain.sh [--subject DIR | --dir ROOT] [--source auto|reference|range]
                        [--with-upgrade-status] [--no-core-dev] [--smoke-only]
@@ -4204,6 +4217,61 @@ Exit codes:
   0  -> all HARD requirements for the profile are satisfied (always 0 for 'all').
   2  -> a hard requirement is missing or below the minimum version.
   1  -> usage/internal error.
+```
+
+### env/remove-toolchain.sh
+
+```text
+drupilot — scripts/env/remove-toolchain.sh
+Take drupilot's Composer dev toolchain back out of your own site once its
+port is done. install-toolchain.sh adds it to the root's composer.json
+(require-dev: drupal-rector, Rector, PHPStan and its extensions, coder,
+drupal/core-dev, ...) and allows its Composer plugins; on a root drupilot did
+not build (testbed_kind none) it first keeps the site's require-dev and
+allow-plugins in the root's state dir (toolchain-origin.json). This script
+removes exactly what was added since:
+  - every toolchain package (config/defaults.json .packages, drush aside) in
+    require-dev that the snapshot did not have: `composer remove --dev
+    --minimal-changes` (no other package of the site moves; without
+    --minimal-changes, Composer before 2.7). A package that stays installed
+    because a package the site requires needs it (drupal/core-dev needs coder
+    and PHPStan) leaves require-dev all the same: Composer reports that as a
+    failure, this script as still_installed;
+  - every Composer plugin drupilot allowed that the snapshot did not allow:
+    `composer config --unset allow-plugins.<plugin>` (nothing when the site
+    allowed every plugin, "allow-plugins": true).
+A package the site already required keeps its current constraint (e.g. a
+drupal/core-dev the core update moved), and is listed as kept.
+
+A test-bed drupilot built is refused: there the toolchain is the point, and
+/drupilot-clean removes the whole bed. Without a snapshot (the toolchain was
+installed before drupilot 1.3.1) nothing is removed: the toolchain packages
+in require-dev are listed, for you to remove the ones your site did not have.
+
+Changes composer.json and composer.lock, so it is default-safe: it prints the
+plan and acts only after an interactive "yes" or --yes (DRUPILOT_ASSUME_YES
+and DRUPILOT_AUTONOMOUS never imply it); without a terminal and without --yes
+it only prints the plan. The snapshot is deleted after a removal, so a later
+install-toolchain.sh keeps a fresh one.
+
+Usage:
+  remove-toolchain.sh [--dir ROOT | --subject DIR] [--dry-run] [--yes]
+                      [--json] [-h|--help]
+    --dir ROOT       the Drupal root (default: the root of the current dir)
+    --subject DIR    a module/theme: its Drupal root
+    --dry-run        print the plan, change nothing
+    --yes            act without asking
+    --json           {ok, status, root, remove: [package], kept: [{name,
+                     origin, now}], unset_plugins: [plugin], unknown:
+                     [package], still_installed: [package]} on STDOUT;
+                     status: removed | nothing |
+                     plan | dry-run | no-snapshot | composer-failed
+    -h, --help       Show this help.
+
+Gate: a running DDEV project for the removal (not for --dry-run or a plan).
+Exit codes: 0 done, nothing to do, or the plan printed · 1 usage error or a
+Composer failure · 2 gate (no Drupal root or composer.json, a test-bed
+drupilot built, DDEV not running).
 ```
 
 ### env/render-templates.sh

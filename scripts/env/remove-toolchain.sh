@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# =============================================================================
+# drupilot — scripts/env/remove-toolchain.sh
+# Take drupilot's Composer dev toolchain back out of your own site once its
+# port is done. install-toolchain.sh adds it to the root's composer.json
+# (require-dev: drupal-rector, Rector, PHPStan and its extensions, coder,
+# drupal/core-dev, ...) and allows its Composer plugins; on a root drupilot did
+# not build (testbed_kind none) it first keeps the site's require-dev and
+# allow-plugins in the root's state dir (toolchain-origin.json). This script
+# removes exactly what was added since:
+#   - every toolchain package (config/defaults.json .packages, drush aside) in
+#     require-dev that the snapshot did not have: `composer remove --dev
+#     --minimal-changes` (no other package of the site moves; without
+#     --minimal-changes, Composer before 2.7). A package that stays installed
+#     because a package the site requires needs it (drupal/core-dev needs coder
+#     and PHPStan) leaves require-dev all the same: Composer reports that as a
+#     failure, this script as still_installed;
+#   - every Composer plugin drupilot allowed that the snapshot did not allow:
+#     `composer config --unset allow-plugins.<plugin>` (nothing when the site
+#     allowed every plugin, "allow-plugins": true).
+# A package the site already required keeps its current constraint (e.g. a
+# drupal/core-dev the core update moved), and is listed as kept.
+#
+# A test-bed drupilot built is refused: there the toolchain is the point, and
+# /drupilot-clean removes the whole bed. Without a snapshot (the toolchain was
+# installed before drupilot 1.3.1) nothing is removed: the toolchain packages
+# in require-dev are listed, for you to remove the ones your site did not have.
+#
+# Changes composer.json and composer.lock, so it is default-safe: it prints the
+# plan and acts only after an interactive "yes" or --yes (DRUPILOT_ASSUME_YES
+# and DRUPILOT_AUTONOMOUS never imply it); without a terminal and without --yes
+# it only prints the plan. The snapshot is deleted after a removal, so a later
+# install-toolchain.sh keeps a fresh one.
+#
+# Usage:
+#   remove-toolchain.sh [--dir ROOT | --subject DIR] [--dry-run] [--yes]
+#                       [--json] [-h|--help]
+#     --dir ROOT       the Drupal root (default: the root of the current dir)
+#     --subject DIR    a module/theme: its Drupal root
+#     --dry-run        print the plan, change nothing
+#     --yes            act without asking
+#     --json           {ok, status, root, remove: [package], kept: [{name,
+#                      origin, now}], unset_plugins: [plugin], unknown:
+#                      [package], still_installed: [package]} on STDOUT;
+#                      status: removed | nothing |
+#                      plan | dry-run | no-snapshot | composer-failed
+#     -h, --help       Show this help.
+#
+# Gate: a running DDEV project for the removal (not for --dry-run or a plan).
+# Exit codes: 0 done, nothing to do, or the plan printed · 1 usage error or a
+# Composer failure · 2 gate (no Drupal root or composer.json, a test-bed
+# drupilot built, DDEV not running).
+# =============================================================================
+set -euo pipefail
+
+# shellcheck source=../lib/common.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+
+ROOT=""
+SUBJECT=""
+DRY=0
+YES=0
+AS_JSON=0
+
+usage() { print_usage "$0"; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dir|--root) ROOT="${2:-}"; shift 2 || die "--dir needs a value" 1;;
+    --dir=*|--root=*) ROOT="${1#*=}"; shift;;
+    --subject) SUBJECT="${2:-}"; shift 2 || die "--subject needs a value" 1;;
+    --subject=*) SUBJECT="${1#*=}"; shift;;
+    --dry-run) DRY=1; shift;;
+    --yes) YES=1; shift;;
+    --json) AS_JSON=1; shift;;
+    -h|--help) usage; exit 0;;
+    *) log_err "Unknown argument: $1"; usage >&2; exit 1;;
+  esac
+done
+
+have_cmd jq || die "jq is required (run /drupilot-doctor)." 2
+if [[ -z "$ROOT" && -n "$SUBJECT" ]]; then
+  ROOT="$(subject_project_root "$SUBJECT")"
+elif [[ -z "$ROOT" ]]; then
+  ROOT="$(drupal_run_root "$PWD" 2> /dev/null || true)"
+fi
+[[ -n "$ROOT" && -d "$ROOT" ]] || die "Could not locate the Drupal root (pass --dir ROOT)." 2
+ROOT="$(cd "$ROOT" && pwd)"
+[[ -f "$ROOT/composer.json" ]] || die "No composer.json at $ROOT." 2
+
+STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; UNKNOWN="[]"; STILL="[]"
+emit() {
+  [[ "$AS_JSON" == "1" ]] || return 0
+  jq -n --arg st "$STATUS" --arg root "$ROOT" --argjson rm "$REMOVE" --argjson kept "$KEPT" \
+    --argjson un "$UNSET" --argjson unk "$UNKNOWN" --argjson still "$STILL" \
+    '{ok: ($st != "composer-failed"), status: $st, root: $root, remove: $rm, kept: $kept,
+      unset_plugins: $un, unknown: $unk, still_installed: $still}'
+  return 0
+}
+
+KIND="$(testbed_kind "$ROOT")"
+[[ "$KIND" == "none" ]] || die "$ROOT is a test-bed drupilot built ($KIND): its toolchain is what the port runs on. /drupilot-clean removes the whole bed." 2
+
+NAMES="$(toolchain_package_names | jq -R . | jq -s -c .)"
+ORIGIN="$(toolchain_origin_file "$ROOT")"
+CUR="$(jq -c '{require_dev: (."require-dev" // {}), allow_plugins: (.config["allow-plugins"] // null)}' "$ROOT/composer.json")"
+
+if [[ ! -f "$ORIGIN" ]] || ! jq -e 'type == "object" and (.require_dev | type) == "object"' "$ORIGIN" > /dev/null 2>&1; then
+  UNKNOWN="$(jq -c --argjson n "$NAMES" '[.require_dev | keys[] | select(. as $k | $n | index($k))]' <<< "$CUR")"
+  STATUS="no-snapshot"
+  if [[ "$(jq 'length' <<< "$UNKNOWN")" -gt 0 ]]; then
+    log_warn "drupilot kept no snapshot of $ROOT/composer.json (its toolchain was installed before drupilot 1.3.1), so it removes nothing."
+    log_info "Toolchain packages in require-dev: $(jq -r 'join(", ")' <<< "$UNKNOWN")."
+    log_info "Remove the ones your site did not have with: ddev composer remove --dev -W <package>..."
+  else
+    log_ok "No drupilot toolchain package in $ROOT/composer.json."
+    STATUS="nothing"
+  fi
+  emit; exit 0
+fi
+
+O="$(cat "$ORIGIN")"
+REMOVE="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
+  '[$c.require_dev | keys[] | select(. as $k | ($n | index($k)) and (($o.require_dev | has($k)) | not))]')"
+KEPT="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
+  '[$c.require_dev | to_entries[] | select(.key as $k | ($n | index($k)) and ($o.require_dev | has($k)))
+    | {name: .key, origin: ($o.require_dev[.key]), now: .value}]')"
+UNSET="$(jq -c -n --argjson c "$CUR" --argjson o "$O" \
+  '["phpstan/extension-installer", "dealerdirect/phpcodesniffer-composer-installer", "mglaman/composer-drupal-lenient"] as $mine
+   | if ($c.allow_plugins | type) != "object" then []
+     else [$c.allow_plugins | keys[] | select(. as $k | ($mine | index($k))
+            and ((($o.allow_plugins | type) == "object" and ($o.allow_plugins | has($k))) | not))]
+     end')"
+
+if [[ "$(jq 'length' <<< "$REMOVE")" -eq 0 && "$(jq 'length' <<< "$UNSET")" -eq 0 ]]; then
+  log_ok "Nothing to remove: $ROOT/composer.json has no toolchain package or plugin drupilot added."
+  STATUS="nothing"; emit; exit 0
+fi
+
+log_info "Toolchain packages drupilot added to require-dev: $(jq -r 'if length == 0 then "none" else join(", ") end' <<< "$REMOVE")"
+log_info "Composer plugins drupilot allowed: $(jq -r 'if length == 0 then "none" else join(", ") end' <<< "$UNSET")"
+if [[ "$(jq 'length' <<< "$KEPT")" -gt 0 ]]; then
+  log_info "Kept (your site required them before): $(jq -r 'map(if .origin == .now then .name else "\(.name) (\(.origin) -> \(.now))" end) | join(", ")' <<< "$KEPT")"
+fi
+
+if [[ "$DRY" == "1" ]]; then
+  log_info "[dry-run] would run: ddev composer remove --dev --minimal-changes --no-interaction $(jq -r 'join(" ")' <<< "$REMOVE")"
+  STATUS="dry-run"; emit; exit 0
+fi
+if [[ "$YES" != "1" ]]; then
+  if ! tty_readable || ! DRUPILOT_ASSUME_YES='' confirm "Remove them from $ROOT/composer.json and composer.lock?"; then
+    log_info "Nothing changed. Run again with --yes to remove them."
+    STATUS="plan"; emit; exit 0
+  fi
+fi
+
+have_cmd ddev && [[ -f "$ROOT/.ddev/config.yaml" ]] || die "remove-toolchain.sh runs Composer in the site's DDEV project, and $ROOT has none." 2
+ddev_ensure_running "$ROOT" || die "The DDEV project of $ROOT is not running (ddev start)." 2
+cd "$ROOT"
+if [[ "$(jq 'length' <<< "$REMOVE")" -gt 0 ]]; then
+  _pk=()
+  while IFS= read -r _p; do [[ -n "$_p" ]] && _pk+=("$_p"); done <<< "$(jq -r '.[]' <<< "$REMOVE")"
+  # left -> the packages to remove that require-dev still lists.
+  left() { jq -c --argjson rm "$REMOVE" '[(."require-dev" // {}) | keys[] | select(. as $k | $rm | index($k))]' composer.json 2> /dev/null || printf '%s' "$REMOVE"; }
+  log_step "ddev composer remove --dev --minimal-changes --no-interaction ${_pk[*]}"
+  _rc=0; ddev composer remove --dev --minimal-changes --no-interaction "${_pk[@]}" >&2 < /dev/null || _rc=$?
+  if [[ "$_rc" != "0" && "$(left)" == "$REMOVE" ]]; then
+    log_warn "Composer changed nothing (before 2.7 it has no --minimal-changes); retrying without it."
+    _rc=0; ddev composer remove --dev --no-interaction "${_pk[@]}" >&2 < /dev/null || _rc=$?
+  fi
+  if [[ "$_rc" != "0" && "$(left)" != "[]" ]]; then
+    log_err "Composer could not remove the toolchain (see its output above); composer.json is as Composer left it."
+    STATUS="composer-failed"; emit; exit 1
+  fi
+  STILL="$(jq -c --argjson rm "$REMOVE" '[((.packages // []) + (."packages-dev" // []))[].name | select(. as $k | $rm | index($k))] | unique' composer.lock 2> /dev/null || printf '[]')"
+  [[ "$STILL" == "[]" ]] || log_info "Still installed, as dependencies of packages your site requires: $(jq -r 'join(", ")' <<< "$STILL")."
+fi
+while IFS= read -r _p; do
+  [[ -n "$_p" ]] || continue
+  ddev composer config --no-plugins --unset "allow-plugins.$_p" > /dev/null 2>&1 < /dev/null \
+    || log_warn "Could not unset allow-plugins.$_p."
+done <<< "$(jq -r '.[]' <<< "$UNSET")"
+rm -f "$ORIGIN"
+log_ok "drupilot's toolchain is out of $ROOT/composer.json and composer.lock."
+STATUS="removed"; emit
+exit 0

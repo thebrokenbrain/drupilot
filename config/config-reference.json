@@ -232,7 +232,7 @@
       "enum": null,
       "tier": "advanced",
       "default_ref": "defaults.json#/DRUPILOT_RUNS_KEEP",
-      "description": "How many run manifests (`<state>/runs/<run_id>/run-manifest.json`: a run's input and output hashes) each module keeps; the oldest are removed.",
+      "description": "How many run manifests (`<state>/runs/<run_id>/run-manifest.json`: a run's input and output hashes) each module keeps, and how many runs' stage checkpoints (`refs/drupilot/stages/<run>/<stage>`) a repository keeps; the oldest are removed.",
       "see": "reference/state.md"
     },
     "DRUPILOT_SOFT_DEPRECATIONS": {

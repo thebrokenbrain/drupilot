@@ -13,6 +13,57 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/env/remove-toolchain.sh` takes drupilot's dev toolchain back out of
+  your own site once the port is done. To port on a site, drupilot adds
+  drupal-rector, Rector, PHPStan and its extensions, coder and
+  `drupal/core-dev` to its `composer.json` and allows their Composer plugins;
+  `install-toolchain.sh` now keeps what the site had first
+  (`toolchain-origin.json` in the root's state dir), and the new script removes
+  exactly what was added (`--dry-run`, `--yes`, `--json`), with Composer's
+  `--minimal-changes`, so no other package of the site moves. A package the
+  site already required keeps its constraint, and what it needs stays
+  installed (`drupal/core-dev` needs coder and PHPStan). A test-bed drupilot
+  built is refused: `/drupilot-clean` removes the whole bed.
+- `pipeline.sh --output DIR` writes the report stage's `port-report.md` and
+  `port-summary.json` there, so a module of a shared site
+  (`.drupilot/modules/<machine>`) runs the whole pipeline instead of the
+  manifest and the report by hand.
+
+### Changed
+
+- `pipeline.sh` keeps the stage checkpoints (`refs/drupilot/stages/<run>/<stage>`)
+  of the newest `DRUPILOT_RUNS_KEEP` runs (10) only: a site's repository
+  collected three refs per module and run.
+
+### Fixed
+
+- On a test-bed of the target major, the assessment did not count what the
+  target removed and Rector does not fix: PHPStan reports it there as missing
+  (`method.notFound`, `loadIncludes.fileNotLoadable`), not as deprecated. A
+  method no class of the bed's core defines any more, and a core include file
+  that is gone, are now manual items unless a Drupal Rector rule changes the
+  same function or method. A method that only a narrower type has
+  (`EntityInterface::set()`) is not.
+- The assessment's port-safety and signature scans judged the core range of
+  the `info.yml` before the port (`~11.5.0`) instead of the frozen plan's
+  (`^11.5 || ^12`).
+- `core-strategy.sh` named the default range (`^11.4 || ^12`) instead of the
+  declared one it keeps (`^11.5 || ^12`) in its verification and composer.json
+  advice, gave a minor at or below that floor as its example, and called the
+  PHP floor of Drupal 11 itself "detected" when the code needed less.
+- The port no longer logs a skipped `require.php` for a module with no
+  `composer.json` when that floor is the previous major's own PHP minimum,
+  which core enforces.
+- A digests rule that renames or converts a hook implementation (such as
+  `ConvertHookRequirementsRuntimeRector`) is pre-flagged in the review, so an
+  autonomous run no longer applies a Phase 2 conversion that breaks a test
+  calling the old function.
+- The viability report called its deprecation count "PHPStan deprecation
+  findings", although it also counts the deprecations drupilot's own scan
+  finds where PHPStan cannot see them (an annotation, a runtime deprecation).
+
 ## [1.3.0] - 2026-12-28
 
 ### Fixed
