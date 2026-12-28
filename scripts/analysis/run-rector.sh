@@ -549,6 +549,7 @@ run_rector_pass() {
   err="$(grep -vE 'Failed to execute command .*: exit status [0-9]+' "$errf" || true)"
   rm -f "$errf"
   [[ -z "$err" ]] || printf '%s\n' "$err" >&2
+  RECTOR_RAW="$(rector_json_drop_idle "$RECTOR_RAW")"
   rector_report_human "$RECTOR_RAW" >&2
   if ! rector_json_ok "$rc" "$RECTOR_RAW"; then
     local msg; msg="$(rector_json_error "$RECTOR_RAW" "$err")"

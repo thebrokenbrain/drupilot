@@ -76,7 +76,7 @@ Source: docs/contributing/adr/0004-d12-bed.md (spike AR-42; re-verified on 12.0.
 | `drush/drush` | not installed |
 | `drupal/upgrade_status` | `5.1.0` |
 
-No stable drush release installs on Drupal 12 (drush 13 needs guzzle ^7; drush 14 is only a dev branch). Drush 15.0.0-rc1 does, with chi-teck/drupal-code-generator from its 4.x-dev branch (site test acme115, Drupal 12.0.0, 2026-12-15), and runs as vendor/bin/dr; drupilot pins no release candidate, so the bed requires no drush, and Upgrade Status, which analyses through drush, is skipped. drupilot installs no site on a bed (kernel and functional tests install their own); the lab installed one with core's install_drupal() and enabled extensions with vendor/bin/dr ex:install. drupal/core is installed from source: its dist export-ignores tests. Composer refuses coder 8.3.31 and phpstan 2.2.2 next to drupal/core-dev 12 (coder ^9.0, phpstan ^2.2.14).
+No drush release installs on Drupal 12 from stable packages alone. Drush 13 needs guzzle ^7; drush 15.0.1 (2026-12-25) installs only with chi-teck/drupal-code-generator from a dev branch (^4.2@dev: its 4.2.0 requires Symfony ^7; site test acme115, Drupal 12.0.1, 2026-12-28), and runs as vendor/bin/dr. drupilot pins no dev package, so the bed requires no drush, and Upgrade Status, which analyses through drush, is skipped. drupilot installs no site on a bed (kernel and functional tests install their own); the lab installed one with core's install_drupal() and enabled extensions with vendor/bin/dr ex:install. drupal/core is installed from source: its dist export-ignores tests. Composer refuses coder 8.3.31 and phpstan 2.2.2 next to drupal/core-dev 12 (coder ^9.0, phpstan ^2.2.14).
 
 ## Cell d7-pre (planned)
 

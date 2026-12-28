@@ -904,6 +904,29 @@ rector_json_files() {
   return 0
 }
 
+# rector_json_drop_idle <json> -> the Rector JSON report without the rules it
+# lists as applied to a file they did not change. Rector counts a rule as
+# applied when it returns a node, and drupal-rector's
+# ProtectedStaticModulesPropertyRector (1.3.1, the only one) returns every
+# `$modules` property, public or not: it was credited with changes in every
+# test of a module, and hid what a person must do in the same class. It is kept
+# when a changed line of the diff has the property, or when it is the only
+# rule listed (a diff is never left without its rule). Anything that is not
+# such a report is printed as it is.
+rector_json_drop_idle() {
+  local out
+  out="$(printf '%s' "${1:-}" | jq -c 'if (type == "object" and (.file_diffs | type) == "array") then
+      .file_diffs |= map(. as $d
+        | if ((.applied_rectors | type) == "array" and (.applied_rectors | length) > 1
+              and ((.diff // "") | split("\n") | any(test("^[-+][^-+].*static +[^=;]*\\$modules")) | not))
+          then .applied_rectors |= map(select(endswith("\\ProtectedStaticModulesPropertyRector") | not))
+          else . end
+        | if (.applied_rectors | type) == "array" and (.applied_rectors | length) == 0 then $d else . end)
+    else . end' 2> /dev/null || true)"
+  if [[ -n "$out" ]]; then printf '%s' "$out"; else printf '%s' "${1:-}"; fi
+  return 0
+}
+
 # rector_json_rule_hits <json> -> {Rule: files} from a Rector JSON report: the
 # short names of each file's applied_rectors, counted once per file. {} when
 # none or not JSON.

@@ -168,6 +168,17 @@
         "rule": {"type": "string"}
       }
     },
+    "removed_on_target": {
+      "description": "The findings on what the target core removed, which PHPStan reports there as missing (class, method, include file) and not as deprecated: found, by_rector (in a function or method a Drupal Rector rule changes) and manual (the rest, in manual_items). Absent from an assess.json written before 1.7.",
+      "type": "object",
+      "required": ["found", "by_rector", "manual"],
+      "additionalProperties": false,
+      "properties": {
+        "found": {"type": "integer", "minimum": 0},
+        "by_rector": {"type": "integer", "minimum": 0},
+        "manual": {"type": "integer", "minimum": 0}
+      }
+    },
     "deprecations_hard": {"description": "Hard deprecations: the PHPStan occurrences of findings.json findings of class hard, plus the occurrences of the scan for the deprecations PHPStan cannot see (runtime-deprecation:<id>) (classify-deprecations.sh counts.hard in a 0.9 file).", "type": "integer", "minimum": 0},
     "deprecations_soft": {"description": "Soft deprecations, counted the same way (counts.soft).", "type": "integer", "minimum": 0},
     "deprecations_unknown": {"description": "Unclassified deprecations, counted the same way (counts.unknown).", "type": "integer", "minimum": 0},

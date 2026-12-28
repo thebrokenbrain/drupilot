@@ -156,7 +156,8 @@ for m in $MAJORS; do
   target_get "$m" '[(.removed_extensions // [])[] | {name, kind, removed_in, rewrite: (.rewrite // null),
       replacement_project: (.replacement_project // null), core_alternative: (.core_alternative // null)}]' > "$TMP/e.json" 2> /dev/null \
     || printf '[]' > "$TMP/e.json"
-  target_get "$m" '[(.removed_libraries // [])[] | {name, removed_in}]' > "$TMP/l.json" 2> /dev/null || printf '[]' > "$TMP/l.json"
+  target_get "$m" '[(.removed_libraries // [])[] | {name, removed_in, replacement_project: (.replacement_project // null),
+      replacement_library: (.replacement_library // null)}]' > "$TMP/l.json" 2> /dev/null || printf '[]' > "$TMP/l.json"
   jq -s -c '.[0] + (.[1] // [])' "$TMP/ext.json" "$TMP/e.json" > "$TMP/x" && mv -f "$TMP/x" "$TMP/ext.json"
   jq -s -c '.[0] + (.[1] // [])' "$TMP/lib.json" "$TMP/l.json" > "$TMP/x" && mv -f "$TMP/x" "$TMP/lib.json"
 done
@@ -313,7 +314,8 @@ jq -c --slurpfile ext "$TMP/ext.json" --slurpfile lib "$TMP/lib.json" --slurpfil
        | {detector: "test-theme-removed", name, kind, removed_in, rewrite, replacement_project, core_alternative,
           file: $r.file, line: $r.line, evidence: $r.evidence}
      elif .k == "lib" then $libs[.v] // empty
-       | {detector: "library-removed", name, kind: "library", removed_in, rewrite: null, replacement_project: null,
+       | {detector: "library-removed", name, kind: "library", removed_in,
+          rewrite: (if .replacement_project then "dependency" else null end), replacement_project, replacement_library,
           core_alternative: null, file: $r.file, line: $r.line, evidence: $r.evidence}
      elif .k == "ns" then $mods[.v] // empty
        # A test that names a contrib-moved module (a SimpleTest WebTestBase) is
@@ -369,7 +371,7 @@ coverage() {
   return 0
 }
 printf '{}' > "$TMP/cov.json"
-for p in $(jq -r '[.[] | select((.detector == "dependency-removed" and .rewrite == "dependency") or .detector == "base-theme-removed")
+for p in $(jq -r '[.[] | select(((.detector == "dependency-removed" or .detector == "library-removed") and .rewrite == "dependency") or .detector == "base-theme-removed")
                    | .replacement_project | strings | select(test("^[a-z0-9_]+$"))] | unique[]' "$TMP/cand.json"); do
   c="$(coverage "$p")"
   jq -c --arg p "$p" --argjson c "$c" '. + {($p): $c}' "$TMP/cov.json" > "$TMP/x" && mv -f "$TMP/x" "$TMP/cov.json"
@@ -391,7 +393,7 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
       | if .detector == "namespace-move" then "note"
       elif .detector == "test-theme-removed" then "test-update"
       elif .detector == "base-theme-removed" then (if $req then "composer-required" else "decision" end)
-      elif .detector == "library-removed" or .detector == "migrate-drupal-usage" or .rewrite != "dependency"
+      elif .detector == "migrate-drupal-usage" or .rewrite != "dependency"
            or .via == "class" then "hard-break"
       elif $req then "composer-required"
       elif .replacement_available == true then "rewrite"
@@ -402,9 +404,11 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
     # contact:contact): a warning, as a rewrite. Its use in code, or a theme
     # composer provides, needs nothing.
     def sev: if .action == "note" or (.action == "composer-required"
-                  and (.kind == "theme" or (.file | test("\\.info\\.yml$") | not))) then "info"
+                  and (.kind == "theme" or (.kind != "library" and (.file | test("\\.info\\.yml$") | not)))) then "info"
              elif .action == "composer-required" then "warning"
              elif .action == "rewrite" or .action == "verify" or .action == "test-update" then "warning" else "error" end;
+    # A core library a contrib project carries on: the steps of its change record.
+    def libsteps: "use \(.replacement_library) instead, declare the dependency \(.replacement_project):\(.replacement_project) in the info.yml (a site that already runs this extension also installs the \(.replacement_project) module)";
     def msg:
       (if .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what
       | if .action == "note" then
@@ -423,6 +427,10 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
           elif .detector == "migrate-drupal-usage" then "\(.name) was removed from Drupal core in \(.removed_in): a module that uses it cannot target Drupal \($t)"
           elif .kind == "library" then "\($what) was removed from Drupal core in \(.removed_in): the code that needs it must change"
           else "\($what) was removed from Drupal core in \(.removed_in) with no replacement: the code that needs it must change" end
+        elif .kind == "library" and .action == "composer-required" then
+          "\($what) was removed from Drupal core in \(.removed_in); composer.json already requires drupal/\(.replacement_project): \(libsteps)"
+        elif .kind == "library" and .action == "rewrite" then
+          "\($what) was removed from Drupal core in \(.removed_in); release \(.covering_release) of the contrib project \(.replacement_project) covers \($c): \(libsteps) and require drupal/\(.replacement_project)"
         elif .action == "composer-required" then
           "\($what) was removed from Drupal core in \(.removed_in); composer.json already requires drupal/\(.replacement_project)"
           + (if .kind == "theme" then ", which provides it" else ": declare the dependency as \(.replacement_project):\(.name)" end)
@@ -437,7 +445,8 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
        | . + {action: action} | . + {hard_break: (.action == "decision" or .action == "hard-break"), severity: sev}
        | . + {message: msg}
        | {detector, name, kind, removed_in, file, line, evidence, rewrite, replacement_project, core_alternative,
-          replacement_available, covering_release, action, hard_break, severity, message}]
+          replacement_available, covering_release, action, hard_break, severity, message}
+         + (if .replacement_library then {replacement_library} else {} end)]
   | sort_by([.file, .line, .detector, .name]) as $f
   | ($f | map(select(.action != "note")) | group_by([.detector, .name])
       | map(.[0] as $h | {detector: $h.detector, name: $h.name, kind: $h.kind, removed_in: $h.removed_in, rewrite: $h.rewrite,

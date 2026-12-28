@@ -83,6 +83,11 @@
   },
   "provisional": false,
   "recommended_core_version_requirement": "^10.3 || ^11",
+  "removed_on_target": {
+    "by_rector": 0,
+    "found": 0,
+    "manual": 0
+  },
   "require_php": ">=8.1",
   "rubric": {
     "blocking_deps": 0,

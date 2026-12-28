@@ -158,6 +158,9 @@ mkf "$T_TMP/f.json" < "$T_TMP/m.json"
 t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.json" --worklist "$WL" --deps "$T_TMP/d0.json" --no-record --json
 assert_eq "manual: a method a core class lost and a core include file that is gone (not the module's own method, not one Rector changes, not in tests/)" \
   "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-m3","F-m1"]'
+assert_eq "  removed_on_target counts them, the one Rector changes apart" \
+  "$(jq -c '.removed_on_target' "$T_OUT")" '{"by_rector":1,"found":3,"manual":2}'
+assert_match "  and the report says so" "$(cat "$BED/.drupilot/modules/m/viability-report.md")" '\| 3: 1 in a function or method a Drupal Rector rule changes, 2 manual \|'
 assert_eq "  a module of a site keeps its own viability-report.md" "$([[ -f "$BED/.drupilot/modules/m/viability-report.md" ]] && echo yes)" "yes"
 # The hygiene table's suggested fix, from the raw metadata lint report of the
 # assessment (the findings do not carry it); "-" when the lint gives none.

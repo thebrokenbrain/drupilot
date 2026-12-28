@@ -13,6 +13,38 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- The assessment counts what the target core already removed
+  (`removed_on_target` in `assess.json`, a line of the viability report): on a
+  test-bed of the target PHPStan reports it as missing, not as deprecated, so
+  "hard deprecations: 0" read as nothing to do. It says how many findings a
+  Drupal Rector rule covers and how many are manual. The verdict is the same.
+
+### Changed
+
+- `run-phpcs.sh` passes PHPCompatibility the PHP window of the module's plan
+  ("8.3-8.5"), as `run-phpcompat.sh` does, instead of the target alone
+  ("8.5-"): a project ruleset that uses PHPCompatibility missed constructs
+  newer than the floor the module declares.
+
+### Fixed
+
+- `core/js-cookie`, which Drupal 12 removed, was reported as a hard break with
+  no replacement and blocked the port, although its change record names one:
+  the finding now gives its steps (use `js_cookie/js-cookie`, depend on
+  `js_cookie:js_cookie`, require `drupal/js_cookie`) and is a warning when a
+  release of the project covers the range. Checked in a browser on a Drupal
+  12.0.1 site: the theme's menu, broken without the library, opens and
+  remembers its state again.
+- The Drupal 12 guide and the toolchain data said no Drush installs on Drupal
+  12: Drush 15 does, with a dev version of `chi-teck/drupal-code-generator`.
+- drupilot credited drupal-rector's `ProtectedStaticModulesPropertyRector`
+  with a change in every test class: the rule returns the `$modules` property
+  even when it is already protected, and Rector counts that as applied. It is
+  now credited only where the property changed, so it no longer counts as
+  covering what a person must fix in the same class.
+
 ## [1.6.1] - 2026-12-28
 
 ### Changed

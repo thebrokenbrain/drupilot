@@ -111,8 +111,9 @@ PHPStan judges the code for every PHP of the window. The level is
 
 ### PHPCS — `testVersion`
 
-`run-phpcs.sh` passes `--runtime-set testVersion <P>-` (override with
-`DRUPILOT_PHPCS_TEST_VERSION`), which only matters to a ruleset that references
+`run-phpcs.sh` passes `--runtime-set testVersion` with the PHP window of the
+module's plan, the one `run-phpcompat.sh` checks (`<P>-` without a plan;
+override with `DRUPILOT_PHPCS_TEST_VERSION`), which only matters to a ruleset that references
 PHPCompatibility; a ruleset's own `<config name="testVersion">` is never
 overridden. The subject's own ruleset wins when it loads
 (`DRUPILOT_PHPCS_RULESET=auto`).
