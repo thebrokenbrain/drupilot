@@ -197,6 +197,24 @@ assert_eq "  an answer frozen for another pre-release status is read again" "$(j
 t_run "$T_SH" "$SR" --subject "$T_TMP/d11_for_d12" --target 12 --source 11 --range '^11.3 || ^12' --root "$ROOT" --offline --json
 assert_eq "--offline reads neither the feed nor the lock" "$(jq -c '[.findings[0].action, .offline]' "$T_OUT")" '["verify",true]'
 
+# A removed core library a contrib project carries on (core/js-cookie: the
+# change record names js_cookie; site test, acme_base): its steps, never a
+# hard break; a library with no such project stays one. On the live data.
+J="$T_TMP/jsc"; mkdir -p "$J"
+printf 'name: J\ntype: theme\nbase theme: false\ncore_version_requirement: ^11.4\n' > "$J/j.info.yml"
+printf 'global:\n  js:\n    a.js: {}\n  dependencies:\n    - core/js-cookie\n    - core/internal.backbone\n' > "$J/j.libraries.yml"
+js() { t_run env -u DRUPILOT_VERSION_DATA_DIR "$T_SH" "$SR" --subject "$J" --target 12 --source 11 --range '^11.4 || ^12' --offline --json; }
+js
+assert_eq "a removed library with a contrib project: verify offline; without one: a hard break" \
+  "$(jq -c '[.findings[] | [.name, .action, .severity, .hard_break]]' "$T_OUT")" \
+  '[["core/js-cookie","verify","warning",false],["core/internal.backbone","hard-break","error",true]]'
+printf '{"require": {"drupal/js_cookie": "^2"}}\n' > "$J/composer.json"; js
+assert_eq "  composer.json requires it: a warning with the steps left" \
+  "$(jq -c '.findings[] | select(.name == "core/js-cookie") | [.action, .severity, .replacement_library]' "$T_OUT")" '["composer-required","warning","js_cookie/js-cookie"]'
+assert_match "  the steps" "$(jq -r '.findings[0].message' "$T_OUT")" 'use js_cookie/js-cookie instead, declare the dependency js_cookie:js_cookie in the info\.yml$'
+sed_inplace "$J/j.libraries.yml" 's#core/js-cookie#js_cookie/js-cookie#'; js
+assert_eq "  the library replaced: nothing left of it" "$(jq -c '[.findings[].name]' "$T_OUT")" '["core/internal.backbone"]'
+
 # The CLI.
 assert_exit "--help: exit 0" 0 "$T_SH" "$SR" --help
 assert_match "  it has a Usage section" "$(cat "$T_OUT")" 'Usage:'

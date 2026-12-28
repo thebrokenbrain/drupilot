@@ -103,6 +103,9 @@
           "name": {"type": "string", "pattern": "^[a-z0-9_]+/[a-z0-9_.-]+$"},
           "removed_in": {"$ref": "#/$defs/minor_key"},
           "deprecated_in": {"description": "The version the library's own deprecated: message names, else null.", "type": ["string", "null"]},
+          "replacement_project": {"description": "The contrib project that carries the library on, when core's change record names one.", "type": "string", "pattern": "^[a-z0-9_]+$"},
+          "replacement_library": {"description": "Its library, as a *.libraries.yml dependency.", "type": "string", "pattern": "^[a-z0-9_]+/[a-z0-9_.-]+$"},
+          "replacement_src": {"$ref": "#/$defs/src"},
           "src": {"$ref": "#/$defs/src"},
           "verified": {"type": "boolean"},
           "note": {"type": "string"}
