@@ -15,8 +15,9 @@
 # standard such as PHPCompatibility that is not installed in the test-bed) is
 # reported and drupilot falls back to Drupal,DrupalPractice for the run.
 #
-# testVersion: `--runtime-set testVersion <target>-` is always passed (target =
-# DRUPILOT_PHP_TARGET), so a ruleset using PHPCompatibility never runs with a
+# testVersion: `--runtime-set testVersion` is always passed, the PHP window of
+# the module's frozen plan ("8.3-8.5", as run-phpcompat.sh), or without a plan
+# "<target>-" (DRUPILOT_PHP_TARGET), so a ruleset using PHPCompatibility never runs with a
 # null testVersion (PHPCompatibility then fails with "trim(): Passing null").
 # Two exceptions keep a project's deliberate choice: a ruleset that sets
 # <config name="testVersion"> is left alone (a CLI --runtime-set would override
@@ -52,7 +53,7 @@
 #                   fallback, location: subject|drupal-root|origin|
 #                   outside-root|null,
 #                   fallback_reason, test_version, test_version_source:
-#                   explicit|ruleset-config|ruleset-property|php-target,
+#                   explicit|ruleset-config|ruleset-property|plan|php-target,
 #                   runner: {runner: ddev|host, php_version, tool_version}};
 #                   the report is sorted (files by path, their messages by
 #                   line, column and source: DET-2). A DET-1 refusal (exit
@@ -260,7 +261,10 @@ elif [[ -n "$RS_FILE" && -n "$(phpcs_ruleset_value "$RS_FILE" config testVersion
 elif [[ -n "$RS_FILE" && -n "$(phpcs_ruleset_value "$RS_FILE" property testVersion)" ]]; then
   TV="$(phpcs_ruleset_value "$RS_FILE" property testVersion)"; TV_SRC="ruleset-property"
 else
-  TV="$(resolve_php_target "$SUBJECT_ABS")-"; TV_SRC="php-target"
+  # The PHP window of the module's own plan, as run-phpcompat.sh uses it: a
+  # construct above the floor breaks the oldest site the range admits.
+  TV="$(plan_get_own "$SUBJECT_ABS" .php.phpcompat_testversion)"; TV_SRC="plan"
+  if [[ -z "$TV" || "$TV" == "null" ]]; then TV="$(resolve_php_target "$SUBJECT_ABS")-"; TV_SRC="php-target"; fi
 fi
 
 # standard_args -> fill the global STD_ARGS for the resolved ruleset.

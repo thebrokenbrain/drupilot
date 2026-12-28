@@ -215,32 +215,28 @@ jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "
     ([$cur[] | select(.tool == "rector" and $F.anchors == "php" and .anchor != "{file}"
                       and ((.rule // "") | test("^(DrupalRector\\\\|Rector\\\\(Renaming|Transform|Arguments|Removing|Symfony|PHPUnit|Twig)\\\\)")))
       | "\(.file)\u001f\(.anchor)"] | unique) as $rx
+  | def covered: "\(.file)\u001f\(.anchor)" as $k | $rx | index($k) != null;
+  # What the target removed, as PHPStan sees it on the target core itself:
+  # missing, not deprecated (the bed always has its core, so it was removed or
+  # moved). A class of Symfony or of that core, its modules and themes too; a
+  # method no class of that core defines any more ($gone: invalidateAll(), gone
+  # from Drupal 12); an include file of core (node.admin.inc). In production
+  # code only.
+    def gone_there: .tool == "phpstan" and .class == "analysis" and ((.file // "") | test("(^|/)tests/") | not)
+      and (((.rule // "") == "class.notFound"
+            and ((.message // "") | test("(unknown class|invalid type|[Cc]lass) \\\\?(Symfony|Drupal\\\\(" + $cns + "))\\\\")))
+        or (((.rule // "") | IN("method.notFound", "staticMethod.notFound"))
+            and ((.message // "") | test("undefined (static )?method \\\\?Drupal\\\\(" + $cns + ")\\\\"))
+            and ([(.message // "") | capture("::(?<m>[A-Za-z_][A-Za-z0-9_]*)\\(") | .m | . as $m | $gone | index($m)] | any(. != null)))
+        or ((.rule // "") == "loadIncludes.fileNotLoadable" and ((.message // "") | test("^File core/"))));
   # manual: hard/unknown deprecations no Drupal Rector rule covers, the
   # signature and port-safety errors, and the removed vendor/core classes.
-  | ([$cur[] | select((.tool == "phpstan" or ((.rule // "") | startswith("runtime-deprecation:"))) and (.class == "hard" or .class == "unknown")
+    ([$cur[] | select((.tool == "phpstan" or ((.rule // "") | startswith("runtime-deprecation:"))) and (.class == "hard" or .class == "unknown")
                       and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: occ}]
      + [$cur[] | select((.class == "signature" or .class == "safety") and .severity == "error") | . + {n: 1}]
-     # A class of Symfony or of Drupal core (its modules and themes too)
-     # PHPStan cannot find in production code: the bed always has them, so it
-     # was removed or moved.
-     + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "class.notFound"
-                        and ((.file // "") | test("(^|/)tests/") | not)
-                        and ((.message // "") | test("(unknown class|invalid type|[Cc]lass) \\\\?(Symfony|Drupal\\\\(" + $cns + "))\\\\"))) | . + {n: 1}]
-     # A method no class of that core defines any more ($gone: invalidateAll(),
-     # gone from Drupal 12, on a Drupal 12 bed) or an include file of core that is
-     # gone (node.admin.inc): PHPStan no longer sees them as deprecations
-     # there, only as missing (the 1.3 site test). Removed, unless a Drupal
-     # Rector rule changes the same function or method.
-     + [$cur[] | select(.tool == "phpstan" and .class == "analysis"
-                        and ((.rule // "") | IN("method.notFound", "staticMethod.notFound"))
-                        and ((.file // "") | test("(^|/)tests/") | not)
-                        and ((.message // "") | test("undefined (static )?method \\\\?Drupal\\\\(" + $cns + ")\\\\"))
-                        and ([(.message // "") | capture("::(?<m>[A-Za-z_][A-Za-z0-9_]*)\\(") | .m | . as $m | $gone | index($m)] | any(. != null))
-                        and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: 1}]
-     + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "loadIncludes.fileNotLoadable"
-                        and ((.file // "") | test("(^|/)tests/") | not)
-                        and ((.message // "") | test("^File core/"))
-                        and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: 1}]
+     # What the target removed and no Drupal Rector rule changes there; a
+     # missing class always goes to a person.
+     + [$cur[] | select(gone_there and (.rule == "class.notFound" or (covered | not))) | . + {n: 1}]
      # Too few arguments for a function or method of that core: it gained a
      # required one (one the signature catalog knows is counted above).
      + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "arguments.count"
@@ -286,6 +282,8 @@ jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "
      require_php: ($C.require_php // null), version_bump: ($C.version_bump // null),
      info_yml: {core_version_requirement_present: ($curreq != ""), d11_compatible: $admits,
                 submodules_d11_compatible: ([$meta[] | select(.rule == "metadata:submodule-core-req" and .severity != "info")] | length == 0)},
+     removed_on_target: ([$cur[] | select(gone_there) | {c: covered, r: .rule}]
+       | {found: length, by_rector: (map(select(.c and .r != "class.notFound")) | length)} | . + {manual: (.found - .by_rector)}),
      deprecations_hard: ([$F.findings[] | select(.class == "hard") | occ] | add // 0),
      deprecations_soft: ([$F.findings[] | select(.class == "soft") | occ] | add // 0),
      deprecations_unknown: ([$F.findings[] | select(.class == "unknown") | occ] | add // 0),
@@ -357,6 +355,7 @@ render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viabil
   "RECTOR_AUTOFIX_COUNT=$(j .auto_fixable.rector_official_files)" "DIGESTS_AUTOFIX_COUNT=-" "MANUAL_COUNT=$(j .rubric.manual)" \
   "PHPSTAN_COUNT=$(j 'if .tools.phpstan == "ok" or .tools.phpstan == "partial" then .phpstan.deprecations else "not available (PHPStan \(.tools.phpstan))" end')" "PHPSTAN_LEVEL=$(config_get DRUPILOT_PHPSTAN_LEVEL 2)" \
   "DEPRECATIONS_HARD_COUNT=$(j .deprecations_hard)" "DEPRECATIONS_SOFT_COUNT=$(j .deprecations_soft)" "DEPRECATIONS_UNKNOWN_COUNT=$(j .deprecations_unknown)" \
+  "REMOVED_ON_TARGET=$(j '.removed_on_target | if .found == 0 then "0" else "\(.found): \(.by_rector) in a function or method a Drupal Rector rule changes, \(.manual) manual" end')" \
   "PHPCS_COUNT=$(j .phpcs.count)" "SOFT_DEPRECATIONS_POLICY=$(j .soft_deprecations_policy)" \
   "SOFT_DEPRECATION_ROWS=$(j '.soft_deprecations | if length == 0 then "| - | - | - | - | - | - |" else map("| `\(.symbol | gsub("\\|"; "\\|"))` | \(.deprecated_in // "?") | \(.removed_in // "?") | \(.effort // "?") | \(.replacement_since // "?") | per policy |") | join("\n") end')" \
   "TWIG3_STATUS=$(hbs twig3)" "TWIG3_NOTES=$(hbn twig3)" "CKEDITOR5_STATUS=$(hbs ckeditor5)" "CKEDITOR5_NOTES=$(hbn ckeditor5)" \
