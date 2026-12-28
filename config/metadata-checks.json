@@ -30,6 +30,14 @@
     "undeclared-deps": {
       "lane": "human",
       "description": "The code uses a module its info.yml does not list in dependencies: core may enable the module without it. Declare the dependency (check the project name of a contrib one)."
+    },
+    "theme-base": {
+      "lane": "human",
+      "description": "A theme declares no base theme (core refuses to install it), or names one found neither in core nor in the site. Declare 'base theme: false' or the theme it extends, and require the project that ships it."
+    },
+    "theme-libraries": {
+      "lane": "human",
+      "description": "A theme attaches one of its own libraries that its libraries.yml does not define, so core drops it from every page. Define the library or remove the entry."
     }
   }
 }

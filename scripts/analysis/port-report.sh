@@ -393,6 +393,17 @@ COST="$(bash "$(dirname "${BASH_SOURCE[0]}")/port-cost.sh" --subject "$SUBJECT" 
     # With test legs, this comparison is the CURRENT leg's (each leg's own
     # classes are listed under the legs above).
     [[ -z "$TEST_LEGS" ]] || printf '_The baseline comparison below is the CURRENT leg\x27s (the bed\x27s PHP)._\n\n'
+    # The core the baseline ran on. On your own site already on the target
+    # major (updated before its baseline, the 1.3 site test), a test the core
+    # update broke and the port mended counts as "fixed", never as a
+    # regression; on a test-bed that is what "fixed by the port" means.
+    _bcore="$(jq -r '.core_version // empty' "$STATE_DIR/test-baseline.json" 2>/dev/null || true)"
+    _broot="$(subject_project_root "$SUBJECT" 2>/dev/null || true)"
+    if [[ -n "$_bcore" && "${_bcore%%.*}" == "$TMAJ" && -n "$_broot" && "$(testbed_kind "$_broot")" == "none" ]]; then
+      printf '_The baseline ran on Drupal %s, the target major: what the core update itself broke shows here as fixed by the port, not as a regression. To compare with the old core, take the baseline before updating it (docs/guides/site-update.md)._\n\n' "$_bcore"
+    elif [[ -n "$_bcore" ]]; then
+      printf '_The baseline ran on Drupal %s, before the port._\n\n' "$_bcore"
+    fi
     printf '%s' "$T_BASE" | jq -r '
       "Compared with the pre-port baseline (`run-phpunit.sh --baseline`, taken \(.taken_at // "?")): **\(.regressions | length)** regression(s), **\(.not_baselined // [] | length)** not baselined, **\(.pre_existing | length)** pre-existing failure(s), **\(.fixed | length)** test(s) fixed by the port."
         + (if .same_code then " _The baseline was taken on the current code, so it cannot show what the port changed._" else "" end) + "\n",

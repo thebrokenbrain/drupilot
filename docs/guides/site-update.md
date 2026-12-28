@@ -2,7 +2,8 @@
 
 !!! note "Summary"
     drupilot ports custom modules and themes; it never updates a site's core or its contrib modules. This page gives
-    the order of work to take a site from 11.4 to 11.5 with drupilot doing the custom code, and a prompt for it.
+    the order of work to take a site from 11.4 to 11.5, or from Drupal 11 to 12, with drupilot doing the custom code,
+    and a prompt for each.
 
 ## The order
 
@@ -26,17 +27,19 @@
 5. **The site**: tests, watchdog, `drush core:requirements`, and the pages that use the custom code.
 6. **drupilot's toolchain out again.** To port on your own site, drupilot adds its dev toolchain to the site's
    `composer.json` (drupal-rector, Rector, PHPStan and its extensions, coder, `drupal/core-dev`) and allows its Composer
-   plugins. It keeps what the site had first, and takes out exactly what it added:
+   plugins. It keeps what the site had first, and takes out exactly what it added; `--configs` also deletes the root
+   configs it rendered (`rector.php`, `rector-compat.php`, `phpstan.neon`, `phpcs.xml.dist`, `.phpstan-cache/`) while
+   they are untouched and untracked:
 
     ```bash
-    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --dry-run   # the plan
-    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --yes
+    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --configs --dry-run   # the plan
+    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --configs --yes
     ```
 
     A package the site already required keeps its constraint, and what it needs stays installed: `drupal/core-dev`
-    needs coder and PHPStan, so they leave `require-dev` but not `vendor/`. The rendered `rector.php`, `rector-compat.php`,
-    `phpstan.neon` and `phpcs.xml.dist` at the root and the `.drupilot/` reports are not in Composer: delete them when
-    you no longer need them.
+    needs coder and PHPStan, so they leave `require-dev` but not `vendor/`. What is left is DDEV's and drupilot's own:
+    the ddev-drupal-contrib add-on (`ddev add-on remove ddev-drupal-contrib`), `.ddev/config.testing.yaml`, the
+    `.drupilot/` reports and `.drupilot.json`. Delete them when you no longer need them.
 
 ## A prompt
 
@@ -63,3 +66,37 @@ One commit per step. At the end, list what changed, what is pending, and the ste
 
 The layered port asks before each layer, and each module takes several minutes and a large share of a session's usage.
 On a site with many modules, run it one layer at a time: the modules already ported are skipped when you resume.
+
+## From Drupal 11 to 12
+
+The order is the same. What changes on the way:
+
+- **The baseline on Drupal 11.** Take it before Composer touches core. A baseline taken on Drupal 12 shows what the
+  update broke as fixed by the port, and the port report says so.
+- **Core modules and themes that moved to contrib.** Drupal 12 removes contact, toolbar, search, history, shortcut,
+  text_with_summary and the claro, olivero and stable9 themes, among others. Require each contrib project the site uses
+  in the same `composer require` as `drupal/core-recommended:^12`, so the configuration and the content stay.
+- **PHP 8.5** for the DDEV project, and a Drush that installs on Drupal 12 (core ships `vendor/bin/dr`; see
+  [Drupal 12](drupal-12.md)).
+- **A cache rebuild before `updatedb`.** Until then the extension list cached on Drupal 11 is the one in use.
+- **Contrib modules with no Drupal 12 release.** Choose the safest way out (a dev release you check, an issue's patch,
+  or the lenient plugin on a copy) and keep your own patches.
+
+```text
+Update this Drupal 11 site to Drupal 12: core, contrib, and the custom modules and themes. Work only in this local
+DDEV copy. Do not push or touch production.
+
+Update core and contrib yourself with Composer and Drush, and port every custom module and theme with the drupilot
+plugin (/drupilot:drupilot-layers web/modules/custom run, sharing this site, then each theme, base themes first). Do not
+port custom code by hand: if drupilot fails or stops on one, tell me.
+
+- Only the minimal port, no refactoring.
+- Before anything, create a branch, take a ddev snapshot, and record the starting point: versions, patches, and each
+  custom module's tests with drupilot's run-phpunit.sh --baseline, on Drupal 11.
+- Lose no content or configuration. Keep the site's own patches.
+- Do not relax or disable any test.
+- If a contrib module has no Drupal 12 release, choose the safest way out, apply it and explain it to me.
+
+At the end, check the tests, the front page, contact, search, login and content editing, take drupilot's toolchain out
+with scripts/env/remove-toolchain.sh --configs, and sum up what changed, what is pending, and anything odd drupilot did.
+```

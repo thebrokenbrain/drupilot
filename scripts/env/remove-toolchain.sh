@@ -33,15 +33,22 @@
 # install-toolchain.sh keeps a fresh one.
 #
 # Usage:
-#   remove-toolchain.sh [--dir ROOT | --subject DIR] [--dry-run] [--yes]
-#                       [--json] [-h|--help]
+#   remove-toolchain.sh [--dir ROOT | --subject DIR] [--configs] [--dry-run]
+#                       [--yes] [--json] [-h|--help]
 #     --dir ROOT       the Drupal root (default: the root of the current dir)
 #     --subject DIR    a module/theme: its Drupal root
+#     --configs        also delete the root configs drupilot rendered
+#                      (rector.php, rector-compat.php, phpstan.neon,
+#                      phpcs.xml.dist) while each is byte for byte the render
+#                      the lock recorded and git does not track it, and
+#                      PHPStan's .phpstan-cache/; an edited or committed one
+#                      is kept and listed
 #     --dry-run        print the plan, change nothing
 #     --yes            act without asking
 #     --json           {ok, status, root, remove: [package], kept: [{name,
 #                      origin, now}], unset_plugins: [plugin], unknown:
-#                      [package], still_installed: [package]} on STDOUT;
+#                      [package], still_installed: [package], configs:
+#                      [file], configs_kept: [{file, reason}]} on STDOUT;
 #                      status: removed | nothing |
 #                      plan | dry-run | no-snapshot | composer-failed
 #     -h, --help       Show this help.
@@ -60,6 +67,7 @@ ROOT=""
 SUBJECT=""
 DRY=0
 YES=0
+CONFIGS=0
 AS_JSON=0
 
 usage() { print_usage "$0"; }
@@ -70,6 +78,7 @@ while [[ $# -gt 0 ]]; do
     --dir=*|--root=*) ROOT="${1#*=}"; shift;;
     --subject) SUBJECT="${2:-}"; shift 2 || die "--subject needs a value" 1;;
     --subject=*) SUBJECT="${1#*=}"; shift;;
+    --configs) CONFIGS=1; shift;;
     --dry-run) DRY=1; shift;;
     --yes) YES=1; shift;;
     --json) AS_JSON=1; shift;;
@@ -88,13 +97,13 @@ fi
 ROOT="$(cd "$ROOT" && pwd)"
 [[ -f "$ROOT/composer.json" ]] || die "No composer.json at $ROOT." 2
 
-STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; UNKNOWN="[]"; STILL="[]"
+STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; UNKNOWN="[]"; STILL="[]"; CFG="[]"; CFG_KEPT="[]"
 emit() {
   [[ "$AS_JSON" == "1" ]] || return 0
   jq -n --arg st "$STATUS" --arg root "$ROOT" --argjson rm "$REMOVE" --argjson kept "$KEPT" \
-    --argjson un "$UNSET" --argjson unk "$UNKNOWN" --argjson still "$STILL" \
+    --argjson un "$UNSET" --argjson unk "$UNKNOWN" --argjson still "$STILL" --argjson cfg "$CFG" --argjson ck "$CFG_KEPT" \
     '{ok: ($st != "composer-failed"), status: $st, root: $root, remove: $rm, kept: $kept,
-      unset_plugins: $un, unknown: $unk, still_installed: $still}'
+      unset_plugins: $un, unknown: $unk, still_installed: $still, configs: $cfg, configs_kept: $ck}'
   return 0
 }
 
@@ -105,36 +114,57 @@ NAMES="$(toolchain_package_names | jq -R . | jq -s -c .)"
 ORIGIN="$(toolchain_origin_file "$ROOT")"
 CUR="$(jq -c '{require_dev: (."require-dev" // {}), allow_plugins: (.config["allow-plugins"] // null)}' "$ROOT/composer.json")"
 
+# --- The Composer plan ----------------------------------------------------------
+SNAP=1
 if [[ ! -f "$ORIGIN" ]] || ! jq -e 'type == "object" and (.require_dev | type) == "object"' "$ORIGIN" > /dev/null 2>&1; then
+  SNAP=0
   UNKNOWN="$(jq -c --argjson n "$NAMES" '[.require_dev | keys[] | select(. as $k | $n | index($k))]' <<< "$CUR")"
-  STATUS="no-snapshot"
   if [[ "$(jq 'length' <<< "$UNKNOWN")" -gt 0 ]]; then
-    log_warn "drupilot kept no snapshot of $ROOT/composer.json (its toolchain was installed before drupilot 1.3.1), so it removes nothing."
+    log_warn "drupilot kept no snapshot of $ROOT/composer.json (its toolchain was installed before drupilot 1.3.1), so it removes no package."
     log_info "Toolchain packages in require-dev: $(jq -r 'join(", ")' <<< "$UNKNOWN")."
-    log_info "Remove the ones your site did not have with: ddev composer remove --dev -W <package>..."
-  else
-    log_ok "No drupilot toolchain package in $ROOT/composer.json."
-    STATUS="nothing"
+    log_info "Remove the ones your site did not have with: ddev composer remove --dev --minimal-changes <package>..."
   fi
-  emit; exit 0
+else
+  O="$(cat "$ORIGIN")"
+  REMOVE="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
+    '[$c.require_dev | keys[] | select(. as $k | ($n | index($k)) and (($o.require_dev | has($k)) | not))]')"
+  KEPT="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
+    '[$c.require_dev | to_entries[] | select(.key as $k | ($n | index($k)) and ($o.require_dev | has($k)))
+      | {name: .key, origin: ($o.require_dev[.key]), now: .value}]')"
+  UNSET="$(jq -c -n --argjson c "$CUR" --argjson o "$O" \
+    '["phpstan/extension-installer", "dealerdirect/phpcodesniffer-composer-installer", "mglaman/composer-drupal-lenient"] as $mine
+     | if ($c.allow_plugins | type) != "object" then []
+       else [$c.allow_plugins | keys[] | select(. as $k | ($mine | index($k))
+              and ((($o.allow_plugins | type) == "object" and ($o.allow_plugins | has($k))) | not))]
+       end')"
 fi
 
-O="$(cat "$ORIGIN")"
-REMOVE="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
-  '[$c.require_dev | keys[] | select(. as $k | ($n | index($k)) and (($o.require_dev | has($k)) | not))]')"
-KEPT="$(jq -c -n --argjson c "$CUR" --argjson o "$O" --argjson n "$NAMES" \
-  '[$c.require_dev | to_entries[] | select(.key as $k | ($n | index($k)) and ($o.require_dev | has($k)))
-    | {name: .key, origin: ($o.require_dev[.key]), now: .value}]')"
-UNSET="$(jq -c -n --argjson c "$CUR" --argjson o "$O" \
-  '["phpstan/extension-installer", "dealerdirect/phpcodesniffer-composer-installer", "mglaman/composer-drupal-lenient"] as $mine
-   | if ($c.allow_plugins | type) != "object" then []
-     else [$c.allow_plugins | keys[] | select(. as $k | ($mine | index($k))
-            and ((($o.allow_plugins | type) == "object" and ($o.allow_plugins | has($k))) | not))]
-     end')"
+# --- The configs plan (--configs) -------------------------------------------------
+# A root config drupilot rendered goes only while it is byte for byte that
+# render (the lock's .templates) and git does not track it: an edited or a
+# committed file is the site's.
+if [[ "$CONFIGS" == "1" ]]; then
+  for _f in rector.php rector-compat.php phpstan.neon phpcs.xml.dist; do
+    [[ -f "$ROOT/$_f" ]] || continue
+    if git -C "$ROOT" ls-files --error-unmatch "$_f" > /dev/null 2>&1; then
+      CFG_KEPT="$(jq -c --arg f "$_f" '. + [{file: $f, reason: "tracked by git"}]' <<< "$CFG_KEPT")"
+    elif render_sha_matches "$ROOT" "$_f" "$ROOT/$_f"; then
+      CFG="$(jq -c --arg f "$_f" '. + [$f]' <<< "$CFG")"
+    else
+      CFG_KEPT="$(jq -c --arg f "$_f" '. + [{file: $f, reason: "not the render drupilot recorded (edited, or rendered before the lock kept its hash)"}]' <<< "$CFG_KEPT")"
+    fi
+  done
+  if [[ -d "$ROOT/.phpstan-cache" ]] && ! git -C "$ROOT" ls-files --error-unmatch .phpstan-cache > /dev/null 2>&1; then
+    CFG="$(jq -c '. + [".phpstan-cache/"]' <<< "$CFG")"
+  fi
+fi
 
-if [[ "$(jq 'length' <<< "$REMOVE")" -eq 0 && "$(jq 'length' <<< "$UNSET")" -eq 0 ]]; then
-  log_ok "Nothing to remove: $ROOT/composer.json has no toolchain package or plugin drupilot added."
-  STATUS="nothing"; emit; exit 0
+n_rm="$(jq 'length' <<< "$REMOVE")"; n_un="$(jq 'length' <<< "$UNSET")"; n_cfg="$(jq 'length' <<< "$CFG")"
+if [[ "$n_rm" -eq 0 && "$n_un" -eq 0 && "$n_cfg" -eq 0 ]]; then
+  if [[ "$SNAP" == "0" && "$(jq 'length' <<< "$UNKNOWN")" -gt 0 ]]; then STATUS="no-snapshot"
+  else log_ok "Nothing to remove: $ROOT has no toolchain package, plugin or config drupilot added."; STATUS="nothing"; fi
+  [[ "$(jq 'length' <<< "$CFG_KEPT")" -eq 0 ]] || log_info "Configs kept: $(jq -r 'map("\(.file) (\(.reason))") | join(", ")' <<< "$CFG_KEPT")."
+  emit; exit 0
 fi
 
 log_info "Toolchain packages drupilot added to require-dev: $(jq -r 'if length == 0 then "none" else join(", ") end' <<< "$REMOVE")"
@@ -142,22 +172,26 @@ log_info "Composer plugins drupilot allowed: $(jq -r 'if length == 0 then "none"
 if [[ "$(jq 'length' <<< "$KEPT")" -gt 0 ]]; then
   log_info "Kept (your site required them before): $(jq -r 'map(if .origin == .now then .name else "\(.name) (\(.origin) -> \(.now))" end) | join(", ")' <<< "$KEPT")"
 fi
+[[ "$CONFIGS" != "1" ]] || log_info "Root configs drupilot rendered, untouched: $(jq -r 'if length == 0 then "none" else join(", ") end' <<< "$CFG")"
+[[ "$(jq 'length' <<< "$CFG_KEPT")" -eq 0 ]] || log_info "Configs kept: $(jq -r 'map("\(.file) (\(.reason))") | join(", ")' <<< "$CFG_KEPT")."
 
 if [[ "$DRY" == "1" ]]; then
-  log_info "[dry-run] would run: ddev composer remove --dev --minimal-changes --no-interaction $(jq -r 'join(" ")' <<< "$REMOVE")"
+  [[ "$n_rm" -eq 0 ]] || log_info "[dry-run] would run: ddev composer remove --dev --minimal-changes --no-interaction $(jq -r 'join(" ")' <<< "$REMOVE")"
   STATUS="dry-run"; emit; exit 0
 fi
 if [[ "$YES" != "1" ]]; then
-  if ! tty_readable || ! DRUPILOT_ASSUME_YES='' confirm "Remove them from $ROOT/composer.json and composer.lock?"; then
+  if ! tty_readable || ! DRUPILOT_ASSUME_YES='' confirm "Remove them from $ROOT?"; then
     log_info "Nothing changed. Run again with --yes to remove them."
     STATUS="plan"; emit; exit 0
   fi
 fi
 
-have_cmd ddev && [[ -f "$ROOT/.ddev/config.yaml" ]] || die "remove-toolchain.sh runs Composer in the site's DDEV project, and $ROOT has none." 2
-ddev_ensure_running "$ROOT" || die "The DDEV project of $ROOT is not running (ddev start)." 2
+if [[ "$n_rm" -gt 0 || "$n_un" -gt 0 ]]; then
+  have_cmd ddev && [[ -f "$ROOT/.ddev/config.yaml" ]] || die "remove-toolchain.sh runs Composer in the site's DDEV project, and $ROOT has none." 2
+  ddev_ensure_running "$ROOT" || die "The DDEV project of $ROOT is not running (ddev start)." 2
+fi
 cd "$ROOT"
-if [[ "$(jq 'length' <<< "$REMOVE")" -gt 0 ]]; then
+if [[ "$n_rm" -gt 0 ]]; then
   _pk=()
   while IFS= read -r _p; do [[ -n "$_p" ]] && _pk+=("$_p"); done <<< "$(jq -r '.[]' <<< "$REMOVE")"
   # left -> the packages to remove that require-dev still lists.
@@ -180,7 +214,11 @@ while IFS= read -r _p; do
   ddev composer config --no-plugins --unset "allow-plugins.$_p" > /dev/null 2>&1 < /dev/null \
     || log_warn "Could not unset allow-plugins.$_p."
 done <<< "$(jq -r '.[]' <<< "$UNSET")"
-rm -f "$ORIGIN"
-log_ok "drupilot's toolchain is out of $ROOT/composer.json and composer.lock."
+while IFS= read -r _f; do
+  [[ -n "$_f" ]] || continue
+  case "$_f" in */) rm -rf "${ROOT:?}/${_f%/}";; *) rm -f "${ROOT:?}/$_f";; esac
+done <<< "$(jq -r '.[]' <<< "$CFG")"
+[[ "$SNAP" == "0" ]] || [[ "$n_rm" -eq 0 && "$n_un" -eq 0 ]] || rm -f "$ORIGIN"
+log_ok "drupilot's toolchain is out of $ROOT$([[ "$n_cfg" -eq 0 ]] || printf ' (and %s config(s))' "$n_cfg")."
 STATUS="removed"; emit
 exit 0

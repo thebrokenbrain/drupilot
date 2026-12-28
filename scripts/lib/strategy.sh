@@ -398,6 +398,10 @@ strategy_decide() {
   case "$floor_strategy" in target|detect) : ;; *) floor_strategy="detect";; esac
   detected_floor="$(trim "${DRUPILOT_DETECTED_PHP_FLOOR:-}")"
   [[ -f "$subject/composer.json" ]] && has_composer="true"
+  # A theme of templates, CSS and JavaScript alone: no PHP floor to scan or
+  # confirm, and no Rector replacement to verify (the 1.3 site test, acme_front).
+  local has_php="true"
+  [[ -d "$subject" ]] && ! subject_has_php "$subject" && has_php="false"
 
   # --- strategy resolution (auto default; KEEP_D10 legacy override) --------
   local strat keep_override legacy_note=""
@@ -468,7 +472,7 @@ strategy_decide() {
   # never below the minor shipping the replacement of an API the code still
   # needs (subject_replacement_floor: format_size() -> ByteSizeMarkup, 10.2).
   local d10_decl_floor="" api_floor="" api_attr="" core_floor="$default_floor" _af d10_dropped=0
-  local repl_floor="" repl_why="" _rf code_floor=""
+  local repl_floor="" repl_why="" _rf _df code_floor=""
   d10_decl_floor="$(core_verify_legs "$current_req" | awk -F. -v p="$prev" '!d && $1 == p { print ($2 == "" ? p ".0" : $0); d = 1 }')"
   if [[ -n "$d10_decl_floor" ]] && version_ge "$d10_decl_floor" "$default_floor"; then core_floor="$d10_decl_floor"; fi
   _af="$(subject_attribute_floor "$subject")"
@@ -480,6 +484,12 @@ strategy_decide() {
   if [[ -n "$_rf" ]]; then
     repl_floor="${_rf%%$'\t'*}"; repl_why="${_rf#*$'\t'}"
     version_ge "$core_floor" "$repl_floor" || core_floor="$repl_floor"
+  fi
+  # A dependency of the same root that starts higher (another custom module,
+  # a custom base theme): the subject cannot install below it either.
+  _df="$(subject_dependency_floor "$subject" "$prev")"
+  if [[ -n "$_df" ]] && ! version_ge "$core_floor" "${_df%%$'\t'*}"; then
+    core_floor="${_df%%$'\t'*}"; repl_floor="$core_floor"; repl_why="${_df#*$'\t'}"
   fi
   # The floor of the code itself: the higher of the two.
   code_floor="$api_floor"
@@ -570,7 +580,7 @@ strategy_decide() {
   jq -n -c \
     --argjson t "$t" --arg php_target "$php_target" --arg current "$current_req" \
     --arg floor_strategy "$floor_strategy" --arg detected_floor "$detected_floor" \
-    --argjson has_composer "$has_composer" --arg strat "$strat" --arg legacy_note "$legacy_note" \
+    --argjson has_composer "$has_composer" --argjson has_php "$has_php" --arg strat "$strat" --arg legacy_note "$legacy_note" \
     --argjson had_prev "$had_pre11" --argjson has_t "$current_has_11" --argjson bc_break "$bc_break" \
     --arg branch "$branch" --arg resolved "$resolved" --arg v1 "$v1" \
     --arg prev_decl_floor "$d10_decl_floor" --arg api_floor "$api_floor" --arg api_attr "$api_attr" \
@@ -582,7 +592,7 @@ strategy_decide() {
     --argjson kc_dropped "$kc_dropped" --argjson eol "$current_has_eol" \
     --arg default_floor "$default_floor" --arg kp_range "$kp_range" --arg prev_php_min "$prev_php_min" --arg own_php_min "$own_php_min" \
     '{target: $t, php_target: $php_target, current: $current, floor_strategy: $floor_strategy,
-      detected_floor: $detected_floor, has_composer: $has_composer, strategy_input: $strat,
+      detected_floor: $detected_floor, has_composer: $has_composer, has_php: $has_php, strategy_input: $strat,
       legacy_note: $legacy_note, had_prev: ($had_prev == 1), current_has_target: ($has_t == 1),
       bc_break: ($bc_break == 1), branch: $branch, resolved: $resolved, resolved_v1: $v1,
       prev_decl_floor: $prev_decl_floor, api_floor: $api_floor, api_attr: $api_attr,
@@ -665,12 +675,12 @@ recommend_core_target() {
   pv=$((t - 1))
   rec="$(strategy_decide "$subject" "$t" "$phase" "$bc_override")" || { printf '{}\n'; return 1; }
   # The decision, field by field (one jq call; @sh keeps every value literal).
-  local php_target current_req floor_strategy detected_floor has_composer legacy_note
+  local php_target current_req floor_strategy detected_floor has_composer has_php legacy_note
   local branch resolved d10_decl_floor api_floor api_attr repl_floor repl_why code_floor dec_t core_floor d10_dropped target_compat
   local req composer require_php effective_floor d10_support kc_raised kc_widened kc_decl_floor
   local req_pre11 kc_dropped current_has_eol current_has_11 bc_break
   eval "$(printf '%s' "$rec" | jq -r '@sh "php_target=\(.php_target) current_req=\(.current)
-    floor_strategy=\(.floor_strategy) detected_floor=\(.detected_floor) has_composer=\(.has_composer)
+    floor_strategy=\(.floor_strategy) detected_floor=\(.detected_floor) has_composer=\(.has_composer) has_php=\(if .has_php == false then "false" else "true" end)
     legacy_note=\(.legacy_note) branch=\(.branch) resolved=\(.resolved)
     d10_decl_floor=\(.prev_decl_floor) api_floor=\(.api_floor) api_attr=\(.api_attr)
     repl_floor=\(.repl_floor) repl_why=\(.repl_why) code_floor=\(.code_floor) dec_t=\(.target)
@@ -732,7 +742,9 @@ recommend_core_target() {
       fi
     fi
     if [[ "$floor_strategy" == "detect" && -n "$detected_floor" ]]; then
-      if [[ "$effective_floor" != "$php_target" ]]; then
+      if [[ "$has_php" != "true" ]]; then
+        rationale+=("PHP floor: the subject has no PHP of its own, so only core's own minimum applies (require.php \">=$effective_floor\").")
+      elif [[ "$effective_floor" != "$php_target" ]]; then
         if [[ "$effective_floor" != "$detected_floor" ]]; then
           rationale+=("The code's detected PHP floor is $detected_floor (heuristic scan); Drupal $pv itself needs PHP $effective_floor, so the floor is $effective_floor, below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal $pv (PHP $effective_floor) support.")
         else
@@ -758,7 +770,11 @@ recommend_core_target() {
     if config_bool DRUPILOT_USE_DIGESTS_RULES 1; then
       digests_note=" The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal $exf, so a raised minor (e.g. '^$ex || ^$t') is more likely — check it."
     fi
+    if [[ "$has_php" != "true" ]]; then
+      warnings+=("Drupal $pv compatibility is DECLARED, not verified: the subject has no PHP, so its templates, libraries and base theme decide it. Install it on a Drupal $pv site to check.")
+    else
     warnings+=("Drupal $pv compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal $pv (deprecation contract), but this was not checked here. If the port uses an API added in a later $pv.x minor, set core_version_requirement to e.g. '^$ex || ^$t'; if it uses an API absent from Drupal $pv, drop to '^$t'.$digests_note")
+    fi
     suggested+=("Verify Drupal $pv compatibility before relying on the '$req' declaration: verify-core-matrix.sh runs PHPStan + php -l against a Drupal $pv core (static); install on a Drupal $pv site or run the test suite against Drupal $pv for runtime proof.")
   else
     rationale+=("Strategy: $label ('$req')${legacy_note:+ ($legacy_note)}.")

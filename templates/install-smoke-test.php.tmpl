@@ -9,8 +9,9 @@
  * that ships no PHPUnit test. It is drupilot's check, never copied into the
  * subject and never presented as a test of the module: it proves only that
  * the subject installs on the test-bed's core (with core's strict config
- * schema check), serves the front page and uninstalls. Do not edit: the next
- * run overwrites it.
+ * schema check), serves the front page and uninstalls; a theme also renders a
+ * block placed in one of its regions, so the page is the theme's. Do not edit:
+ * the next run overwrites it.
  */
 
 declare(strict_types=1);
@@ -18,6 +19,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\drupilot_smoke\Functional;
 
 use Drupal\Tests\BrowserTestBase;
+use Drupal\Tests\block\Traits\BlockCreationTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -33,6 +35,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class DrupilotInstallSmokeTest extends BrowserTestBase {
 
+  use BlockCreationTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -45,6 +49,7 @@ class DrupilotInstallSmokeTest extends BrowserTestBase {
     $name = '{{MACHINE_NAME}}';
     $is_theme = '{{SUBJECT_TYPE}}' === 'theme';
     if ($is_theme) {
+      $this->container->get('module_installer')->install(['block']);
       $this->container->get('theme_installer')->install([$name]);
       $this->config('system.theme')->set('default', $name)->save();
     }
@@ -55,6 +60,17 @@ class DrupilotInstallSmokeTest extends BrowserTestBase {
 
     $this->drupalGet('<front>');
     $this->assertSession()->statusCodeEquals(200);
+    if ($is_theme) {
+      // A block in one of the theme's visible regions ('content' when it has
+      // one) shows on the page only when the theme renders it.
+      $info = $this->container->get('theme_handler')->getTheme($name)->info;
+      $regions = array_diff(array_keys($info['regions'] ?? []), $info['regions_hidden'] ?? []);
+      $region = in_array('content', $regions, TRUE) ? 'content' : reset($regions);
+      $this->assertNotFalse($region, "The theme $name has a visible region.");
+      $this->drupalPlaceBlock('system_powered_by_block', ['region' => $region, 'theme' => $name]);
+      $this->drupalGet('<front>');
+      $this->assertSession()->pageTextContains('Powered by');
+    }
     $this->drupalLogin($this->drupalCreateUser([], NULL, TRUE));
     $this->drupalGet('<front>');
     $this->assertSession()->statusCodeEquals(200);

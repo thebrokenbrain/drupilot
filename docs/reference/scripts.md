@@ -1455,6 +1455,14 @@ extension nested in it (submodules; test modules only for submodule-core-req):
                       it cannot be installed), is missing (error: core throws
                       InfoParserException; `package: Testing` is exempt), or
                       still lists Drupal 8/9 while admitting 11 (info)
+  theme-base          a theme (the subject) with no `base theme:` key (core
+                      refuses to install it: error), or whose base theme is
+                      neither in core nor anywhere in the Drupal root (it
+                      cannot be installed: error); a core theme the target
+                      removed is left to the removals scan
+  theme-libraries     a `libraries:` entry of the theme's own
+                      (<theme>/<library>) that its <theme>.libraries.yml
+                      does not define: core drops it from every page. error
   undeclared-deps     a module used by the code (class, service, route,
                       library, plugin, config dependency — see
                       scripts/lib/ext-scan.sh) that is not in the info.yml
@@ -4255,15 +4263,22 @@ it only prints the plan. The snapshot is deleted after a removal, so a later
 install-toolchain.sh keeps a fresh one.
 
 Usage:
-  remove-toolchain.sh [--dir ROOT | --subject DIR] [--dry-run] [--yes]
-                      [--json] [-h|--help]
+  remove-toolchain.sh [--dir ROOT | --subject DIR] [--configs] [--dry-run]
+                      [--yes] [--json] [-h|--help]
     --dir ROOT       the Drupal root (default: the root of the current dir)
     --subject DIR    a module/theme: its Drupal root
+    --configs        also delete the root configs drupilot rendered
+                     (rector.php, rector-compat.php, phpstan.neon,
+                     phpcs.xml.dist) while each is byte for byte the render
+                     the lock recorded and git does not track it, and
+                     PHPStan's .phpstan-cache/; an edited or committed one
+                     is kept and listed
     --dry-run        print the plan, change nothing
     --yes            act without asking
     --json           {ok, status, root, remove: [package], kept: [{name,
                      origin, now}], unset_plugins: [plugin], unknown:
-                     [package], still_installed: [package]} on STDOUT;
+                     [package], still_installed: [package], configs:
+                     [file], configs_kept: [{file, reason}]} on STDOUT;
                      status: removed | nothing |
                      plan | dry-run | no-snapshot | composer-failed
     -h, --help       Show this help.
@@ -4620,7 +4635,9 @@ renders templates/install-smoke-test.php.tmpl into
 and runs it with the bed's PHPUnit: a BrowserTestBase site installs the
 subject (core's strict config schema check included), serves the front page
 as anonymous and as an administrator plus admin/config, uninstalls it and
-serves the front page again. The test lives outside the subject, so it is
+serves the front page again; a theme, made the default, also shows a block
+placed in one of its visible regions ('content' when it has one), so the
+page is the theme's own. The test lives outside the subject, so it is
 never part of the patch, and it is NOT a test of the module's behaviour:
 preservation stays not-verified-no-tests; this only adds install evidence.
 

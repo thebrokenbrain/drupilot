@@ -48,6 +48,14 @@
 #                       it cannot be installed), is missing (error: core throws
 #                       InfoParserException; `package: Testing` is exempt), or
 #                       still lists Drupal 8/9 while admitting 11 (info)
+#   theme-base          a theme (the subject) with no `base theme:` key (core
+#                       refuses to install it: error), or whose base theme is
+#                       neither in core nor anywhere in the Drupal root (it
+#                       cannot be installed: error); a core theme the target
+#                       removed is left to the removals scan
+#   theme-libraries     a `libraries:` entry of the theme's own
+#                       (<theme>/<library>) that its <theme>.libraries.yml
+#                       does not define: core drops it from every page. error
 #   undeclared-deps     a module used by the code (class, service, route,
 #                       library, plugin, config dependency — see
 #                       scripts/lib/ext-scan.sh) that is not in the info.yml
@@ -96,7 +104,7 @@ set -euo pipefail
 # shellcheck source=../lib/ext-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/ext-scan.sh"
 
-ALL_CHECKS="config-schema plugin-schema configure-route services-class services-arity submodule-core-req undeclared-deps"
+ALL_CHECKS="config-schema plugin-schema configure-route services-class services-arity submodule-core-req undeclared-deps theme-base theme-libraries"
 SUBJECT=""
 AS_JSON=0
 CHECKS=""
@@ -136,6 +144,9 @@ if [[ -n "$CHECKS" ]]; then
   done
 else
   CHECKS="$ALL_CHECKS"
+  # The theme checks run on a theme unless asked for (a module's checks_run
+  # stays the one it was).
+  [[ "$(subject_type "$SUBJECT" 2>/dev/null || true)" == "theme" ]] || CHECKS="$(printf '%s' "$CHECKS" | sed 's/ theme-base theme-libraries$//')"
 fi
 check_on() { case ",$(printf '%s' "$CHECKS" | tr ' ' ','),"  in *",$1,"*) return 0;; esac; return 1; }
 
@@ -526,6 +537,46 @@ if check_on undeclared-deps; then
       [[ "$verify" == "1" ]] && sugg="$sugg (verify the drupal.org project name)"
       add_finding undeclared-deps warn "$m" "$evfile" "$evline" "$msg" "$sugg."
     done
+fi
+
+# --- Check: theme-base, theme-libraries (the subject, when it is a theme) -----
+if [[ "$(subject_type "$SUBJECT" 2>/dev/null || true)" == "theme" ]] && { check_on theme-base || check_on theme-libraries; }; then
+  TINFO="$(subject_info_file "$SUBJECT" 2>/dev/null || true)"
+  TMN="$(subject_machine_name "$SUBJECT" 2>/dev/null || basename "$SUBJECT")"
+  TREL="${TINFO#"$SUBJECT"/}"
+  if [[ -n "$TINFO" ]] && check_on theme-base; then
+    tb="$(info_yml_value "$TINFO" 'base theme')"
+    if ! grep_q -E '^base theme:' "$TINFO"; then
+      add_finding theme-base error "$TMN" "$TREL" 1 \
+        "'$TMN' declares no 'base theme': core refuses to install a theme without one (InfoParserException, https://www.drupal.org/node/3066038)." \
+        "Add 'base theme: false', or the theme it extends."
+    elif [[ -n "$tb" && "$tb" != "false" ]]; then
+      troot="$(subject_project_root "$SUBJECT" 2>/dev/null || true)"
+      removed="$(jq -r --arg n "$tb" '[.removed_extensions[]? | select(.name == $n and .kind == "theme")] | length' \
+        "$(version_data_dir)/targets/$TMAJ.json" 2>/dev/null || printf '0')"
+      if [[ -n "$troot" && "$removed" == "0" ]] \
+         && [[ -z "$(find "$troot" \( -name vendor -o -name node_modules -o -name .git -o -name .drupilot -o -name files \) -prune \
+                -o -type f -name "$tb.info.yml" -print 2>/dev/null | sed -n '1p')" ]]; then
+        tbl="$(grep -n -E '^base theme:' "$TINFO" | sed -n '1p' | cut -d: -f1)"
+        add_finding theme-base error "$TMN" "$TREL" "${tbl:-1}" \
+          "'$tb', the base theme of '$TMN', is neither in core nor anywhere in the site: the theme cannot be installed." \
+          "Require the project that ships '$tb', or change the base theme."
+      fi
+    fi
+  fi
+  if [[ -n "$TINFO" ]] && check_on theme-libraries; then
+    TLIB="$SUBJECT/$TMN.libraries.yml"
+    awk '/^libraries:[ \t]*$/ { inb = 1; next } inb && /^[^ \t#-]/ { inb = 0 }
+         inb && /^[ \t]*-/ { s = $0; sub(/^[ \t]*-[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); gsub(/["\047\r]/, "", s); print NR "\t" s }' "$TINFO" \
+      | while IFS=$'\t' read -r ln lib; do
+          case "$lib" in "$TMN"/*) ;; *) continue;; esac
+          if ! grep_q -E "^${lib#*/}:" "$TLIB"; then
+            add_finding theme-libraries error "$TMN" "$TREL" "$ln" \
+              "'$TMN' attaches '$lib' to every page, but $(basename "$TLIB") defines no '${lib#*/}' library: core drops it." \
+              "Define '${lib#*/}' in $(basename "$TLIB"), or remove the entry."
+          fi
+        done
+  fi
 fi
 
 # --- Report --------------------------------------------------------------------

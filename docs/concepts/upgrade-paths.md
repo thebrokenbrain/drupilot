@@ -117,6 +117,10 @@ The range the port declares follows a **strategy**. The `/drupilot-port`
   (`^11.4`), since it could not be installed there otherwise.
 - A kept floor is raised when the code needs it (`^10.N || ^11`), and a higher
   floor the module already declares is never lowered.
+- A kept floor is also raised to the floor of what the module depends on in the
+  same Drupal root (its `dependencies:` and a custom base theme, outside core):
+  a module that needs one whose range starts at 11.5 cannot install on 11.4.
+  That module's frozen plan gives its range, else its `info.yml`.
 - `explicit` is `--range`, or a `DRUPILOT_DRUPAL_TARGET` that admits two or
   more majors (ADR 0021).
 
