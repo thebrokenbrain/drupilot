@@ -45,8 +45,10 @@ module with `^11.4 || ^12` serves the site before and after its update.
 - its own test-bed, `<name>-d12` next to a loose checkout. A site on Drupal 11 is never used in place: drupilot
   never upgrades a site's core, so set `DRUPILOT_WORKSPACE_DIR` to a new directory for a module that lives in one;
 - a DDEV `drupal12` project on PHP 8.5;
-- **no drush**: no stable drush release installs on Drupal 12 yet. drupilot installs no site on the bed (the kernel
-  and functional tests install their own), and Upgrade Status, which analyses through drush, is skipped;
+- **no drush**: Drush 15 supports Drupal 12, but still needs a dev version of another package
+  (`composer require drush/drush:^15 chi-teck/drupal-code-generator:^4.2@dev` on a site), and drupilot pins none.
+  drupilot installs no site on the bed (the kernel and functional tests install their own), and Upgrade Status, which
+  analyses through drush, is skipped;
 - `drupal/core` **from source**. Drupal 12's packaged core leaves out its tests, and PHPStan and PHPUnit need them;
 - the cell's pinned toolchain, with coder 9 (PHPCS 4) and PHPUnit 12 from `drupal/core-dev`.
 

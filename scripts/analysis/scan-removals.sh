@@ -408,7 +408,7 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
              elif .action == "composer-required" then "warning"
              elif .action == "rewrite" or .action == "verify" or .action == "test-update" then "warning" else "error" end;
     # A core library a contrib project carries on: the steps of its change record.
-    def libsteps: "use \(.replacement_library) instead, declare the dependency \(.replacement_project):\(.replacement_project) in the info.yml";
+    def libsteps: "use \(.replacement_library) instead, declare the dependency \(.replacement_project):\(.replacement_project) in the info.yml (a site that already runs this extension also installs the \(.replacement_project) module)";
     def msg:
       (if .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what
       | if .action == "note" then

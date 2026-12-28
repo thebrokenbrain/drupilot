@@ -211,7 +211,7 @@ assert_eq "a removed library with a contrib project: verify offline; without one
 printf '{"require": {"drupal/js_cookie": "^2"}}\n' > "$J/composer.json"; js
 assert_eq "  composer.json requires it: a warning with the steps left" \
   "$(jq -c '.findings[] | select(.name == "core/js-cookie") | [.action, .severity, .replacement_library]' "$T_OUT")" '["composer-required","warning","js_cookie/js-cookie"]'
-assert_match "  the steps" "$(jq -r '.findings[0].message' "$T_OUT")" 'use js_cookie/js-cookie instead, declare the dependency js_cookie:js_cookie in the info\.yml$'
+assert_match "  the steps" "$(jq -r '.findings[0].message' "$T_OUT")" 'use js_cookie/js-cookie instead, declare the dependency js_cookie:js_cookie in the info\.yml \(a site that already runs this extension also installs the js_cookie module\)$'
 sed_inplace "$J/j.libraries.yml" 's#core/js-cookie#js_cookie/js-cookie#'; js
 assert_eq "  the library replaced: nothing left of it" "$(jq -c '[.findings[].name]' "$T_OUT")" '["core/internal.backbone"]'
 

@@ -34,7 +34,11 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   no replacement and blocked the port, although its change record names one:
   the finding now gives its steps (use `js_cookie/js-cookie`, depend on
   `js_cookie:js_cookie`, require `drupal/js_cookie`) and is a warning when a
-  release of the project covers the range.
+  release of the project covers the range. Checked in a browser on a Drupal
+  12.0.1 site: the theme's menu, broken without the library, opens and
+  remembers its state again.
+- The Drupal 12 guide and the toolchain data said no Drush installs on Drupal
+  12: Drush 15 does, with a dev version of `chi-teck/drupal-code-generator`.
 - drupilot credited drupal-rector's `ProtectedStaticModulesPropertyRector`
   with a change in every test class: the rule returns the `$modules` property
   even when it is already protected, and Rector counts that as applied. It is

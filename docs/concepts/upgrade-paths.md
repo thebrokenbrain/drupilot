@@ -175,7 +175,7 @@ What happens to each:
 | The same, with no release that covers the range | `blocked`: a blocking dependency, never rewritten (H8) | no, a blocking dependency |
 | The same, with the release feed not read (offline) | `verify`: check by hand | no |
 | A removed module the site's `composer.json` already requires from contrib | `composer-required`: depend on `contact:contact` (a warning while the `info.yml` names it as core's, an info note for its use in code) | no |
-| A removed core library a contrib project carries on (`core/js-cookie`) | as a removed module: use `js_cookie/js-cookie`, depend on `js_cookie:js_cookie` and require `drupal/js_cookie` | no |
+| A removed core library a contrib project carries on (`core/js-cookie`) | as a removed module: use `js_cookie/js-cookie`, depend on `js_cookie:js_cookie` and require `drupal/js_cookie`; a site that already runs the extension installs that module too | no |
 | A removed base theme | `decision`: pick a new base theme, or require the contrib theme (then `composer-required`, an info note) | yes, until the contrib theme is required |
 | A removed theme a test runs on | `test-update`: the test names a theme core still ships, `stark` unless it needs the markup of a theme (a test adaptation, a warning) | no |
 | A removed module with no replacement, `migrate_drupal`, a removed library | `hard-break`: the code must change | yes |
