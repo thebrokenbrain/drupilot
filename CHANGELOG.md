@@ -13,6 +13,25 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+
+- Version data: Drupal 12.0.1, 11.5.1, 11.4.15 and 10.6.24 (SA-CORE-2026-020),
+  and drupal.org's table of 2026-12-17, which says Drupal 11.4 and 11.5 do not
+  support PHP 8.6.
+
+### Fixed
+
+- **The toolchain could not be installed on a new test-bed.** Composer 2.9 and
+  later refuses a version with a security advisory, and every supported Drupal
+  11 and 12 release pins `masterminds/html5` 2.12, which has several: the
+  first `composer require` after creating the project failed. On the test-beds
+  drupilot builds, throwaway and never served, it now turns that check off
+  (`audit.block-insecure`), with a warning. On your own site the check stays
+  on, and `install-toolchain.sh` says what was refused and what to do.
+- The site-update guide's prompts say which copy of drupilot to run when
+  several versions are on disk, and the guide explains how to update a site
+  while the core release pins a package with an advisory.
+
 ## [1.6.0] - 2026-12-28
 
 ### Added

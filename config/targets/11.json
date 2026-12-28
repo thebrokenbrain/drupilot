@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-28",
   "major": 11,
   "status": "supported",
   "status_src": {
@@ -145,7 +145,7 @@
       "checked_at": "2026-12-12"
     },
     "11.4": {
-      "latest": "11.4.14",
+      "latest": "11.4.15",
       "released": "2026-07-01",
       "php_min": "8.3",
       "php_recommended": "8.4",
@@ -156,7 +156,8 @@
       ],
       "php_unsupported": [
         "8.1",
-        "8.2"
+        "8.2",
+        "8.6"
       ],
       "symfony_major": 7,
       "twig_major": 3,
@@ -169,13 +170,13 @@
         "symfony/polyfill-php85",
         "symfony/polyfill-php86"
       ],
-      "src": "https://git.drupalcode.org/project/drupal/-/raw/11.4.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
+      "src": "https://git.drupalcode.org/project/drupal/-/raw/11.4.15/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
       "php_src": "https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)",
       "verified": true,
-      "checked_at": "2026-12-12"
+      "checked_at": "2026-12-28"
     },
     "11.5": {
-      "latest": "11.5.0",
+      "latest": "11.5.1",
       "released": "2026-12-10",
       "php_min": "8.3",
       "php_recommended": "8.4",
@@ -186,7 +187,8 @@
       ],
       "php_unsupported": [
         "8.1",
-        "8.2"
+        "8.2",
+        "8.6"
       ],
       "symfony_major": 7,
       "twig_major": 3,
@@ -199,10 +201,10 @@
         "symfony/polyfill-php85",
         "symfony/polyfill-php86"
       ],
-      "src": "https://git.drupalcode.org/project/drupal/-/raw/11.5.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
+      "src": "https://git.drupalcode.org/project/drupal/-/raw/11.5.1/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
       "php_src": "https://git.drupalcode.org/project/drupal/-/raw/11.5.0/.gitlab-ci/php.yml (the PHP versions core tests 11.5.0 on) and core/composer.json (php >=8.3.0); the PHP requirements page (nid 2891690, changed 2026-08-04) has no 11.5 column yet",
       "verified": true,
-      "checked_at": "2026-12-12",
+      "checked_at": "2026-12-28",
       "toolchain_cell": "11.5"
     }
   },
@@ -435,7 +437,7 @@
     {
       "id": "php-requirements",
       "url": "https://www.drupal.org/api-d7/node.json?nid=2891690",
-      "changed": "2026-08-04",
+      "changed": "2026-12-17",
       "fields": [
         "minors.*.php_supported",
         "minors.*.php_unsupported"

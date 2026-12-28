@@ -1161,6 +1161,30 @@ toolchain_package_names() {
   return 0
 }
 
+# testbed_allow_advisories ROOT [new] -> on a test-bed drupilot built (or, with
+# `new`, one it is building), let Composer resolve versions that have a
+# security advisory (config audit.block-insecure false, once, with a warning).
+# Composer 2.9 and later refuses them, and one advisory on a package that
+# drupal/core-recommended pins exactly then stops every later
+# `composer require`, drupilot's own toolchain included. A test-bed is
+# throwaway and never served; on any other root this changes nothing.
+testbed_allow_advisories() {
+  local root="${1:-}"
+  [[ -n "$root" && -f "$root/composer.json" ]] && have_cmd jq || return 0
+  [[ "${2:-}" == "new" || "$(testbed_kind "$root")" != "none" ]] || return 0
+  [[ "$(jq -c '.config.audit["block-insecure"]' "$root/composer.json" 2> /dev/null || true)" != "false" ]] || return 0
+  if ( cd "$root" && ddev composer config --no-plugins audit.block-insecure false > /dev/null 2>&1 < /dev/null ); then
+    log_warn "Test-bed only: Composer may install versions with a security advisory here (config audit.block-insecure false), so an advisory on a package core pins does not stop the port. Never serve this test-bed."
+  fi
+  return 0
+}
+
+# composer_advisory_block LOG -> 0 when a Composer log shows that a version was
+# refused for its security advisories.
+composer_advisory_block() {
+  grep_q -E 'not loaded, because they are affected by security advisor' "${1:-/dev/null}"
+}
+
 # composer_allow_plugin ROOT PLUGIN -> let Composer run PLUGIN in ROOT's project
 # (`ddev composer config allow-plugins.PLUGIN true`), unless the project already
 # allows every plugin ("allow-plugins": true): adding one key there would turn

@@ -368,9 +368,9 @@ test_detect_php() {
   expect "8.5 for Drupal 11: still flagged unconfirmed (no Rector php85 set)" "$(jqo dp85 '[.supported, .unconfirmed]')" '[false,true]'
   # Which core minor runs which PHP (drupal.org PHP requirements).
   expect "php_supported_for" "$("$SH" -c '. "$1"
-    for p in 11.2:8.5 11.3:8.5 11.4.8:8.5 10.3:8.5 11.5:8.5 12.0:8.4 11.1:8.3 10.6:8.1 11.4:8.6; do
+    for p in 11.2:8.5 11.3:8.5 11.4.8:8.5 10.3:8.5 11.5:8.5 12.0:8.4 11.1:8.3 10.6:8.1 11.4:8.6 12.0:8.6; do
       printf "%s=%s " "$p" "$(php_supported_for "${p%%:*}" "${p#*:}")"; done' _ "$REPO/scripts/lib/common.sh" < /dev/null)" \
-    "11.2:8.5=no 11.3:8.5=yes 11.4.8:8.5=yes 10.3:8.5=no 11.5:8.5=yes 12.0:8.4=no 11.1:8.3=yes 10.6:8.1=yes 11.4:8.6=unknown "
+    "11.2:8.5=no 11.3:8.5=yes 11.4.8:8.5=yes 10.3:8.5=no 11.5:8.5=yes 12.0:8.4=no 11.1:8.3=yes 10.6:8.1=yes 11.4:8.6=no 12.0:8.6=unknown "
   finish
 }
 

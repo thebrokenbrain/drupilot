@@ -7,7 +7,7 @@ The version data drupilot reads: one `config/targets/<major>.json` per Drupal ma
 ## Drupal 10
 
 - **Status:** eol (checked 2026-12-12 in <https://www.drupal.org/api-d7/node.json?nid=3645723>: The drupal 11.5.0 release notes: security support for 10.6.x ends with the 11.5.0 and 12.0.0 releases (2026-12-10 and 2026-12-11). Drupal 10 stays a target: a Drupal 9 module can be ported to it.)
-- **As of:** 2026-12-12
+- **As of:** 2026-12-28
 - **Released:** 2022-12-15 (https://www.drupal.org/api-d7/node.json?nid=3327456 (drupal 10.0.0))
 - **End of life:** 2026-12-11 (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
 - **Updates from:** 9.4.4 (https://www.drupal.org/api-d7/node.json?nid=3327456 (drupal 10.0.0 release notes: sites must update to at least Drupal 9.4.4))
@@ -27,7 +27,7 @@ The version data drupilot reads: one `config/targets/<major>.json` per Drupal ma
 | 10.3 | 10.3.14 | 2024-06-20 | 8.1 | 8.3 |  |  | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.11.0 | yes |
 | 10.4 | 10.4.10 | 2024-12-17 | 8.1 | 8.3 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.12.4 | yes |
 | 10.5 | 10.5.12 | 2025-06-19 | 8.1 | 8.3 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.13 | ^8.3.10 | ^1.12.4 | yes |
-| 10.6 | 10.6.23 | 2025-12-17 | 8.1 | 8.4 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.34 | ^8.3.10 | ^1.12.4 | yes |
+| 10.6 | 10.6.24 | 2025-12-17 | 8.1 | 8.4 | 8.1, 8.2, 8.3, 8.4 | 8.5, 8.6 | 6 | 3 | ^9.6.34 | ^8.3.10 | ^1.12.4 | yes |
 
 Sources:
 
@@ -37,7 +37,7 @@ Sources:
 - 10.3 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.3.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json
 - 10.4 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.4.10/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 - 10.5 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/10.5.12/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 10.6 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/10.6.23/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 10.6 (checked 2026-12-28): https://git.drupalcode.org/project/drupal/-/raw/10.6.24/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 
 ### Removed core extensions
 
@@ -101,7 +101,7 @@ Sources:
 ## Drupal 11
 
 - **Status:** supported (checked 2026-12-12 in <https://updates.drupal.org/release-history/drupal/current>: supported_branches lists 11.4. and 11.5.)
-- **As of:** 2026-12-12
+- **As of:** 2026-12-28
 - **Released:** 2024-08-02 (https://www.drupal.org/api-d7/node.json?nid=3465378 (drupal 11.0.0))
 - **End of life:** December 2028 (https://www.drupal.org/api-d7/node.json?nid=3645723 (drupal 11.5.0 release notes) ; https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
 - **Updates from:** 10.3 (https://www.drupal.org/api-d7/node.json?nid=3465378 (drupal 11.0.0 release notes: sites must update to Drupal 10.3 before updating to Drupal 11))
@@ -119,8 +119,8 @@ Sources:
 | 11.1 | 11.1.10 | 2024-12-13 | 8.3 | 8.3 | 8.3, 8.4 | 8.1, 8.2, 8.5, 8.6 | 7 | 3 | ^10.5.19 | ^8.3.10 | ^1.12.4 | yes |
 | 11.2 | 11.2.14 | 2025-06-19 | 8.3 | 8.3 | 8.3, 8.4 | 8.1, 8.2, 8.5, 8.6 | 7 | 3 | ^10.5.19 \|\| ^11.5.3 | ^8.3.30 | ^1.12.27 \|\| ^2.1.17 | yes |
 | 11.3 | 11.3.23 | 2025-12-17 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2, 8.6 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.1.26 | yes |
-| 11.4 | 11.4.14 | 2026-07-01 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.2.0 | yes |
-| 11.5 | 11.5.0 | 2026-12-10 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2 | 7 | 3 | ^11.5.50 | ^9.0 | ^1.12.27 \|\| ^2.3.6 | yes |
+| 11.4 | 11.4.15 | 2026-07-01 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2, 8.6 | 7 | 3 | ^11.5.50 | ^8.3.30 | ^1.12.27 \|\| ^2.2.0 | yes |
+| 11.5 | 11.5.1 | 2026-12-10 | 8.3 | 8.4 | 8.3, 8.4, 8.5 | 8.1, 8.2, 8.6 | 7 | 3 | ^11.5.50 | ^9.0 | ^1.12.27 \|\| ^2.3.6 | yes |
 
 Sources:
 
@@ -128,8 +128,8 @@ Sources:
 - 11.1 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/11.1.10/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 - 11.2 (checked 2026-10-04): https://git.drupalcode.org/project/drupal/-/raw/11.2.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 - 11.3 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.3.23/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 11.4 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.4.14/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
-- 11.5 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/11.5.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://git.drupalcode.org/project/drupal/-/raw/11.5.0/.gitlab-ci/php.yml (the PHP versions core tests 11.5.0 on) and core/composer.json (php &gt;=8.3.0); the PHP requirements page (nid 2891690, changed 2026-08-04) has no 11.5 column yet
+- 11.4 (checked 2026-12-28): https://git.drupalcode.org/project/drupal/-/raw/11.4.15/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 11.5 (checked 2026-12-28): https://git.drupalcode.org/project/drupal/-/raw/11.5.1/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://git.drupalcode.org/project/drupal/-/raw/11.5.0/.gitlab-ci/php.yml (the PHP versions core tests 11.5.0 on) and core/composer.json (php &gt;=8.3.0); the PHP requirements page (nid 2891690, changed 2026-08-04) has no 11.5 column yet
 
 ### Removed core extensions
 
@@ -179,7 +179,7 @@ Never a hard gate.
 ## Drupal 12
 
 - **Status:** supported (checked 2026-12-12 in <https://updates.drupal.org/release-history/drupal/current>: 12.0.0 (2026-12-11) is stable; supported_branches lists 12.0.)
-- **As of:** 2026-12-12
+- **As of:** 2026-12-28
 - **Released:** 2026-12-11 (https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes))
 - **End of life:** early December 2030 (https://www.drupal.org/about/core/policies/core-release-cycles/schedule (read 2026-12-12))
 - **Updates from:** 11.5 (https://www.drupal.org/api-d7/node.json?nid=3645774 (drupal 12.0.0 release notes): sites must update to Drupal 11.5 or higher before upgrading to Drupal 12; the minimum is no longer 11.3, because the extensions moved to contrib require 11.5)
@@ -193,11 +193,11 @@ Never a hard gate.
 
 | Minor | Latest | Released | PHP min | Recommended | PHP supported | PHP not supported | Symfony | Twig | PHPUnit | Coder | PHPStan | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 12.0 | 12.0.0 | 2026-12-11 | 8.5 | 8.5 | 8.5 | 8.1, 8.2, 8.3, 8.4 | 8 | 3 | ^12.5.22 | ^9.0 | ^2.3.7 | yes |
+| 12.0 | 12.0.1 | 2026-12-11 | 8.5 | 8.5 | 8.5 | 8.1, 8.2, 8.3, 8.4 | 8 | 3 | ^12.5.22 | ^9.0 | ^2.3.7 | yes |
 
 Sources:
 
-- 12.0 (checked 2026-12-12): https://git.drupalcode.org/project/drupal/-/raw/12.0.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
+- 12.0 (checked 2026-12-28): https://git.drupalcode.org/project/drupal/-/raw/12.0.1/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json; PHP support: https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)
 
 ### Removed core extensions
 
@@ -225,7 +225,7 @@ Sources:
 | `navigation_top_bar` | module | 12.0 |  |  | hard-break | yes |
 | `search_user` | module | 12.0 |  | search | dependency | yes |
 | `sdc` | module | 12.0 |  |  | hard-break | yes |
-| `layout_builder_expose_all_field_blocks` | module | 12.0 | 10.3.0 |  | hard-break | yes |
+| `layout_builder_expose_all_field_blocks` | module (obsolete) | 12.0 | 10.3.0 |  | hard-break | yes |
 
 Sources:
 

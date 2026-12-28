@@ -676,6 +676,13 @@ fi
 # Step 5 — ensure Drush ^13 (required by Drupal 11; none where the cell pins
 # it to null)
 # ---------------------------------------------------------------------------
+# A test-bed (this run's, or an earlier one's) resolves packages with a security
+# advisory; an existing project of yours keeps Composer's check.
+if [[ "$CORE_SOURCE" == "create" || "$CORE_SOURCE" == "cache" ]] && [[ "$DOCROOT_PRISTINE" == "true" ]]; then
+  testbed_allow_advisories "$PROJECT_DIR" new
+else
+  testbed_allow_advisories "$PROJECT_DIR"
+fi
 HAS_DRUSH=0
 if [[ -f "$PROJECT_DIR/composer.json" ]] && have_cmd jq; then
   if jq -e '(.require // {}) | has("drush/drush") or has("drush/drush:^13")' "$PROJECT_DIR/composer.json" >/dev/null 2>&1; then
