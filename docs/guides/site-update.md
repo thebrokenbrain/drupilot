@@ -46,6 +46,7 @@
 ```text
 Update this Drupal 11.4 site to the latest 11.5.x: core, contrib, and the custom modules and themes. Work only in this
 local DDEV copy. Do not push.
+Run drupilot's scripts from the directory of its enabled version (`claude plugin list`), not from an older copy on disk.
 
 Update core and contrib yourself with Composer and Drush, and port every custom module and theme with the drupilot
 plugin. Do not port custom code by hand: if drupilot fails or stops on one, stop and tell me.
@@ -79,12 +80,17 @@ The order is the same. What changes on the way:
 - **PHP 8.5** for the DDEV project, and a Drush that installs on Drupal 12 (core ships `vendor/bin/dr`; see
   [Drupal 12](drupal-12.md)).
 - **A cache rebuild before `updatedb`.** Until then the extension list cached on Drupal 11 is the one in use.
+- **Security advisories.** Composer 2.9 and later refuses a version that has one. When `drupal/core-recommended` pins
+  such a version (in December 2026 every supported Drupal 11 and 12 release pinned `masterminds/html5` 2.12), require
+  `drupal/core` instead: Composer then takes the fixed release. drupilot turns that check off only on the test-beds it
+  builds, never on your site.
 - **Contrib modules with no Drupal 12 release.** Choose the safest way out (a dev release you check, an issue's patch,
   or the lenient plugin on a copy) and keep your own patches.
 
 ```text
 Update this Drupal 11 site to Drupal 12: core, contrib, and the custom modules and themes. Work only in this local
 DDEV copy. Do not push or touch production.
+Run drupilot's scripts from the directory of its enabled version (`claude plugin list`), not from an older copy on disk.
 
 Update core and contrib yourself with Composer and Drush, and port every custom module and theme with the drupilot
 plugin (/drupilot:drupilot-layers web/modules/custom run, sharing this site, then each theme, base themes first). Do not

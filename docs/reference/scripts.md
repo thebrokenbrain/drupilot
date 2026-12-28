@@ -3905,6 +3905,11 @@ Where each version comes from (--source, default DRUPILOT_TOOLCHAIN_SOURCE=auto)
              lock); the lock is then refreshed from what got installed and
              records the cell.
   range      The .packages ranges only (fresh resolve).
+Security advisories: Composer 2.9 and later refuses a version that has one, and
+one on a package drupal/core-recommended pins stops every require. On a
+test-bed drupilot built that check is turned off (testbed_allow_advisories);
+on your own site it stays on, and the failure says what to do.
+
 If Composer cannot resolve the pinned set against this project (e.g. a newer
 core needs a newer PHPStan), it retries once with the ranges and says so.
 drupal/coder's range is DRUPILOT_CODER_CONSTRAINT when set, else the

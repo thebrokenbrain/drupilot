@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-28",
   "major": 12,
   "status": "supported",
   "status_src": {
@@ -40,7 +40,7 @@
   },
   "minors": {
     "12.0": {
-      "latest": "12.0.0",
+      "latest": "12.0.1",
       "released": "2026-12-11",
       "php_min": "8.5",
       "php_recommended": "8.5",
@@ -62,10 +62,10 @@
       "polyfills": [
         "symfony/polyfill-php86"
       ],
-      "src": "https://git.drupalcode.org/project/drupal/-/raw/12.0.0/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
+      "src": "https://git.drupalcode.org/project/drupal/-/raw/12.0.1/{core/composer.json,composer/Metapackage/DevDependencies/composer.json,core/lib/Drupal.php} ; https://repo.packagist.org/p2/drupal/core.json",
       "php_src": "https://www.drupal.org/api-d7/node.json?nid=2891690 (PHP requirements, changed 2026-08-04)",
       "verified": true,
-      "checked_at": "2026-12-12"
+      "checked_at": "2026-12-28"
     }
   },
   "removed_extensions": [
@@ -367,6 +367,7 @@
       "deprecated_in": "10.3.0",
       "replacement_project": null,
       "replacement_available": null,
+      "state_at_removal": "obsolete",
       "rewrite": "hard-break",
       "info_path": "core/modules/layout_builder/modules/layout_builder_expose_all_field_blocks/layout_builder_expose_all_field_blocks.info.yml",
       "src": "https://www.drupal.org/api-d7/node.json?nid=3223395 (Deprecated and obsolete extensions) ; core tree: lifecycle: deprecated at 11.5.0, obsolete at 12.0.0",
@@ -420,7 +421,7 @@
     {
       "id": "php-requirements",
       "url": "https://www.drupal.org/api-d7/node.json?nid=2891690",
-      "changed": "2026-08-04",
+      "changed": "2026-12-17",
       "fields": [
         "minors.*.php_supported",
         "minors.*.php_unsupported"

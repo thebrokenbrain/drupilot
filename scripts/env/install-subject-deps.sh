@@ -145,6 +145,7 @@ if [[ -z "$STATUS" ]]; then
   ddev_running "$ROOT" || die "The DDEV project of $ROOT is not running (ddev start)." 2
   # The runtime requirements, then the test ones with --dev: each set at once,
   # else one by one, to name the blocker(s) and still install the rest.
+  testbed_allow_advisories "$ROOT"
   for want in 0 1; do
     SPECS=()
     while IFS=$'\t' read -r name con dev; do

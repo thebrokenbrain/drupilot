@@ -49,6 +49,11 @@
 #              lock); the lock is then refreshed from what got installed and
 #              records the cell.
 #   range      The .packages ranges only (fresh resolve).
+# Security advisories: Composer 2.9 and later refuses a version that has one, and
+# one on a package drupal/core-recommended pins stops every require. On a
+# test-bed drupilot built that check is turned off (testbed_allow_advisories);
+# on your own site it stays on, and the failure says what to do.
+#
 # If Composer cannot resolve the pinned set against this project (e.g. a newer
 # core needs a newer PHPStan), it retries once with the ranges and says so.
 # drupal/coder's range is DRUPILOT_CODER_CONSTRAINT when set, else the
@@ -425,9 +430,14 @@ else
     composer_allow_plugin "$ROOT" "$plugin" \
       || log_warn "Could not allow the Composer plugin $plugin."
   done
+  testbed_allow_advisories "$ROOT"
+  CLOG="$(mktemp "${TMPDIR:-/tmp}/drupilot-composer.XXXXXX")"
+  trap 'rm -f "$CLOG" 2> /dev/null || true' EXIT
+  # require_specs -> Composer's output on STDERR and, for the diagnosis, in CLOG.
+  require_specs() { ddev composer require --dev -W --no-interaction "${SPECS[@]}" 2>&1 < /dev/null | tee "$CLOG" >&2; }
   log_step "ddev composer require --dev -W --no-interaction ${SPECS[*]}"
   COMPOSER_RAN=true
-  if ddev composer require --dev -W --no-interaction "${SPECS[@]}" >&2; then
+  if require_specs; then
     STATUS="installed"
   elif [[ "$EFFECTIVE_SOURCE" != "range" ]]; then
     log_warn "The pinned toolchain ($EFFECTIVE_SOURCE) does not resolve against this project; retrying with the .packages ranges."
@@ -435,7 +445,7 @@ else
     build_specs range
     EFFECTIVE_SOURCE="range"
     show_specs
-    if ddev composer require --dev -W --no-interaction "${SPECS[@]}" >&2; then
+    if require_specs; then
       STATUS="installed"
     else
       STATUS="composer-failed"
@@ -445,6 +455,9 @@ else
   fi
   if [[ "$STATUS" == "composer-failed" ]]; then
     log_err "Composer could not install the toolchain (see its output above)."
+    if composer_advisory_block "$CLOG"; then
+      log_err "It refused a version with a security advisory, and on your own site drupilot leaves that check on. Update the affected packages first ('ddev composer audit' lists them). When drupal/core-recommended pins the affected version and no newer core is out, require drupal/core instead of it: Composer can then take the fixed release."
+    fi
     emit_json; exit 1
   fi
   log_ok "Toolchain installed."
