@@ -44,6 +44,7 @@ record forks the working session decided on its own, choosing the option that ke
 | [0034](0034-drupal-12-and-10-targets.md) | Drupal 10, 11 and 12 are targets, from any older major |
 | [0035](0035-port-cost-estimate.md) | What a port cost, estimated from Claude Code's own transcripts |
 | [0036](0036-one-frozen-plan-per-module.md) | One frozen upgrade plan per module of a Drupal root |
+| [0037](0037-what-2.0-would-break.md) | What 2.0 would break (proposed) |
 
 A new ADR takes the next free number, gets a line here and a nav line in
 `mkdocs.yml` in the same change (the `docs` gate rejects an orphan page).

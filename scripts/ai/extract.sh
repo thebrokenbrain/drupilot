@@ -28,10 +28,24 @@
 # context of class X)") is anchored in the trait's file.
 #
 # Usage:
-#   extract.sh --subject DIR [--stage S] [--json] [-h|--help]
+#   extract.sh --subject DIR [--stage S] [--fresh] [--json] [-h|--help]
 #     --subject DIR  the module/theme (inside its Drupal root or test-bed)
 #     --stage S      the stage id of config/pipeline.json (default assess)
+#     --fresh        run every tool, even when another stage's reports were
+#                    made from the same inputs
 #     --json         print the index on STDOUT
+#
+# Reuse: the index keeps inputs_key, the hash of what the reports depend on
+# (the subject's digest, drupilot's version, the root's composer.json and
+# composer.lock, .drupilot.json, DDEV configuration and lock outside its times,
+# the root's and the subject's tool configs, the DRUPILOT_* settings and the
+# runner). When another stage's index has the key this stage starts
+# from, its reports are copied under this stage's name instead of running
+# the tools again (reused_from names it): the php and validate stages of a
+# port that changed nothing in between gave byte-identical reports (1.6). In
+# deterministic mode only (DRUPILOT_DETERMINISTIC); never when a report was no
+# verdict (a crash, no Docker, an unread release feed), nor when another
+# extension of the root changed since.
 #
 # Gate: the tools' own (the `analyze` profile). Exit codes: 0 every report
 # written · 1 usage error · 2 no Drupal root or jq missing · 3 Rector or
@@ -42,7 +56,7 @@ set -euo pipefail
 # shellcheck source=../lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-SUBJECT=""; STAGE="assess"; AS_JSON=0
+SUBJECT=""; STAGE="assess"; AS_JSON=0; FRESH=0
 usage() { print_usage "${BASH_SOURCE[0]}"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -51,6 +65,7 @@ while [[ $# -gt 0 ]]; do
     --stage) STAGE="${2:-}"; shift 2 || die "--stage needs a value" 1;;
     --stage=*) STAGE="${1#*=}"; shift;;
     --json) AS_JSON=1; shift;;
+    --fresh) FRESH=1; shift;;
     -h|--help) usage; exit 0;;
     *) die "Unknown argument: $1 (see --help)" 1;;
   esac
@@ -98,6 +113,73 @@ extract() {
   printf '%s\t%s\t%s\n' "$tool" "$(basename "$out")" "$rc" >> "$TOOLS_TSV"
   return 0
 }
+# inputs_key -> the hash of what the reports depend on (see the header).
+inputs_key() {
+  local f
+  {
+    printf 'subject %s %s\n' "$SUBJECT_REL" "$(subject_digest "$SUBJECT")"
+    printf 'drupilot %s %s\n' "$(plugin_version 2> /dev/null || true)" "$(git -C "$(plugin_root)" rev-parse HEAD 2> /dev/null || true)"
+    jq -S -c 'del(.updated, .created, .meta)' "$(lock_path "$ROOT")" 2> /dev/null || true
+    # The project's own settings, its PHP and add-ons, and what is installed.
+    for f in "$ROOT/.drupilot.json" "$ROOT/composer.json" "$ROOT/composer.lock" "$ROOT"/.ddev/config*.yaml "$(config_get DRUPILOT_PHPCS_RULESET "")"; do
+      [[ -n "$f" && -f "$f" ]] && printf 'file %s %s\n' "${f#"$ROOT"/}" "$(file_hash "$f")"
+    done
+    for f in rector.php rector-compat.php phpstan.neon phpstan.neon.dist phpstan-baseline.neon phpcs.xml phpcs.xml.dist .phpcs.xml; do
+      [[ -f "$ROOT/$f" ]] && printf 'root %s %s\n' "$f" "$(file_hash "$ROOT/$f")"
+      [[ -f "$SUBJECT/$f" ]] && printf 'subject %s %s\n' "$f" "$(file_hash "$SUBJECT/$f")"
+    done
+    env | grep '^DRUPILOT_' | LC_ALL=C sort || true
+    printf 'runner %s\n' "$(drupal_runner "$ROOT" 2> /dev/null || true)"
+  } | sha256_hex
+  return 0
+}
+# settled PREFIX -> 0 when every report of that extraction is a real verdict: a
+# crash, a run without Docker or an unread release feed may pass on a retry,
+# so none of them is ever copied.
+settled() {
+  jq -e '(has("error") or .status == "error") | not' "$1-rector.json" > /dev/null 2>&1 \
+    && jq -e '(has("error") or .drupilot.status == "crashed") | not' "$1-phpstan.json" > /dev/null 2>&1 \
+    && jq -e 'all(.tools[]; .exit_code != 3 or (.tool != "rector" and .tool != "phpstan"))' "$1-index.json" > /dev/null 2>&1 \
+    && jq -e '.status == "ok" or .status == "pass" or .status == "fail"' "$1-php-lint.json" > /dev/null 2>&1 \
+    && jq -e '.status == "ok"' "$1-phpcompat.json" > /dev/null 2>&1 \
+    && jq -e 'has("error") or any(.findings[]?; .action == "verify") | not' "$1-removals.json" > /dev/null 2>&1 \
+    && jq -e 'type == "array"' "$1-anchors.json" > /dev/null 2>&1
+}
+# neighbours_newer INDEX -> 0 when another extension of the root changed after
+# that extraction (PHPStan reads the classes of the ones the subject uses). A
+# deleted file shows in its directory's time.
+neighbours_newer() {
+  local d hit=""
+  for d in "$ROOT"/web "$ROOT"/docroot "$ROOT"; do
+    [[ -d "$d/modules" || -d "$d/themes" ]] || continue
+    hit="$(find "$d/modules" "$d/themes" "$d/profiles" \( -name node_modules -o -name vendor -o -name .git -o -path "$SUBJECT" \) -prune \
+      -o \( -type f -o -type d \) -newer "$1" ! -name '*.patch' -print 2> /dev/null | sed -n '1p' || true)"
+    break
+  done
+  [[ -n "$hit" ]]
+}
+IKEY_PRE="$(inputs_key)"; SRC=""
+# Not deterministic (DRUPILOT_DETERMINISTIC=false): drupal.org's answers are
+# not frozen in the lock, so the tools always run.
+deterministic_mode || FRESH=1
+if [[ "$FRESH" != "1" ]]; then
+  for _ix in "$RAW"/[0-9][0-9]-*-index.json; do
+    [[ -f "$_ix" ]] || continue
+    case "$_ix" in */[0-9][0-9]-"$STAGE"-index.json) continue;; esac
+    [[ "$(jq -r '.inputs_key // empty' "$_ix" 2> /dev/null)" == "$IKEY_PRE" ]] || continue
+    _p="${_ix%-index.json}"; _ok=1
+    for _t in $(jq -r '.tools[].tool' "$_ix" 2> /dev/null); do [[ -f "$_p-$_t.json" ]] || _ok=0; done
+    [[ "$_ok" == "1" ]] && settled "$_p" || _ok=0
+    if [[ "$_ok" == "1" ]] && neighbours_newer "$_ix"; then _ok=0; fi
+    if [[ "$_ok" == "1" ]]; then SRC="$_p"; break; fi
+  done
+fi
+if [[ -n "$SRC" ]]; then
+  log_info "extract: the inputs are the ones of $(basename "$SRC"): its reports are reused (--fresh runs the tools again)."
+  for _t in $(jq -r '.tools[].tool' "$SRC-index.json"); do cp "$SRC-$_t.json" "$RAW/$NN-$STAGE-$_t.json"; done
+  cp "$SRC-anchors.json" "$RAW/$NN-$STAGE-anchors.json"
+  jq -r --arg p "$NN-$STAGE" '.tools[] | "\(.tool)\t\($p)-\(.tool).json\t\(.exit_code)"' "$SRC-index.json" > "$TOOLS_TSV"
+else
 extract rector bash "$S/analysis/run-rector.sh" --subject "$SUBJECT_REL" --json
 extract phpstan bash "$S/analysis/run-phpstan.sh" --subject "$SUBJECT_REL" --json
 extract phpcs bash "$S/analysis/run-phpcs.sh" --subject "$SUBJECT_REL" --json
@@ -157,14 +239,20 @@ else
     printf '{"unavailable": true}\n' | canon_json > "$ANCH"
   fi
 fi
+fi
 
 # The index.
 TARGET="$(plan_get_own "$SUBJECT" .target.major)"
 [[ -n "$TARGET" ]] || TARGET="$(plan_get .target.major "$ROOT" 2> /dev/null || true)"
 [[ "$TARGET" =~ ^[0-9]+$ ]] || TARGET="$(DRUPILOT_PROJECT_DIR="$ROOT" resolve_target_major)"
+# The key after the run: a tool may write the lock once (a rule audit, a
+# frozen answer), so a later stage that starts from it finds this one.
+IKEY="$IKEY_PRE"; [[ -n "$SRC" ]] || IKEY="$(inputs_key)"
 jq -R -s --arg st "$STAGE" --arg mn "$MACHINE" --arg sp "$SUBJECT_REL" --argjson t "$TARGET" \
-  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" '
+  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg ik "$IKEY" \
+  --arg from "$([[ -z "$SRC" ]] || basename "$SRC-index.json")" '
   {stage: $st, subject: {machine_name: $mn, path: $sp}, target_major: $t, subject_digest: $sd, digest_algo: $da,
+   inputs_key: $ik, reused_from: (if $from == "" then null else $from end),
    tools: (split("\n") | map(select(length > 0) | split("\t") | {tool: .[0], file: .[1], exit_code: (.[2] | tonumber)}))}' \
   "$TOOLS_TSV" | canon_json > "$RAW/$NN-$STAGE-index.json"
 log_ok "extract: $(grep -c . "$TOOLS_TSV") report(s) and the anchors in $RAW ($NN-$STAGE-*)"

@@ -72,6 +72,12 @@ The [state reference](../reference/state.md) describes each file.
   lock and the sources it started from and the one it left. When the state
   is still the one it left, the stage is up to date and does not run again.
   An interrupted port resumes at the stage that did not finish.
+- **The same analysis is not run twice.** Each stage keeps its tools' reports.
+  When a stage starts from exactly the inputs another one was analysed with
+  (the code, the Composer files, the lock, the DDEV and tool configs, your
+  settings, and the other extensions of the site), it copies those reports instead of
+  running Rector, PHPStan and the rest again. A crash or a check that could
+  not run is never copied, and `extract.sh --fresh` runs everything.
 - **Same-major.** A plan with no hop between majors still runs `upgrade`:
   Rector gets the sets every declared core has the replacements of (see
   [Updating inside one major](upgrade-paths.md#updating-inside-one-major)), the

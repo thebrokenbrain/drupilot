@@ -131,4 +131,5 @@ nav:
           - contributing/adr/0034-drupal-12-and-10-targets.md
           - contributing/adr/0035-port-cost-estimate.md
           - contributing/adr/0036-one-frozen-plan-per-module.md
+          - contributing/adr/0037-what-2.0-would-break.md
   - Changelog: changelog.md
