@@ -3,7 +3,10 @@
 # drupilot — scripts/env/ddev-add-ons.sh
 # Install the DDEV add-ons used by the porting workflow:
 #   --contrib   ddev/ddev-drupal-contrib   (isolated contrib/custom development:
-#               provides `ddev phpunit`, `ddev phpcs`, `ddev phpstan`, etc.)
+#               provides `ddev phpunit`, `ddev phpcs`, `ddev phpstan`, etc., and
+#               the SIMPLETEST_* environment of the tests). With Drupal at the
+#               repo root, its commands for a module at the root (poser,
+#               symlink-project, expand-composer-json) are removed.
 #   --selenium  ddev/ddev-selenium-standalone-chrome  (v2, for
 #               FunctionalJavascript tests — PROMPT 2.5)
 # With no flags, both are installed.
@@ -169,6 +172,24 @@ neutralize_contrib_symlink() {
   fi
 }
 
+# drop_module_root_commands — the add-on's `ddev poser`, `ddev symlink-project`
+# and `ddev expand-composer-json` build a site around a module at the repo
+# root. On a whole site (same test as above) they have nothing to do and one of
+# them could rewrite its Composer files, so they go, while each is still the
+# add-on's own (#ddev-generated); an edited one stays. The rest of the add-on
+# is needed: its config sets SIMPLETEST_DB and SIMPLETEST_BASE_URL.
+drop_module_root_commands() {
+  local c f gone=""
+  if ls "$PROJECT_DIR"/*.info.yml >/dev/null 2>&1; then return 0; fi
+  for c in poser symlink-project expand-composer-json; do
+    f="$PROJECT_DIR/.ddev/commands/web/$c"
+    [[ -f "$f" ]] && grep_q -F '#ddev-generated' "$f" || continue
+    rm -f "$f" && gone="$gone${gone:+, }$c"
+  done
+  [[ -z "$gone" ]] || log_info "Removed the add-on's commands for a module at the repo root: $gone."
+  return 0
+}
+
 CHANGED=0
 
 # ---------------------------------------------------------------------------
@@ -216,6 +237,7 @@ fi
 # ---------------------------------------------------------------------------
 if [[ "$WANT_CONTRIB" == "1" ]]; then
   neutralize_contrib_symlink
+  drop_module_root_commands
 fi
 
 # ---------------------------------------------------------------------------

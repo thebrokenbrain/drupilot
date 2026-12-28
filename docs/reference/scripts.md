@@ -258,10 +258,24 @@ replaced; other stages' are kept. A PHPStan error in a trait ("<file> (in
 context of class X)") is anchored in the trait's file.
 
 Usage:
-  extract.sh --subject DIR [--stage S] [--json] [-h|--help]
+  extract.sh --subject DIR [--stage S] [--fresh] [--json] [-h|--help]
     --subject DIR  the module/theme (inside its Drupal root or test-bed)
     --stage S      the stage id of config/pipeline.json (default assess)
+    --fresh        run every tool, even when another stage's reports were
+                   made from the same inputs
     --json         print the index on STDOUT
+
+Reuse: the index keeps inputs_key, the hash of what the reports depend on
+(the subject's digest, drupilot's version, the root's composer.json and
+composer.lock, .drupilot.json, DDEV configuration and lock outside its times,
+the root's and the subject's tool configs, the DRUPILOT_* settings and the
+runner). When another stage's index has the key this stage starts
+from, its reports are copied under this stage's name instead of running
+the tools again (reused_from names it): the php and validate stages of a
+port that changed nothing in between gave byte-identical reports (1.6). In
+deterministic mode only (DRUPILOT_DETERMINISTIC); never when a report was no
+verdict (a crash, no Docker, an unread release feed), nor when another
+extension of the root changed since.
 
 Gate: the tools' own (the `analyze` profile). Exit codes: 0 every report
 written · 1 usage error · 2 no Drupal root or jq missing · 3 Rector or
@@ -3556,7 +3570,10 @@ action failed (the other roots are still processed).
 drupilot — scripts/env/ddev-add-ons.sh
 Install the DDEV add-ons used by the porting workflow:
   --contrib   ddev/ddev-drupal-contrib   (isolated contrib/custom development:
-              provides `ddev phpunit`, `ddev phpcs`, `ddev phpstan`, etc.)
+              provides `ddev phpunit`, `ddev phpcs`, `ddev phpstan`, etc., and
+              the SIMPLETEST_* environment of the tests). With Drupal at the
+              repo root, its commands for a module at the root (poser,
+              symlink-project, expand-composer-json) are removed.
   --selenium  ddev/ddev-selenium-standalone-chrome  (v2, for
               FunctionalJavascript tests — PROMPT 2.5)
 With no flags, both are installed.
