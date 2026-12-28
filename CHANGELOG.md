@@ -13,6 +13,8 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-28
+
 ### Changed
 
 - Version data: Drupal 12.0.1, 11.5.1, 11.4.15 and 10.6.24 (SA-CORE-2026-020),
@@ -4658,7 +4660,8 @@ verdict, what-changed report card, frozen lock), and new insight tools
   PHP target defaults to 8.3 and drives all tuning.
 - Bilingual documentation (`README.md` / `README_es.md`) and an MIT license.
 
-[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.3.1...v1.4.0
