@@ -13,6 +13,8 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
 ### Added
 
 - The assessment counts what the target core already removed
@@ -4692,7 +4694,8 @@ verdict, what-changed report card, frozen lock), and new insight tools
   PHP target defaults to 8.3 and drives all tuning.
 - Bilingual documentation (`README.md` / `README_es.md`) and an MIT license.
 
-[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.4.0...v1.5.0
