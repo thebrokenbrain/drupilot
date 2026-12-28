@@ -26,15 +26,19 @@ env:
 
 jobs:
   checks:
-    name: checks (${{ matrix.os }})
+    name: checks (${{ matrix.os }}${{ matrix.stock_bash && ', stock bash 3.2' || '' }})
     runs-on: ${{ matrix.os }}
-    # macOS runs the whole gate twice (bash 5, then the stock /bin/bash 3.2):
-    # about 44 minutes in December 2026.
-    timeout-minutes: 75
+    # macOS runs the whole gate under bash 5 and under the stock /bin/bash 3.2,
+    # as two jobs at the same time: one after the other they took 44 to 62
+    # minutes in December 2026, close to the limit of 75 they had.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - {os: ubuntu-latest, stock_bash: false}
+          - {os: macos-latest, stock_bash: false}
+          - {os: macos-latest, stock_bash: true}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,8 +57,8 @@ jobs:
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
         run: |
-          # xmllint ships with macOS. Homebrew bash is installed only for the
-          # bash 5 leg below; the stock /bin/bash 3.2 leg runs afterwards.
+          # xmllint ships with macOS. Homebrew bash is for the bash 5 job; the
+          # stock one puts /bin first below.
           brew install jq bash
           # The same pinned ShellCheck as on Linux (Homebrew ships whatever is
           # current, whose warning set the strict gate is not tuned for).
@@ -80,10 +84,11 @@ jobs:
       # `claude plugin validate` runs in its own job (plugin-validate) so the
       # shell gates report independently of the npm registry.
       - name: check.sh --ci (gates + smoke tests)
+        if: ${{ !matrix.stock_bash }}
         run: bash scripts/dev/check.sh --ci --skip validate
 
       - name: check.sh --ci under the stock /bin/bash 3.2 (macOS)
-        if: runner.os == 'macOS'
+        if: ${{ matrix.stock_bash }}
         run: |
           # /bin first, so every `bash` a script spawns is the stock 3.2 too;
           # Homebrew (shellcheck, jq) stays further down the PATH.

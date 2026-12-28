@@ -15,20 +15,35 @@ r="$T_TMP/tree"
 mkdir -p "$r/tests/contract"
 for d in scripts hooks templates commands skills agents config; do cp -R "$T_REPO/$d" "$r/"; done
 cp "$T_REPO/tests/contract/hard-rules-allow.txt" "$r/tests/contract/"
-# gate NAME -> "<status>|<number of findings>|<first finding>"
-gate() {
-  "$T_SH" "$r/scripts/dev/check.sh" --only "$1" --json 2> /dev/null \
-    | jq -r '.gates[0] | "\(.status)|\(.findings | length)|\(.findings[0] // "")"'
+# later GATE MESSAGE REGEX -> run GATE on a copy of the tree as it is now, in the
+# background; `settle` then checks each "<status>|<number of findings>|<first
+# finding>" in order. Each case costs seconds and none depends on another.
+N=0; mkdir -p "$T_TMP/cases"
+later() {
+  local d="$T_TMP/cases/$N"
+  mkdir -p "$d"; cp -R "$r" "$d/tree"; printf '%s' "$2" > "$d/msg"; printf '%s' "$3" > "$d/re"
+  { "$T_SH" "$d/tree/scripts/dev/check.sh" --only "$1" --json 2> /dev/null \
+      | jq -r '.gates[0] | "\(.status)|\(.findings | length)|\(.findings[0] // "")"' > "$d/got"; rm -rf "$d/tree"; } &
+  t_slot
+  N=$((N + 1))
 }
-assert_match "hard-rules: green on HEAD" "$(gate hard-rules)" '^pass\|0\|'
-assert_match "  the no-version-literals alias runs it" "$(gate no-version-literals)" '^pass\|0\|'
+settle() {
+  local i=0
+  wait
+  while [[ "$i" -lt "$N" ]]; do
+    assert_match "$(cat "$T_TMP/cases/$i/msg")" "$(cat "$T_TMP/cases/$i/got")" "$(cat "$T_TMP/cases/$i/re")"
+    i=$((i + 1))
+  done
+}
+later hard-rules "hard-rules: green on HEAD" '^pass\|0\|'
+later no-version-literals "  the no-version-literals alias runs it" '^pass\|0\|'
 
-# fault FILE LINE RULE -> the gate goes red with RULE first, then FILE is restored.
+# fault FILE LINE RULE -> the gate goes red with RULE first; FILE is restored.
 fault() {
   local f="$r/$1"
   cp "$f" "$T_TMP/orig"
   printf '%s\n' "$2" >> "$f"
-  assert_match "hard-rules: red on $3 in $1" "$(gate hard-rules)" "^fail\|1\|$3 $1"
+  later hard-rules "hard-rules: red on $3 in $1" "^fail\|1\|$3 $1"
   cp "$T_TMP/orig" "$f"
 }
 fault scripts/env/clean.sh '$rectorConfig->rule(SleepToSerializeRector::class);' H2
@@ -45,33 +60,33 @@ fault scripts/lib/state.sh '_lock_of() { printf "%s" "$(project_state_path "$1")
 fault commands/drupilot-status.md 'Read "$(project_state_path "$ROOT")/drupilot-lock.json".' LOCK
 cp "$r/templates/rector.php.tmpl" "$T_TMP/orig"
 printf ' * SleepToSerializeRector is skipped (a doc comment).\n// WakeupToUnserializeRector too.\n' >> "$r/templates/rector.php.tmpl"
-assert_match "a PHP template's comment lines are not hits" "$(gate hard-rules)" '^pass\|0\|'
+later hard-rules "a PHP template's comment lines are not hits" '^pass\|0\|'
 cp "$T_TMP/orig" "$r/templates/rector.php.tmpl"
 cp "$r/commands/drupilot-port.md" "$T_TMP/orig"
 printf 'A submodule left on `^8.8 || ^9 || ^10` is raised too.\n' >> "$r/commands/drupilot-port.md"
-assert_match "H7: a prompt may quote an old three-major range" "$(gate hard-rules)" '^pass\|0\|'
+later hard-rules "H7: a prompt may quote an old three-major range" '^pass\|0\|'
 cp "$T_TMP/orig" "$r/commands/drupilot-port.md"
 
 cp "$r/scripts/env/clean.sh" "$T_TMP/orig"
 printf '\n# a comment that names SleepToSerializeRector and drupal12\n' >> "$r/scripts/env/clean.sh"
-assert_match "a script's comment line is not a hit" "$(gate hard-rules)" '^pass\|0\|'
+later hard-rules "a script's comment line is not a hit" '^pass\|0\|'
 printf 'x="^12"\n' >> "$r/scripts/env/clean.sh"
-assert_match "H4: a new version literal in a script fails" "$(gate hard-rules)" '^fail\|1\|H4 scripts/env/clean.sh: '
+later hard-rules "H4: a new version literal in a script fails" '^fail\|1\|H4 scripts/env/clean.sh: '
 printf 'H4 scripts/env/clean.sh 1  # test\n' >> "$r/tests/contract/hard-rules-allow.txt"
-assert_match "  its allow-list count admits it" "$(gate hard-rules)" '^pass\|0\|'
+later hard-rules "  its allow-list count admits it" '^pass\|0\|'
 cp "$T_TMP/orig" "$r/scripts/env/clean.sh"
-assert_match "  removing it asks to lower the count (the ratchet only goes down)" "$(gate hard-rules)" '^fail\|1\|H4 scripts/env/clean.sh: 0 .*lower its count'
+later hard-rules "  removing it asks to lower the count (the ratchet only goes down)" '^fail\|1\|H4 scripts/env/clean.sh: 0 .*lower its count'
 printf 'x="${h:0:12}"; [[ "$n" -ge 11 ]]\n' >> "$r/scripts/env/clean.sh"
-assert_match "  a substring offset and a numeric test are not version literals" "$(gate hard-rules)" '^fail\|1\|H4 scripts/env/clean.sh: 0 '
+later hard-rules "  a substring offset and a numeric test are not version literals" '^fail\|1\|H4 scripts/env/clean.sh: 0 '
 cp "$T_TMP/orig" "$r/scripts/env/clean.sh"
 sed '/^H4 scripts\/env\/clean.sh 1/d' "$r/tests/contract/hard-rules-allow.txt" > "$T_TMP/allow" && cat "$T_TMP/allow" > "$r/tests/contract/hard-rules-allow.txt"
 printf '\nThe ddev config --project-type=drupal11 line.\n' >> "$r/commands/drupilot-status.md"
 printf 'DDEV commands/drupilot-status.md  # test\n' >> "$r/tests/contract/hard-rules-allow.txt"
-assert_match "an allow-list row admits its rule for its path" "$(gate hard-rules)" '^pass\|0\|'
+later hard-rules "an allow-list row admits its rule for its path" '^pass\|0\|'
 printf '\nAnother ddev config --project-type=drupal11 line.\n' >> "$r/commands/drupilot-doctor.md"
-assert_match "  and only for that path" "$(gate hard-rules)" '^fail\|1\|DDEV commands/drupilot-doctor.md'
+later hard-rules "  and only for that path" '^fail\|1\|DDEV commands/drupilot-doctor.md'
 
-assert_match "scripts: green on HEAD" "$(gate scripts)" '^pass\|0\|'
+later scripts "scripts: green on HEAD" '^pass\|0\|'
 s="$r/scripts/env/zz-new.sh"
 cat > "$s" <<'EOF'
 #!/usr/bin/env bash
@@ -92,18 +107,19 @@ while [[ $# -gt 0 ]]; do
 done
 EOF
 chmod +x "$s"
-assert_match "scripts: a new script that ignores an unknown flag fails" "$(gate scripts)" '^fail\|1\|scripts/env/zz-new.sh --drupilot-no-such-flag --help: exit 0, want 1'
+later scripts "scripts: a new script that ignores an unknown flag fails" '^fail\|1\|scripts/env/zz-new.sh --drupilot-no-such-flag --help: exit 0, want 1'
 sed_inplace() { local f="$1"; shift; sed "$@" "$f" > "$f.t" && cat "$f.t" > "$f" && rm -f "$f.t"; }
 sed_inplace "$s" 's/    \*) shift;;/    *) echo "Unknown argument: $1" >\&2; exit 1;;/'
-assert_match "  refusing it: green" "$(gate scripts)" '^pass\|0\|'
+later scripts "  refusing it: green" '^pass\|0\|'
 cp "$s" "$T_TMP/strict.sh"
 sed_inplace "$s" 's/    \*) echo "Unknown argument: $1" >\&2; exit 1;;/    --subject) SUBJECT="${2:-}"; shift 2;;\n    *) echo "Unknown argument: $1" >\&2; shift;;/'
 printf '[[ -n "${SUBJECT:-}" ]] || { echo "Missing --subject DIR" >&2; exit 1; }\n' >> "$s"
-assert_match "  a lenient one that needs an argument still fails (no exit 1 at the flag)" "$(gate scripts)" '^fail\|1\|scripts/env/zz-new.sh --drupilot-no-such-flag --help: exit 0'
+later scripts "  a lenient one that needs an argument still fails (no exit 1 at the flag)" '^fail\|1\|scripts/env/zz-new.sh --drupilot-no-such-flag --help: exit 0'
 cp "$T_TMP/strict.sh" "$s"
 sed_inplace "$s" 's#/\.\./lib/common\.sh#/lib/common.sh#'
-assert_match "  common.sh at the wrong depth fails" "$(gate scripts)" '^fail\|.*zz-new.sh: does not source common.sh'
+later scripts "  common.sh at the wrong depth fails" '^fail\|.*zz-new.sh: does not source common.sh'
 cp "$T_TMP/strict.sh" "$s"
 sed_inplace "$s" 's#^\. "\$(dirname#\# . "$(dirname#'
-assert_match "  a commented source line does not count" "$(gate scripts)" '^fail\|.*zz-new.sh: does not source common.sh'
+later scripts "  a commented source line does not count" '^fail\|.*zz-new.sh: does not source common.sh'
+settle
 t_done

@@ -108,6 +108,15 @@ _t_cleanup() {
   return 0
 }
 
+# t_slot -> call it right after starting a background job: at most four run at
+# once (the runner already runs several tests side by side). End with `wait`.
+T_SLOTS_USED=0
+t_slot() {
+  T_SLOTS_USED=$((T_SLOTS_USED + 1))
+  if [[ "$T_SLOTS_USED" -ge 4 ]]; then wait; T_SLOTS_USED=0; fi
+  return 0
+}
+
 t_run() {
   [[ -n "$T_OUT" ]] || _t_scratch
   if ( "$@" ) > "$T_OUT" 2> "$T_ERR" < /dev/null; then T_RC=0; else T_RC=$?; fi

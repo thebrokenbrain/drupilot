@@ -48,21 +48,27 @@ s12|DRUPILOT_PHP_TARGET=8.5 DRUPILOT_CORE_TARGET_STRATEGY=keep-d10 DRUPILOT_USE_
 s13|DRUPILOT_DETECTED_PHP_FLOOR=8.2 DRUPILOT_CORE_TARGET_STRATEGY=keep-d10|
 s14|DRUPILOT_DETECTED_PHP_FLOOR=8.4 DRUPILOT_CORE_TARGET_STRATEGY=bogus|'
 
-# matrix -> one JSON line per {subject, scenario}: {case, exit, stdout}.
+# matrix -> one JSON line per {subject, scenario}: {case, exit, stdout}, the
+# subjects a few at a time and printed in their order.
 matrix() {
-  local subj line name envs args out rc
-  for subj in $SUBJECTS; do
-    while IFS= read -r line; do
-      [[ -n "$line" ]] || continue
-      name="${line%%|*}"; line="${line#*|}"; envs="${line%%|*}"; args="${line#*|}"
-      rc=0
-      # shellcheck disable=SC2086  # envs and args are word lists on purpose
-      out="$(env $envs "$T_SH" "$T_REPO/scripts/analysis/core-strategy.sh" --subject "$S/$subj" $args --json 2> /dev/null < /dev/null)" || rc=$?
-      jq -nc --arg c "$subj/$name" --argjson e "$rc" --arg o "$out" '{case: $c, exit: $e, stdout: $o}'
-    done <<EOF
+  local subj
+  for subj in $SUBJECTS; do subject_cases "$subj" > "$T_TMP/matrix.$subj" & t_slot; done
+  wait
+  for subj in $SUBJECTS; do cat "$T_TMP/matrix.$subj"; done
+  return 0
+}
+subject_cases() {
+  local subj="$1" line name envs args out rc
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    name="${line%%|*}"; line="${line#*|}"; envs="${line%%|*}"; args="${line#*|}"
+    rc=0
+    # shellcheck disable=SC2086  # envs and args are word lists on purpose
+    out="$(env $envs "$T_SH" "$T_REPO/scripts/analysis/core-strategy.sh" --subject "$S/$subj" $args --json 2> /dev/null < /dev/null)" || rc=$?
+    jq -nc --arg c "$subj/$name" --argjson e "$rc" --arg o "$out" '{case: $c, exit: $e, stdout: $o}'
+  done <<EOF
 $SCENARIOS
 EOF
-  done
   return 0
 }
 

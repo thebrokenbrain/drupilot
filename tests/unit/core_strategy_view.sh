@@ -17,13 +17,23 @@ cp -R "$F/legacy_widgets/modules/legacy_widgets_extra" "$S/legacy_widgets_extra"
 for m in "$F"/monorepo/web/modules/custom/*/; do m="${m%/}"; cp -R "$m" "$S/${m##*/}"; done
 cp -R "$T_REPO/tests/baseline/inputs/php_floor_signals" "$S/php_floor_signals"
 
+# Each subject's six runs in the background, a few subjects at a time.
+runs() {  # runs SUBJECT_DIR NAME
+  local strat rc
+  for strat in auto keep-d10 d11-only; do
+    DRUPILOT_CORE_TARGET_STRATEGY="$strat" "$T_SH" "$T_REPO/scripts/analysis/core-strategy.sh" --subject "$1" --json 2> /dev/null < /dev/null > "$T_TMP/$2.$strat.cs" || true
+    rc=0
+    DRUPILOT_CORE_TARGET_STRATEGY="$strat" "$T_SH" "$T_REPO/scripts/analysis/upgrade-path.sh" --subject "$1" --json 2> /dev/null < /dev/null > "$T_TMP/$2.$strat.plan" || rc=$?
+    printf '%s' "$rc" > "$T_TMP/$2.$strat.rc"
+  done
+}
+for subj in "$S"/*/; do subj="${subj%/}"; runs "$subj" "${subj##*/}" & t_slot; done
+wait
 compared=0; refused=0
 for subj in "$S"/*/; do
   subj="${subj%/}"; name="${subj##*/}"
   for strat in auto keep-d10 d11-only; do
-    cs="$(DRUPILOT_CORE_TARGET_STRATEGY="$strat" "$T_SH" "$T_REPO/scripts/analysis/core-strategy.sh" --subject "$subj" --json 2> /dev/null < /dev/null)"
-    rc=0
-    plan="$(DRUPILOT_CORE_TARGET_STRATEGY="$strat" "$T_SH" "$T_REPO/scripts/analysis/upgrade-path.sh" --subject "$subj" --json 2> /dev/null < /dev/null)" || rc=$?
+    cs="$(cat "$T_TMP/$name.$strat.cs")"; plan="$(cat "$T_TMP/$name.$strat.plan")"; rc="$(cat "$T_TMP/$name.$strat.rc")"
     if [[ "$rc" == "2" ]]; then refused=$((refused + 1)); continue; fi
     assert_eq "$name ($strat): the plan resolves" "$rc" "0"
     assert_eq "$name ($strat): the same range" \
