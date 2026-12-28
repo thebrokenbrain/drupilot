@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# remove-toolchain.sh (and toolchain_origin_snapshot, scripts/lib/toolchain.sh):
+# on your own site, install-toolchain.sh keeps the site's require-dev and
+# allow-plugins once, and remove-toolchain.sh takes out exactly what drupilot
+# added since (the 1.3 site test left seven dev packages in the site's
+# composer.json): a package the site had keeps its constraint, a plugin the
+# site allowed stays, nothing changes without --yes or a terminal "yes", a
+# test-bed drupilot built is refused, and without a snapshot nothing is
+# removed.
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
+t_isolate
+# shellcheck source=../../scripts/lib/common.sh
+. "$T_LIB"
+RT="$T_REPO/scripts/env/remove-toolchain.sh"
+R="$T_TMP/site"; mkdir -p "$R/.ddev" "$R/web/core/lib" "$T_TMP/bin"
+printf 'name: dpl-x\n' > "$R/.ddev/config.yaml"; printf '<?php\n' > "$R/web/core/lib/Drupal.php"
+cat > "$T_TMP/bin/ddev" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T_TMP/calls"
+case "\$1" in describe) printf '{"raw": {"status": "running"}}\n';; esac
+exit 0
+S
+chmod +x "$T_TMP/bin/ddev"; PATH="$T_TMP/bin:$PATH"
+printf '%s\n' '{"require": {"drupal/core-recommended": "^11.5"}, "require-dev": {"drupal/core-dev": "11.5.0"},
+  "config": {"allow-plugins": {"composer/installers": true}}}' > "$R/composer.json"
+toolchain_origin_snapshot "$R"
+F="$(toolchain_origin_file "$R")"
+assert_eq "the snapshot keeps require-dev and allow-plugins" "$(jq -c '[.schema, .require_dev, .allow_plugins]' "$F")" '[1,{"drupal/core-dev":"11.5.0"},{"composer/installers":true}]'
+printf '%s\n' '{"require": {"drupal/core-recommended": "^12.0"},
+  "require-dev": {"drupal/coder": "9.0.1", "drupal/core-dev": "12.0.0", "phpstan/phpstan": "2.4.0", "rector/rector": "2.9.4", "behat/mink": "^1"},
+  "config": {"allow-plugins": {"composer/installers": true, "phpstan/extension-installer": true, "dealerdirect/phpcodesniffer-composer-installer": true}}}' > "$R/x.json"
+toolchain_origin_snapshot "$R"
+assert_eq "  and is never overwritten" "$(jq -c .require_dev "$F")" '{"drupal/core-dev":"11.5.0"}'
+mv "$R/x.json" "$R/composer.json"
+t_run "$T_SH" "$RT" --dir "$R" --dry-run --json
+assert_eq "dry-run: the packages drupilot added, the site's own kept, the plugins drupilot allowed" \
+  "$T_RC|$(jq -c '[.status, .remove, .kept, .unset_plugins]' "$T_OUT")" \
+  '0|["dry-run",["drupal/coder","phpstan/phpstan","rector/rector"],[{"name":"drupal/core-dev","origin":"11.5.0","now":"12.0.0"}],["dealerdirect/phpcodesniffer-composer-installer","phpstan/extension-installer"]]'
+assert_eq "  Composer is not called" "$(cat "$T_TMP/calls" 2> /dev/null)" ""
+t_run "$T_SH" "$RT" --dir "$R" --json
+assert_eq "no terminal and no --yes: only the plan" "$T_RC|$(jq -r .status "$T_OUT")|$(cat "$T_TMP/calls" 2> /dev/null)" "0|plan|"
+DRUPILOT_ASSUME_YES=1 DRUPILOT_AUTONOMOUS=true t_run "$T_SH" "$RT" --dir "$R" --json
+assert_eq "  DRUPILOT_ASSUME_YES and DRUPILOT_AUTONOMOUS do not imply it" "$(jq -r .status "$T_OUT")|$(cat "$T_TMP/calls" 2> /dev/null)" "plan|"
+t_run "$T_SH" "$RT" --dir "$R" --yes --json
+assert_eq "--yes: composer remove, then the plugins unset" "$T_RC|$(jq -r .status "$T_OUT")|$(grep -v '^describe' "$T_TMP/calls" | tr '\n' ';')" \
+  "0|removed|composer remove --dev --minimal-changes --no-interaction drupal/coder phpstan/phpstan rector/rector;composer config --no-plugins --unset allow-plugins.dealerdirect/phpcodesniffer-composer-installer;composer config --no-plugins --unset allow-plugins.phpstan/extension-installer;"
+assert_eq "  the snapshot is gone" "$([[ -f "$F" ]] && echo kept || echo gone)" "gone"
+t_run "$T_SH" "$RT" --dir "$R" --json
+assert_eq "no snapshot: nothing removed, the toolchain packages listed" "$T_RC|$(jq -c '[.status, .unknown]' "$T_OUT")" '0|["no-snapshot",["drupal/coder","drupal/core-dev","phpstan/phpstan","rector/rector"]]'
+printf '{"drupilot_testbed": {"created_by": "ddev-up.sh"}}\n' > "$R/.drupilot.json"
+assert_exit "a test-bed drupilot built: refused" 2 "$T_SH" "$RT" --dir "$R" --dry-run
+rm -f "$R/.drupilot.json"
+printf '{"require-dev": {"drupal/core-dev": "12.0.0"}, "config": {"allow-plugins": true}}\n' > "$R/composer.json"
+toolchain_origin_snapshot "$R"
+printf '{"require-dev": {"drupal/core-dev": "12.0.0", "drupal/coder": "9.0.1"}, "config": {"allow-plugins": true}}\n' > "$R/composer.json"
+t_run "$T_SH" "$RT" --dir "$R" --dry-run --json
+assert_eq "a site that allows every plugin: no plugin to unset" "$(jq -c '[.remove, .unset_plugins]' "$T_OUT")" '[["drupal/coder"],[]]'
+# Composer exits 1 when a removed package stays installed for a package the
+# site requires (the 1.3 site test: drupal/core-dev needs coder and PHPStan),
+# though require-dev no longer lists it: removed, with the package still installed.
+cat > "$T_TMP/bin/ddev" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T_TMP/calls"
+case "\$1 \$2" in
+  "describe "*|describe) printf '{"raw": {"status": "running"}}\n';;
+  "composer remove") jq 'del(."require-dev"["drupal/coder"])' composer.json > c.tmp && mv c.tmp composer.json
+     echo "Removal failed, drupal/coder is still present" >&2; exit 1;;
+esac
+exit 0
+S
+printf '{"packages-dev": [{"name": "drupal/coder"}, {"name": "drupal/core-dev"}]}\n' > "$R/composer.lock"
+: > "$T_TMP/calls"
+t_run "$T_SH" "$RT" --dir "$R" --yes --json
+assert_eq "Composer fails but require-dev no longer lists it: removed, still installed as a dependency" \
+  "$T_RC|$(jq -c '[.status, .still_installed]' "$T_OUT")|$(grep -c 'composer remove' "$T_TMP/calls")" '0|["removed",["drupal/coder"]]|1'
+assert_exit "an unknown flag: exit 1" 1 "$T_SH" "$RT" --bogus
+assert_eq "install-toolchain.sh keeps the snapshot on your own site only" \
+  "$(grep -c 'testbed_kind "\$ROOT")" != "none" ]] || toolchain_origin_snapshot' "$T_REPO/scripts/env/install-toolchain.sh")" "1"
+t_done

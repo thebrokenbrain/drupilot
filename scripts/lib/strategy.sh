@@ -680,9 +680,12 @@ recommend_core_target() {
     kc_decl_floor=\(.kc_decl_floor) req_pre11=\(.req_prev) kc_dropped=\(.kc_dropped)
     current_has_eol=\(.current_has_eol) current_has_11=\(.current_has_target) bc_break=\(.bc_break)
     kp=\(.keep_range) pphp=\(.prev_php_min) ophp=\(.own_php_min) dfloor=\(.default_floor)"')"
-  # A minor floor to show as an example, above the default one.
+  # A minor floor to show as an example, above the floor this range keeps
+  # (the default one, or the declared/API floor when it is higher).
+  local exf="$dfloor"
+  if [[ -n "$core_floor" ]] && version_ge "$core_floor" "$dfloor"; then exf="$core_floor"; fi
   local ex="$pv.3"
-  if version_ge "$dfloor" "$ex"; then ex="$pv.$((${dfloor#*.} + 1))"; fi
+  if version_ge "$exf" "$ex"; then ex="$pv.$((${exf#*.} + 1))"; fi
   # The names this target's outputs carry (CC-07).
   label="$(strategy_persist_name "$resolved" "$t")"
   local -a rationale=() warnings=() suggested=()
@@ -730,7 +733,11 @@ recommend_core_target() {
     fi
     if [[ "$floor_strategy" == "detect" && -n "$detected_floor" ]]; then
       if [[ "$effective_floor" != "$php_target" ]]; then
-        rationale+=("Detected PHP floor is $effective_floor (heuristic scan), below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal $pv (PHP $effective_floor) support.")
+        if [[ "$effective_floor" != "$detected_floor" ]]; then
+          rationale+=("The code's detected PHP floor is $detected_floor (heuristic scan); Drupal $pv itself needs PHP $effective_floor, so the floor is $effective_floor, below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal $pv (PHP $effective_floor) support.")
+        else
+          rationale+=("Detected PHP floor is $effective_floor (heuristic scan), below the target $php_target — require.php is widened to \">=$effective_floor\" for genuine Drupal $pv (PHP $effective_floor) support.")
+        fi
         warnings+=("require.php was lowered to \">=$effective_floor\" from a best-effort syntactic scan. CONFIRM with PHPCompatibility (testVersion $effective_floor-) before release: a missed newer construct would let a Drupal $pv + PHP<$php_target site install and then fatal at runtime. Set DRUPILOT_REQUIRE_PHP_FLOOR=target to keep the conservative \">=$php_target\".")
       else
         rationale+=("PHP floor is the target ($php_target): the scan found PHP 8.2/8.3-only constructs (or the detected floor equals the target).")
@@ -744,15 +751,15 @@ recommend_core_target() {
     [[ "$floor_by_core" == "true" ]] \
       || warnings+=("Drupal $pv's own minimum is PHP $pphp, but this port's floor is ${effective_floor:-$php_target}. require.php \"$require_php\" blocks D$pv sites below that floor at install time (composer) rather than fataling at runtime. If you do not need the D$pv transition window, drop to '^$t'.")
     if [[ "$has_composer" != "true" && "$floor_by_core" != "true" ]]; then
-      warnings+=("This module has no composer.json, so require.php cannot be declared anywhere — an info.yml-only '$kp' module has NO way to enforce the PHP floor, and a D$pv + low-PHP site would install and fatal. Either add a composer.json with \"require\": { \"php\": \"$require_php\" }, or declare '^$t' only.")
-      suggested+=("Add a composer.json declaring \"require\": { \"php\": \"$require_php\" } (or drop to '^$t'), so the PHP floor of the '$kp' declaration is actually enforced.")
+      warnings+=("This module has no composer.json, so require.php cannot be declared anywhere — an info.yml-only '$req' module has NO way to enforce the PHP floor, and a D$pv + low-PHP site would install and fatal. Either add a composer.json with \"require\": { \"php\": \"$require_php\" }, or declare '^$t' only.")
+      suggested+=("Add a composer.json declaring \"require\": { \"php\": \"$require_php\" } (or drop to '^$t'), so the PHP floor of the '$req' declaration is actually enforced.")
     fi
     local digests_note=""
     if config_bool DRUPILOT_USE_DIGESTS_RULES 1; then
-      digests_note=" The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal $dfloor, so a raised minor (e.g. '^$ex || ^$t') is more likely — check it."
+      digests_note=" The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal $exf, so a raised minor (e.g. '^$ex || ^$t') is more likely — check it."
     fi
     warnings+=("Drupal $pv compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal $pv (deprecation contract), but this was not checked here. If the port uses an API added in a later $pv.x minor, set core_version_requirement to e.g. '^$ex || ^$t'; if it uses an API absent from Drupal $pv, drop to '^$t'.$digests_note")
-    suggested+=("Verify Drupal $pv compatibility before relying on the '$kp' declaration: verify-core-matrix.sh runs PHPStan + php -l against a Drupal $pv core (static); install on a Drupal $pv site or run the test suite against Drupal $pv for runtime proof.")
+    suggested+=("Verify Drupal $pv compatibility before relying on the '$req' declaration: verify-core-matrix.sh runs PHPStan + php -l against a Drupal $pv core (static); install on a Drupal $pv site or run the test suite against Drupal $pv for runtime proof.")
   else
     rationale+=("Strategy: $label ('$req')${legacy_note:+ ($legacy_note)}.")
     if [[ "$d10_dropped" == "true" ]]; then

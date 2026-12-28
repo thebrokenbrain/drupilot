@@ -19,8 +19,12 @@
 #                  Symfony, Drupal\Core / Drupal\Component or a module or
 #                  theme of the bed's core: the bed always has them, so the
 #                  class was removed or moved (training run module 13,
-#                  log_entity: Symfony\Component\EventDispatcher\Event), and
-#                  its arguments.count there with too few arguments for a
+#                  log_entity: Symfony\Component\EventDispatcher\Event),
+#                  its method.notFound / staticMethod.notFound on such a class
+#                  and loadIncludes.fileNotLoadable of a core/ file (what the
+#                  target removed, which PHPStan reports as missing, not as
+#                  deprecated, on that core) no Drupal Rector rule covers,
+#                  and its arguments.count there with too few arguments for a
 #                  callee of that core (a constructor that gained one)
 #                  (manual_items, each with its occurrences)
 #   hard_breaks    the categories of config/catalog/hard-breaks.json with at
@@ -159,12 +163,27 @@ THRESH="$(config_get DRUPILOT_VIABILITY_THRESHOLD medium)"
 POLICY="$(jq -r '.target.soft_policy // empty' "$FINDINGS")"; [[ -n "$POLICY" ]] || POLICY="$(config_get DRUPILOT_SOFT_DEPRECATIONS report)"
 
 # The namespaces of the bed's core: Core, Component and its extensions.
-CORE_NS="Core|Component"
+CORE_NS="Core|Component"; CORE_DIR=""
 for _c in "$ROOT/web/core" "$ROOT/docroot/core" "$ROOT/core"; do
   [[ -n "$ROOT" && -f "$_c/lib/Drupal.php" ]] || continue
+  CORE_DIR="$_c"
   CORE_NS="$CORE_NS$( (cd "$_c" && ls -d modules/*/ themes/*/ profiles/*/ 2> /dev/null || true) | sed -n 's#^[a-z]*/\([a-z0-9_]*\)/$#|\1#p' | tr -d '\n')"
   break
 done
+
+# The methods PHPStan cannot find on a class of that core that no class of the
+# bed's core defines any more: what the target removed (invalidateAll() on
+# Drupal 12), not a type too narrow for the call (EntityInterface::set()).
+GONE="[]"
+if [[ -n "$CORE_DIR" ]]; then
+  _names="$(jq -r --arg cns "$CORE_NS" '.findings[]? | select(.tool == "phpstan" and ((.rule // "") | IN("method.notFound", "staticMethod.notFound")))
+    | (.message // "") | capture("undefined (static )?method \\\\?Drupal\\\\(" + $cns + ")\\\\[^:]*::(?<m>[A-Za-z_][A-Za-z0-9_]*)\\(") | .m' "$FINDINGS" 2> /dev/null | sort -u)"
+  for _m in $_names; do
+    # find exits non-zero when one grep batch has no match: read its output.
+    _hits="$(find "$CORE_DIR" -name '*.php' -not -path '*/tests/*' -exec grep -l -E "function[[:space:]]+&?${_m}[[:space:]]*\(" {} + 2> /dev/null || true)"
+    [[ -n "$_hits" ]] || GONE="$(jq -c --arg m "$_m" '. + [$m]' <<< "$GONE")"
+  done
+fi
 
 DOC="$TMP/assess.json"
 NEXTM="$(next_major_removals "$SUBJECT" "$TMAJ")"
@@ -172,7 +191,7 @@ jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "
   --slurpfile life "$(plugin_root)/config/deprecations.json" --argjson hb "$HB" --slurpfile cat "$CAT" \
   --arg mn "$MN" --arg type "$TYPE" --arg curreq "$CUR_REQ" --argjson admits "$CUR_ADMITS" --arg thr "$THRESH" \
   --arg policy "$POLICY" --arg dt "$(resolve_drupal_target)" --arg pt "$(resolve_php_target)" \
-  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg cns "$CORE_NS" '
+  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg cns "$CORE_NS" --argjson gone "$GONE" '
   $f[0] as $F | $w[0] as $W | $cs[0] as $C | $dp[0] as $D
   | ($F.findings | map(select(.scope == "current"))) as $cur
   # The PHPStan occurrences a (merged) finding stands for, and those of the
@@ -193,6 +212,21 @@ jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "
      + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "class.notFound"
                         and ((.file // "") | test("(^|/)tests/") | not)
                         and ((.message // "") | test("(unknown class|invalid type|[Cc]lass) \\\\?(Symfony|Drupal\\\\(" + $cns + "))\\\\"))) | . + {n: 1}]
+     # A method no class of that core defines any more ($gone: invalidateAll(),
+     # gone from Drupal 12, on a Drupal 12 bed) or an include file of core that is
+     # gone (node.admin.inc): PHPStan no longer sees them as deprecations
+     # there, only as missing (the 1.3 site test). Removed, unless a Drupal
+     # Rector rule changes the same function or method.
+     + [$cur[] | select(.tool == "phpstan" and .class == "analysis"
+                        and ((.rule // "") | IN("method.notFound", "staticMethod.notFound"))
+                        and ((.file // "") | test("(^|/)tests/") | not)
+                        and ((.message // "") | test("undefined (static )?method \\\\?Drupal\\\\(" + $cns + ")\\\\"))
+                        and ([(.message // "") | capture("::(?<m>[A-Za-z_][A-Za-z0-9_]*)\\(") | .m | . as $m | $gone | index($m)] | any(. != null))
+                        and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: 1}]
+     + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "loadIncludes.fileNotLoadable"
+                        and ((.file // "") | test("(^|/)tests/") | not)
+                        and ((.message // "") | test("^File core/"))
+                        and ("\(.file)\u001f\(.anchor)" as $k | $rx | index($k) | not)) | . + {n: 1}]
      # Too few arguments for a function or method of that core: it gained a
      # required one (one the signature catalog knows is counted above).
      + [$cur[] | select(.tool == "phpstan" and .class == "analysis" and (.rule // "") == "arguments.count"

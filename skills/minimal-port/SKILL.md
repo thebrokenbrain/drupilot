@@ -328,6 +328,12 @@ developer keeps. Before applying, suggest a **git checkpoint**
 dropped with a single `git reset --hard`. The checkpoint commit runs the
 repository's own git hooks like any other commit (see below). In an autonomous
 run the safe default is to skip the pre-flagged rules and report them.
+Pre-flag too every rule whose diff renames, removes or converts a hook
+implementation or another public function (e.g. `ConvertHookRequirementsRuntimeRector`
+turning `<module>_requirements()` into `<module>_runtime_requirements()`): while
+the old hook still runs on every core of the range, that is a Phase 2
+conversion, not a compatibility fix, and a test or another module may call the
+function by name (the 1.3 site test).
 
 **Repository git hooks — never normalize `--no-verify`.** Before any commit
 (a checkpoint or the contribution), run
@@ -412,7 +418,10 @@ Apply only the mechanical, behavior-preserving fixes:
     lowered floor is best-effort and should be confirmed with PHPCompatibility. If
     `has_composer_json` is false, the floor **cannot be enforced** — surface that
     warning and add a composer.json or drop to `^11`. For `^11` no `require_php` is
-    needed (core enforces it). The same scan also reports
+    needed (core enforces it). When `require_php` is the previous major's own PHP
+    minimum (core-strategy then gives no require.php warning), core enforces it
+    too: add it to a `composer.json` the subject already has, never create one
+    for it, and log no decision for leaving it out. The same scan also reports
     `php_floor_target_compatible`: if **false**, the code uses a construct newer than
     the target (e.g. an 8.4 feature with target 8.3) that would fatal on Drupal 11 —
     raise `DRUPILOT_PHP_TARGET` or remove it, and do not call the port done. The

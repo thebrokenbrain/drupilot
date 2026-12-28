@@ -63,7 +63,9 @@ The [state reference](../reference/state.md) describes each file.
 
 - **A checkpoint first.** Before each stage, the module's tree is recorded as
   a git ref under `refs/drupilot/stages/<run>/<stage>`. Your index, your HEAD
-  and your branches are never touched.
+  and your branches are never touched. Only the checkpoints of the newest
+  `DRUPILOT_RUNS_KEEP` runs (10 by default) are kept; older ones are deleted
+  after each run (`git for-each-ref refs/drupilot/stages` lists them).
 - **Undone on failure.** A stage that fails puts the tree back at its
   checkpoint and stops the run, so the next run starts from a known state.
 - **Skipped when up to date.** A stage records the digest of the plan, the

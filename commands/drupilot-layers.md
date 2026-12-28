@@ -213,8 +213,8 @@ Adding the proposed dependencies is never pre-answered:
      set's pattern catalog: the module is scanned with it before porting and
      records what it teaches into it, `--layer <N>`), and the per-module
      artifacts directory `<Drupal root>/.drupilot/modules/<machine>` to pass to
-     `port-report.sh --output` (several modules share one site, so they must not
-     overwrite each other's `port-report.md`);
+     `pipeline.sh --output` (or `port-report.sh --output`: several modules share
+     one site, so they must not overwrite each other's `port-report.md`);
    - the instruction to stop that module (not the layer) at a failed gate and
      report why.
 

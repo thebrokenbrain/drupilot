@@ -23,7 +23,7 @@
     "version_bump": "minor",
     "warnings": [
       "require.php was lowered to \">=8.1\" from a best-effort syntactic scan. CONFIRM with PHPCompatibility (testVersion 8.1-) before release: a missed newer construct would let a Drupal 10 + PHP<8.3 site install and then fatal at runtime. Set DRUPILOT_REQUIRE_PHP_FLOOR=target to keep the conservative \">=8.3\".",
-      "Drupal 10 compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal 10 (deprecation contract), but this was not checked here. If the port uses an API added in a later 10.x minor, set core_version_requirement to e.g. '^10.3 || ^11'; if it uses an API absent from Drupal 10, drop to '^11'. The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal 10.0, so a raised minor (e.g. '^10.3 || ^11') is more likely — check it."
+      "Drupal 10 compatibility is DECLARED, not verified. drupal-rector's standard replacements are usually available across all of Drupal 10 (deprecation contract), but this was not checked here. If the port uses an API added in a later 10.x minor, set core_version_requirement to e.g. '^10.4 || ^11'; if it uses an API absent from Drupal 10, drop to '^11'. The AI digests / ad-hoc Rector layer may introduce replacements newer than Drupal 10.3, so a raised minor (e.g. '^10.4 || ^11') is more likely — check it."
     ]
   },
   "current_core_version_requirement": "^10.3",

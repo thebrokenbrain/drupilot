@@ -24,6 +24,19 @@
 4. **Custom themes**, base themes first: `/drupilot:drupilot web/themes/custom/<theme>`. Rebuild the caches after a
    Twig change before comparing pages (`drush cache:rebuild`).
 5. **The site**: tests, watchdog, `drush core:requirements`, and the pages that use the custom code.
+6. **drupilot's toolchain out again.** To port on your own site, drupilot adds its dev toolchain to the site's
+   `composer.json` (drupal-rector, Rector, PHPStan and its extensions, coder, `drupal/core-dev`) and allows its Composer
+   plugins. It keeps what the site had first, and takes out exactly what it added:
+
+    ```bash
+    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --dry-run   # the plan
+    bash "$CLAUDE_PLUGIN_ROOT/scripts/env/remove-toolchain.sh" --dir . --yes
+    ```
+
+    A package the site already required keeps its constraint, and what it needs stays installed: `drupal/core-dev`
+    needs coder and PHPStan, so they leave `require-dev` but not `vendor/`. The rendered `rector.php`, `rector-compat.php`,
+    `phpstan.neon` and `phpcs.xml.dist` at the root and the `.drupilot/` reports are not in Composer: delete them when
+    you no longer need them.
 
 ## A prompt
 
