@@ -69,9 +69,11 @@ assert_eq "T 11 from S 10: the majors (10, 11]" "$(jq -c '.majors' "$T_OUT")" '[
 assert_eq "  each finding: detector, name, file, line, action" \
   "$(jq -c '[.findings[] | [.detector, .name, .file, .line, .action]]' "$T_OUT")" \
   '[["dependency-removed","forum","m.info.yml",5,"verify"],["dependency-removed","book","m.info.yml",6,"composer-required"],["dependency-removed","help_topics","m.info.yml",8,"hard-break"],["library-removed","core/modernizr","m.info.yml",10,"hard-break"],["library-removed","core/es6-promise","m.libraries.yml",4,"hard-break"],["dependency-removed","statistics","modules/m_sub/m_sub.info.yml",3,"verify"],["dependency-removed","help_topics","src/A.php",3,"hard-break"],["namespace-move","TextWithSummaryItem","src/A.php",4,"note"],["library-removed","core/drupal.customevent","templates/m.html.twig",1,"hard-break"]]'
-assert_eq "  the severities: verify a warning, composer-required and a note info, a hard break an error" \
+assert_eq "  the severities: verify a warning, a note info, a hard break an error" \
   "$(jq -c '[.findings[] | .severity] | unique' "$T_OUT")|$(jq -c '[.findings[] | select(.action == "note") | .severity]' "$T_OUT")" \
   '["error","info","warning"]|["info"]'
+assert_eq "  a module dependency composer.json already requires: a warning, its info.yml still names core's (the 1.3 site test)" \
+  "$(jq -c '[.findings[] | select(.action == "composer-required") | [.kind // "module", .severity]]' "$T_OUT")" '[["module","warning"]]'
 assert_eq "  the hard breaks, one per detector and name" "$(jq -c '[.hard_breaks[] | [.id, .name, .files]]' "$T_OUT")" \
   '[["dependency-removed","help_topics",["m.info.yml","src/A.php"]],["library-removed","core/drupal.customevent",["templates/m.html.twig"]],["library-removed","core/es6-promise",["m.libraries.yml"]],["library-removed","core/modernizr",["m.info.yml"]]]'
 assert_eq "  a note is not a core removal" "$(jq -c '[.core_removals[] | .detector] | index("namespace-move")' "$T_OUT")" "null"
@@ -214,7 +216,15 @@ assert_eq "a contrib-moved module named in code only: dependency-removed, verify
   '[["dependency-removed","forum","src/B.php",5,"verify"]] [false] '
 printf '{"require": {"drupal/forum": "^1"}}\n' > "$N/composer.json"
 t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
-assert_eq "  composer.json requires the project: composer-required" "$(jq -c '[.findings[] | .action]' "$T_OUT")" '["composer-required"]'
+assert_eq "  composer.json requires the project: composer-required, its use in code only an info note" \
+  "$(jq -c '[.findings[] | [.action, .severity]]' "$T_OUT")" '[["composer-required","info"]]'
+printf 'name: N\ntype: module\ncore_version_requirement: ^10.3\ndependencies:\n  - drupal:forum\n' > "$N/n.info.yml"
+t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
+assert_eq "  the info.yml that names it as core: a warning to resolve" \
+  "$(jq -c '[.findings[] | [.file, .severity]]' "$T_OUT")" '[["n.info.yml","warning"],["src/B.php","info"]]'
+printf 'name: N\ntype: module\ncore_version_requirement: ^10.3\ndependencies:\n  - forum:forum\n' > "$N/n.info.yml"
+t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
+assert_eq "  once it names the project, no warning is left" "$(jq -c '[.findings[] | select(.severity != "info")]' "$T_OUT")" '[]'
 
 # The site's composer.json counts too (site test acme115: stable9 required at
 # the root, the theme blocked).

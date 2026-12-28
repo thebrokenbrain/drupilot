@@ -215,18 +215,24 @@ fi
 # --- Standards --------------------------------------------------------------------------
 # shellcheck disable=SC2086  # RUNNER is a command prefix ("ddev exec" or empty)
 _installed="$($RUNNER "$TREE_REL/vendor/bin/phpcs" -i < /dev/null 2> /dev/null | tr -d '\r' | sed -n 's/^The installed coding standards are //p' | sed 's/ and /, /g; s/\.$//' | tr ',' '\n' | sed 's/^ *//; s/ *$//' || true)"
-STD="PHPCompatibility"
+STD="PHPCompatibility"; MISSING=""
+# A ruleset the tree lacks is said once per root (the lock keeps the list):
+# the polyfill of the newest PHP often has none yet.
+PREV_MISSING="$(DRUPILOT_PROJECT_DIR="$ROOT" lock_get .phpcompat.missing 2> /dev/null || true)"
 while IFS= read -r _pkg; do
   [[ "$_pkg" =~ ^symfony/polyfill-php([0-9])([0-9])$ ]] || continue
   _s="PHPCompatibilitySymfonyPolyfillPHP${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
   if printf '%s\n' "$_installed" | grep_q -xF "$_s"; then STD="$STD,$_s"
-  else log_info "phpcompat: no $_s ruleset in the tree ($_pkg's functions are reported as new)."; fi
+  else
+    MISSING="$MISSING${MISSING:+,}$_s"
+    case "$PREV_MISSING" in *"\"$_s\""*) ;; *) log_info "phpcompat: no $_s ruleset in the tree ($_pkg's functions are reported as new).";; esac
+  fi
 done <<EOF
 $(printf '%s' "$POLY" | jq -r '.[]?' 2> /dev/null || true)
 EOF
 STANDARDS="$(printf '%s' "$STD" | jq -R -c 'split(",")')"
 DRUPILOT_PROJECT_DIR="$ROOT" lock_set_json .phpcompat \
-  "$(jq -n -c --argjson v "$PINS" --argjson s "$STANDARDS" '{packages: $v, standards: $s}')" > /dev/null 2>&1 || true
+  "$(jq -n -c --argjson v "$PINS" --argjson s "$STANDARDS" --arg m "$MISSING" '{packages: $v, standards: $s, missing: ($m | split(",") | map(select(length > 0)))}')" > /dev/null 2>&1 || true
 
 # --- The run ------------------------------------------------------------------------------
 # The file list lives in the tree (inside the DDEV mount, gitignored).

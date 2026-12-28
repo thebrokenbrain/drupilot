@@ -24,10 +24,12 @@
 #   --dry-run      render the test and print the command; PHPUnit is not run
 #   --no-record    do not write install-smoke.json to the state dir
 #   --json         {status, machine_name, type, core, test_file, phpunit_rc,
-#                   deprecations, excerpt} on STDOUT; status: passed | failed |
-#                   blocked | dry-run (deprecations: the runtime deprecations
-#                   PHPUnit counted, core's own included, which the static
-#                   analysis may not see: read them in phpunit.log;
+#                   deprecations, own_deprecations, excerpt} on STDOUT; status:
+#                   passed | failed | blocked | dry-run (deprecations: the
+#                   runtime deprecations PHPUnit counted, core's, contrib's and
+#                   other extensions' included, which the static analysis may
+#                   not see: read them in phpunit.log; own_deprecations: those
+#                   whose report names the subject, its machine name or path;
 #                   excerpt: the tail of PHPUnit's output on failure)
 #
 # The result is recorded in the subject's hidden state dir (install-smoke.json,
@@ -73,14 +75,15 @@ case "$TYP" in
   *) die "install-smoke.sh checks a module or a theme, not a '${TYP:-unknown}'." 1;;
 esac
 
-STATUS=""; RC=""; EXCERPT=""; CORE=""; TEST_REL=""; DEPR=""
+STATUS=""; RC=""; EXCERPT=""; CORE=""; TEST_REL=""; DEPR=""; OWN=""
 emit() {
   if [[ "$AS_JSON" == "1" ]]; then
     jq -n -c --arg s "$STATUS" --arg mn "$MN" --arg t "$TYP" --arg core "$CORE" --arg f "$TEST_REL" \
-      --arg rc "$RC" --arg ex "$EXCERPT" --arg dp "$DEPR" \
+      --arg rc "$RC" --arg ex "$EXCERPT" --arg dp "$DEPR" --arg own "$OWN" \
       '{status: $s, machine_name: $mn, type: $t, core: (if $core == "" then null else $core end),
         test_file: (if $f == "" then null else $f end), phpunit_rc: ($rc | tonumber? // null),
-        deprecations: ($dp | tonumber? // null), excerpt: (if $ex == "" then null else $ex end)}'
+        deprecations: ($dp | tonumber? // null), own_deprecations: ($own | tonumber? // null),
+        excerpt: (if $ex == "" then null else $ex end)}'
   fi
   return 0
 }
@@ -138,7 +141,13 @@ if [[ "$RC" -eq 0 ]] && grep_q -E '^OK( \(|,)' "$LOG"; then
   else
     log_ok "$MN installs, serves its pages and uninstalls on core ${CORE:-?} (install evidence only: no test of its behaviour ran)."
   fi
-  [[ -z "$DEPR" ]] || log_warn "$DEPR runtime deprecation(s) were triggered (soft unless the analysis says otherwise): see $LOG"
+  if [[ -n "$DEPR" ]]; then
+    # Each deprecation PHPUnit lists is a block "N) file:line" and its
+    # message: the subject's own are the ones that name it (the 1.3 site
+    # test: 29 for a theme with none of its own).
+    OWN="$(phpunit_log_own_deprecations "$LOG" "$MN")"
+    log_warn "$DEPR runtime deprecation(s) were triggered, ${OWN:-?} naming $MN (the rest are core's, contrib's or other extensions'; soft unless the analysis says otherwise): see $LOG"
+  fi
 elif [[ "$RC" -eq 126 || "$RC" -eq 127 ]]; then
   blocked "PHPUnit could not be executed (exit $RC)."
 else
@@ -153,10 +162,11 @@ fi
 if [[ "$RECORD" == "1" ]]; then
   SD="$(project_state_dir "$SUBJECT")"
   jq -n --arg s "$STATUS" --arg mn "$MN" --arg t "$TYP" --arg core "$CORE" --arg rc "$RC" --arg ex "$EXCERPT" --arg dp "$DEPR" \
-    --arg d "$(subject_digest "$SUBJECT")" --argjson a "$(subject_digest_algo)" \
+    --arg own "$OWN" --arg d "$(subject_digest "$SUBJECT")" --argjson a "$(subject_digest_algo)" \
     --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '{status: $s, machine_name: $mn, type: $t, core: (if $core == "" then null else $core end),
       phpunit_rc: ($rc | tonumber? // null), deprecations: ($dp | tonumber? // null),
+      own_deprecations: ($own | tonumber? // null),
       excerpt: (if $ex == "" then null else $ex end), subject_digest: $d, digest_algo: $a, meta: {generated_at: $now}}' > "$SD/install-smoke.json.tmp" \
     && mv "$SD/install-smoke.json.tmp" "$SD/install-smoke.json"
 fi

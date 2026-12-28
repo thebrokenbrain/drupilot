@@ -397,7 +397,13 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
       elif .replacement_available == true then "rewrite"
       elif .replacement_available == false then "blocked"
       else "verify" end;
-    def sev: if .action == "note" or .action == "composer-required" then "info"
+    # A module the site already requires from contrib still needs the
+    # info.yml that names it as core rewritten (drupal:contact ->
+    # contact:contact): a warning, as a rewrite. Its use in code, or a theme
+    # composer provides, needs nothing.
+    def sev: if .action == "note" or (.action == "composer-required"
+                  and (.kind == "theme" or (.file | test("\\.info\\.yml$") | not))) then "info"
+             elif .action == "composer-required" then "warning"
              elif .action == "rewrite" or .action == "verify" or .action == "test-update" then "warning" else "error" end;
     def msg:
       (if .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what

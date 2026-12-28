@@ -75,6 +75,15 @@ printf '{"W-000000000000": "nope"}\n' > "$T_TMP/rbad.json"
 mf --rationale "$T_TMP/rbad.json"
 assert_eq "an id the worklist does not have: exit 1" "$T_RC" "1"
 assert_match "  it names it" "$(t_err)" "W-000000000000"
+# An item fixed by hand that no worklist lists any more (the pipeline ran
+# again from upgrade: the 1.3 site test) is kept when the decision log names it.
+t_run "$T_SH" "$T_REPO/scripts/analysis/log-decision.sh" --subject "$S" --kind post-port-fix --what "Fixed by hand" --why "worklist W-0000000000ab, the info.yml dependency"
+printf '{"W-0000000000ab": "Fixed by hand: the dependency is the contrib project now."}\n' > "$T_TMP/rlost.json"
+mf --no-write --rationale "$T_TMP/rlost.json" --json
+assert_eq "an id the decision log names: kept, with a warning" "$T_RC|$(jq -r '.rationale["W-0000000000ab"] != null' "$T_OUT")" "0|true"
+assert_match "  the warning names it" "$(t_err)" "W-0000000000ab"
+mf --rationale "$T_TMP/rbad.json"
+assert_eq "  an id it does not name: still refused" "$T_RC" "1"
 printf '["not", "an", "object"]\n' > "$T_TMP/rarr.json"
 mf --rationale "$T_TMP/rarr.json"
 assert_eq "a rationale that is not an object of texts: exit 1" "$T_RC" "1"

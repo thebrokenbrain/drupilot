@@ -159,6 +159,23 @@ t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.j
 assert_eq "manual: a method a core class lost and a core include file that is gone (not the module's own method, not one Rector changes, not in tests/)" \
   "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-m3","F-m1"]'
 assert_eq "  a module of a site keeps its own viability-report.md" "$([[ -f "$BED/.drupilot/modules/m/viability-report.md" ]] && echo yes)" "yes"
+# The hygiene table's suggested fix, from the raw metadata lint report of the
+# assessment (the findings do not carry it); "-" when the lint gives none.
+RAWD="$(project_state_dir "$SUB")/raw"; mkdir -p "$RAWD"
+printf '%s\n' '{"findings":[{"check":"undeclared-deps","file":"m.info.yml","line":3,"suggestion":"Add x:x | here"},{"check":"config-schema","file":"m.info.yml","line":3,"suggestion":""}]}' > "$RAWD/04-assess-metadata.json"
+{ fnd F-m1 catalog metadata:undeclared-deps m.info.yml '{file}' warning current metadata; fnd F-m2 catalog metadata:config-schema m.info.yml '{file}' warning current metadata; } | jq -s . | run
+HREP="$(project_artifacts_dir "$SUB")/viability-report.md"
+assert_eq "the hygiene table gives the lint's suggested fix, its | escaped" \
+  "$(grep -c '| undeclared-deps | .* | Add x:x \\| here |$' "$HREP")|$(grep -c '| config-schema | .* | - |$' "$HREP")" "1|1"
+rm -rf "$RAWD"
+# A plugin annotation's replacement_since: the first minor with the attribute
+# of every annotation the files use (config/plugin-attributes.json), since
+# the catalog cannot name one for every plugin type (the 1.3 site test: "?").
+mkdir -p "$SUB/src/Plugin/Block"; printf '<?php\n/**\n * @Block(\n *   id = "x",\n * )\n */\nclass X {}\n' > "$SUB/src/Plugin/Block/X.php"
+fnd F-pa phpstan catalog src/Plugin/Block/X.php 'X' warning next-major soft | jq -c '.symbol = "plugin annotation"' | jq -s . | run
+assert_eq "a plugin annotation: replacement_since from the attribute of its type" \
+  "$(jq -c '.soft_deprecations | map([.symbol, .replacement_since])' "$T_OUT")" '[["plugin annotation","10.2"]]'
+rm -rf "$SUB/src/Plugin"
 fnd F-s1 phpstan function.deprecated m.module 'f1()' error next-major soft \
   | jq -c '.symbol = "node_access_grants" | .message = "Call to deprecated function node_access_grants(): in drupal:11.4.0 and is removed from drupal:13.0.0. Use x."' | jq -s . | run
 assert_eq "a soft symbol the catalog does not have: the versions of its message" \
