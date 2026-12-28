@@ -123,6 +123,13 @@
 #                      calls from there. On when the range or the target
 #                      admits that major. An error: the hook would stop
 #                      running silently; move it into the .module file.
+#   cache-delete-all   A ->deleteAll() call in a file that also reads cache
+#                      items with allow_invalid (->get($cid, TRUE),
+#                      ->getMultiple($cids, TRUE)): drupal-rector replaces
+#                      invalidateAll(), removed in the check's removed_in,
+#                      with deleteAll(), and a deleted item can no
+#                      longer be read that way. A warning when the port added
+#                      it: tag the items and call Cache::invalidateTags().
 #
 # Diff-aware: when the subject is tracked by git, every finding is attributed —
 # "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -170,7 +177,7 @@ set -euo pipefail
 # shellcheck source=../lib/php-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/php-scan.sh"
 
-ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected"
+ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all"
 SUBJECT=""
 BASE=""
 NO_DIFF=0
@@ -930,6 +937,20 @@ if check_on event-dispatch-order; then
         }' "$TMP/edo.code")
     done < "$FILES"
   fi
+fi
+
+# --- Check: cache-delete-all ----------------------------------------------------
+# config/port-checks.json: deleteAll() next to a read with allow_invalid.
+if check_on cache-delete-all; then
+  while IFS= read -r f; do
+    php_code_lines "$f" > "$TMP/cda.code"
+    grep_q -i -E -- '->[[:space:]]*get(Multiple)?[[:space:]]*\([^;]*,[[:space:]]*TRUE[[:space:]]*\)' "$TMP/cda.code" || continue
+    while IFS=: read -r line _; do
+      [[ -n "$line" ]] || continue
+      add_finding cache-delete-all "$f" "$line" "$(introduced "$f" "$line")" \
+        "deleteAll() removes the cache items, but this file also reads items with allow_invalid (get(\$cid, TRUE)), which still returns an invalidated item and not a deleted one. drupal-rector writes deleteAll() for invalidateAll(), which core removed; if that read is meant to find what the old call invalidated, tag the items when they are written and call Cache::invalidateTags() instead, the other replacement core names (https://www.drupal.org/node/3500622)."
+    done < <(grep -n -E -- '->[[:space:]]*deleteAll[[:space:]]*\(' "$TMP/cda.code" 2> /dev/null || true)
+  done < "$FILES"
 fi
 
 # --- Report ---------------------------------------------------------------------

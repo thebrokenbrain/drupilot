@@ -413,6 +413,11 @@ if [[ "$FIX" == "1" ]]; then
     # phpcbf returns 1 when it fixed something and 2 on real errors; neither is fatal here.
     # In --json mode keep phpcbf's report off stdout so the only thing there is JSON.
     if [[ "$AS_JSON" == "1" ]]; then run_tool phpcbf >&2 || true; else run_tool phpcbf || true; fi
+    # drupal/coder can put a use statement above declare(strict_types=1).
+    while IFS= read -r _f; do
+      [[ -n "$_f" ]] && log_warn "phpcbf put a use statement above declare(strict_types=1) in ${_f#"$DRUPAL_ROOT"/}, which PHP refuses: moved the declare back to the top."
+    done < <(find "$DRUPAL_ROOT/$SUBJECT_REL" -type f \( -name '*.php' -o -name '*.module' -o -name '*.inc' -o -name '*.install' -o -name '*.theme' -o -name '*.profile' -o -name '*.test' \) \
+               -not -path '*/vendor/*' -not -path '*/node_modules/*' -exec bash -c '. "$1"; shift; php_declare_first "$@"' _ "$(plugin_root)/scripts/lib/common.sh" {} + 2> /dev/null || true)
     hr
   fi
   TARGETS=("$SUBJECT_REL")

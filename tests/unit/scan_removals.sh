@@ -216,6 +216,16 @@ printf '{"require": {"drupal/forum": "^1"}}\n' > "$N/composer.json"
 t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
 assert_eq "  composer.json requires the project: composer-required" "$(jq -c '[.findings[] | .action]' "$T_OUT")" '["composer-required"]'
 
+# The site's composer.json counts too (site test acme115: stable9 required at
+# the root, the theme blocked).
+S="$T_TMP/site"; mkdir -p "$S/web/core/lib" "$S/web/themes/custom/st"
+printf '<?php\n' > "$S/web/core/lib/Drupal.php"
+printf '{"require": {"drupal/core-recommended": "^12", "drupal/stable9": "^1"}}\n' > "$S/composer.json"
+printf 'name: St\ntype: theme\nbase theme: stable9\ncore_version_requirement: ^11.4 || ^12\n' > "$S/web/themes/custom/st/st.info.yml"
+t_run "$T_SH" "$SR" --subject "$S/web/themes/custom/st" --target 12 --source 11 --range '^11.4 || ^12' --offline --json
+assert_eq "a base theme the site's composer.json requires: composer-required, no hard break" \
+  "$(jq -c '[.findings[] | [.name, .action]], .hard_breaks' "$T_OUT" | tr '\n' ' ')" '[["stable9","composer-required"]] [] '
+
 # next_major_removals: what the major after the target removes (the 1.1 site
 # test: nothing said that toolbar, declared for 11.5, is gone in Drupal 12).
 X="$T_TMP/nextmajor"; mkdir -p "$X"

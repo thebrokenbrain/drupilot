@@ -172,8 +172,21 @@ if printf '%s' "$CMD" | grep_q -E '(^|[;&|[:space:]])git[[:space:]]+([^;&|]*[[:s
   REASON="This command runs 'git push', which publishes commits to a remote."
 fi
 
-# Any reference to the Drupal GitLab hosts or an issue fork remote.
-if printf '%s' "$CMD" | grep_q -E "${GITLAB_SSH_HOST//./\\.}|${GITLAB_HTTPS_HOST//./\\.}|git@git\.drupal\.org:issue/|/issue/"; then
+# A curl or wget that sends something: a write method, a body, a form, an upload.
+CURL_WRITES=0
+if printf '%s' "$CMD" | grep_q -iE '(^|[;&|[:space:]])(curl|wget)([[:space:]]|$)' \
+   && { printf '%s' "$CMD" | grep_q -iE '(^|[[:space:]])(-[a-z]*X[[:space:]]*|--request[[:space:]=]+|--method=)(POST|PUT|PATCH|DELETE)([[:space:]]|$)' \
+        || printf '%s' "$CMD" | grep_q -E '(^|[[:space:]])(-[A-Za-z]*[dFT]|--data[a-z-]*|--form[a-z-]*|--json|--upload-file|--post-(data|file))([[:space:]=]|$)'; }; then
+  CURL_WRITES=1
+fi
+
+# A reference to the Drupal GitLab hosts or an issue fork remote, when it can
+# change something there: a remote set up for an issue fork, a curl or wget
+# that sends something, an ssh. Reading (git clone, fetch, ls-remote, a curl
+# GET of a file or of the API) leaves the machine nothing.
+if printf '%s' "$CMD" | grep_q -E "${GITLAB_SSH_HOST//./\\.}|${GITLAB_HTTPS_HOST//./\\.}|git@git\.drupal\.org:issue/|/issue/" \
+   && { [[ "$CURL_WRITES" == "1" ]] \
+        || printf '%s' "$CMD" | grep_q -E '(^|[;&|[:space:]])(git[[:space:]]+([^;&|]*[[:space:]])?remote[[:space:]]+(add|set-url)|ssh)([[:space:]]|$)'; }; then
   OUTWARD=1
   [[ -z "$REASON" ]] && REASON="This command targets the Drupal.org GitLab (issue fork remote)."
 fi
@@ -184,9 +197,9 @@ if printf '%s' "$CMD" | grep_q -E '(^|[;&|[:space:]])glab[[:space:]]+([^;&|]*[[:
   REASON="This command uses 'glab mr', which opens or manages a Merge Request."
 fi
 
-# curl to a GitLab API endpoint (.../api/v4/...), typically MR creation.
-if printf '%s' "$CMD" | grep_q -iE '(^|[;&|[:space:]])curl([[:space:]]|$)' \
-   && printf '%s' "$CMD" | grep_q -E '/api/v[0-9]+/'; then
+# curl that sends something to a GitLab API endpoint (.../api/v4/...),
+# typically MR creation. A GET only reads.
+if [[ "$CURL_WRITES" == "1" ]] && printf '%s' "$CMD" | grep_q -E '/api/v[0-9]+/'; then
   OUTWARD=1
   REASON="This command calls a GitLab API endpoint with curl (likely to open/manage an MR)."
 fi

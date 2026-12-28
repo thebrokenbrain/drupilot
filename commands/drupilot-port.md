@@ -26,7 +26,7 @@ working directory. The commands below are filled in with the first argument
 is empty, put the subject's path in its place. A `--php X.Y` in `$ARGUMENTS` names the PHP target the port expects. The
 setup froze it in the plan, and the port never changes it: once the Drupal root is
 known, read the frozen value with
-`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; DRUPILOT_PROJECT_DIR=<drupal_root> plan_get .php.final'`.
+`bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; plan_get_own "<subject>" .php.final'`.
 If it differs from X.Y (or there is no frozen plan), stop before changing any file
 and tell the developer to re-plan with `/drupilot-setup <path> --php X.Y`. If it
 matches, go on as usual.
@@ -72,7 +72,7 @@ tell the user to run `/drupilot-setup` first and stop.
   echo "drupal_target=$(resolve_drupal_target)"; \
   echo "core_strategy=$(config_get_noalias DRUPILOT_CORE_TARGET_STRATEGY auto)"; \
   PROOT="$(subject_project_root "$SUBJECT" 2>/dev/null || true)"; \
-  echo "draft_range=$([[ -n "$PROOT" ]] && plan_get .range.strategy "$PROOT" 2>/dev/null) $([[ -n "$PROOT" ]] && plan_get .range.constraint "$PROOT" 2>/dev/null)"; \
+  echo "draft_range=$(plan_get_own "$SUBJECT" .range.strategy) $(plan_get_own "$SUBJECT" .range.constraint)"; \
   echo "target_major=$(DRUPILOT_PROJECT_DIR="${PROOT:-$SUBJECT}" target_names_major)"; \
   echo "use_digests=$(config_get DRUPILOT_USE_DIGESTS_RULES true)"; \
   echo "digests_ref=$(config_get DRUPILOT_DIGESTS_REF main)"; \
@@ -165,7 +165,7 @@ Then read the declared range and the `require.php` floor from the frozen plan,
 never from a script's own output (H4):
 
 ```bash
-DRUPILOT_PROJECT_DIR="<drupal_root>" bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; plan_get .range.constraint; plan_get .php.require_php'
+bash -c '. "${CLAUDE_PLUGIN_ROOT}/scripts/lib/common.sh"; plan_get_own "${1}" .range.constraint; plan_get_own "${1}" .php.require_php' -- "$subject"
 ```
 
 The first line is the `core_version_requirement` to apply in Step 6; the second,
@@ -173,7 +173,7 @@ when present, the `require.php` to declare (the plan omits it when the range kee
 no previous major).
 When the plan holds a `require.php` (for `^10 || ^11`, since Drupal 10 allows PHP
 8.1 while the port needs a higher floor), add `"require": { "php": "<require_php>" }`
-to `composer.json` using the **exact** value `plan_get .php.require_php` returns
+to `composer.json` using the **exact** value `plan_get_own … .php.require_php` returns
 (`DRUPILOT_REQUIRE_PHP_FLOOR=detect`, the default, derives the real floor such as
 `>=8.1`; `target` keeps `>=<target>`). Also relay `php_floor_target_compatible`
 (false → the code uses a construct newer than the target) and the
@@ -417,7 +417,7 @@ Apply only the mechanical compatibility edits, preserving behavior:
   ```
 
   A missing `core_version_requirement` is blocking — the helper adds it. When the
-  plan holds a `require.php` (`plan_get .php.require_php`, i.e. keeping Drupal 10),
+  plan holds a `require.php` (`plan_get_own "<subject>" .php.require_php`, i.e. keeping Drupal 10),
   add `"require": { "php": "<require_php>" }` to `composer.json` using that exact
   value, so a D10 + low-PHP site is blocked at install, not at runtime.
 - **Twig 3**: replace removed filters/functions and `{% spaceless %}` with their

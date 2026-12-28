@@ -738,8 +738,12 @@ recommend_core_target() {
     else
       rationale+=("PHP floor is the target ($php_target); keeping Drupal $pv declares composer require.php \">=$php_target\". (Set DRUPILOT_REQUIRE_PHP_FLOOR=detect to derive a narrower, code-based floor.)")
     fi
-    warnings+=("Drupal $pv's own minimum is PHP $pphp, but this port's floor is ${effective_floor:-$php_target}. require.php \"$require_php\" blocks D$pv sites below that floor at install time (composer) rather than fataling at runtime. If you do not need the D$pv transition window, drop to '^$t'.")
-    if [[ "$has_composer" != "true" ]]; then
+    # A floor Drupal $pv itself requires needs no require.php to be enforced.
+    local floor_by_core=false
+    version_ge "$pphp" "${effective_floor:-$php_target}" && floor_by_core=true
+    [[ "$floor_by_core" == "true" ]] \
+      || warnings+=("Drupal $pv's own minimum is PHP $pphp, but this port's floor is ${effective_floor:-$php_target}. require.php \"$require_php\" blocks D$pv sites below that floor at install time (composer) rather than fataling at runtime. If you do not need the D$pv transition window, drop to '^$t'.")
+    if [[ "$has_composer" != "true" && "$floor_by_core" != "true" ]]; then
       warnings+=("This module has no composer.json, so require.php cannot be declared anywhere — an info.yml-only '$kp' module has NO way to enforce the PHP floor, and a D$pv + low-PHP site would install and fatal. Either add a composer.json with \"require\": { \"php\": \"$require_php\" }, or declare '^$t' only.")
       suggested+=("Add a composer.json declaring \"require\": { \"php\": \"$require_php\" } (or drop to '^$t'), so the PHP floor of the '$kp' declaration is actually enforced.")
     fi

@@ -87,3 +87,32 @@ phpcs_ruleset_value() {
     | sed -n 's/.*value="\([^"]*\)".*/\1/p'
   return 0
 }
+
+# php_declare_first FILE... -> put declare(strict_types=...) back before the use
+# statements when phpcbf left them above it. drupal/coder's fully-qualified-name
+# fixer adds its use statement right after the file docblock when the file has
+# no other one, above the declare, and PHP then refuses the file ("strict_types
+# declaration must be the very first statement"). Only that layout is changed:
+# the declare line moves up to just before the first top-level use, with one
+# blank line after it. Prints each file it repaired. Never fails.
+php_declare_first() {
+  local f tmp
+  for f in "$@"; do
+    [[ -f "$f" ]] || continue
+    awk '/^use [^;]+;[[:space:]]*$/ && !u { u = NR } /^declare\(strict_types=[01]\);[[:space:]]*$/ && !d { d = NR }
+         END { exit !(u && d && u < d) }' "$f" 2> /dev/null || continue
+    tmp="$(mktemp "$f.drupilot.XXXXXX" 2> /dev/null)" || continue
+    if awk '
+      FNR == NR { if (!u && $0 ~ /^use [^;]+;[[:space:]]*$/) u = FNR
+                  if (!d && $0 ~ /^declare\(strict_types=[01]\);[[:space:]]*$/) { d = FNR; decl = $0 }
+                  line[FNR] = $0; next }
+      FNR == u { print decl; print "" }
+      FNR == d { next }
+      FNR == d + 1 && $0 == "" && line[d - 1] == "" { next }
+      { print }' "$f" "$f" > "$tmp" 2> /dev/null && [[ -s "$tmp" ]]; then
+      cat "$tmp" > "$f" && printf '%s\n' "$f"
+    fi
+    rm -f "$tmp"
+  done
+  return 0
+}

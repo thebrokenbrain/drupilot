@@ -39,7 +39,8 @@
 #                      blocking dependency, never rewritten
 #   verify             whether a release covers C is unknown (--offline, no
 #                      curl, the feed unreachable)
-#   composer-required  composer.json already requires drupal/PROJECT
+#   composer-required  composer.json (the subject's, or its Drupal root's,
+#                      which installs it) already requires drupal/PROJECT
 #   decision           a removed base theme: a person picks the new one
 #   test-update        a removed theme a test runs on: the test names a theme
 #                      core still ships ('stark' unless it needs a theme's
@@ -278,11 +279,15 @@ fi
 jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
   | {k: .[0], v: .[1], file: .[2], line: (.[3] | tonumber), evidence: (.[4:] | join("\t"))})' "$TMP/rec.tsv" > "$TMP/rec.json"
 
-# composer.json's drupal/* requires.
+# The drupal/* requires of the subject's composer.json and of its Drupal
+# root's: a site that already requires the contrib project has it installed.
 REQS="[]"
-if [[ -f "$SUBJECT/composer.json" ]]; then
-  REQS="$(jq -c '[(.require // {}) | keys[] | select(startswith("drupal/")) | ltrimstr("drupal/")]' "$SUBJECT/composer.json" 2> /dev/null || printf '[]')"
-fi
+# (Read even offline, where ROOT stays unset: reading writes nothing.)
+_REQ_ROOT="${ROOT:-$(subject_project_root "$SUBJECT" 2> /dev/null || true)}"
+for _cj in "$SUBJECT/composer.json" ${_REQ_ROOT:+"$_REQ_ROOT/composer.json"}; do
+  [[ -f "$_cj" ]] || continue
+  REQS="$(jq -c --argjson r "$REQS" '$r + [(.require // {}) | keys[] | select(startswith("drupal/")) | ltrimstr("drupal/")] | unique' "$_cj" 2> /dev/null || printf '%s' "$REQS")"
+done
 
 # The candidate findings, before the release feed: a dependency names a
 # removed module as core's (drupal:NAME or NAME), a base theme a removed

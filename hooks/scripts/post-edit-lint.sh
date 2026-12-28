@@ -27,7 +27,7 @@ set -uo pipefail
 # Only the shared-library domains this hook may reach (scripts/dev/check.sh,
 # gate lib-defs, checks the list with a static scan, where a function name in a
 # message counts too).
-_DRUPILOT_LIBS="core paths config subject ddev state"
+_DRUPILOT_LIBS="core paths config subject ddev state phpcs"
 # shellcheck source=../../scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/common.sh" 2>/dev/null || true
 
@@ -148,6 +148,7 @@ CHANGED_NOTE=""
 if [[ "$MODE" == "autofix" ]]; then
   BEFORE="$(cksum "$FILE" 2>/dev/null || true)"
   ( cd "$DRUPAL_ROOT" 2>/dev/null && $RUNNER "$PHPCBF_BIN" --standard="$STD" ${TV_ARGS[@]+"${TV_ARGS[@]}"} ${PHASE1_ARGS[@]+"${PHASE1_ARGS[@]}"} "$REL" >/dev/null 2>&1 ) || true
+  php_declare_first "$FILE" >/dev/null 2>&1 || true
   AFTER="$(cksum "$FILE" 2>/dev/null || true)"
   [[ -n "$BEFORE" && "$BEFORE" != "$AFTER" ]] && \
     CHANGED_NOTE="phpcbf auto-corrected coding-standard issues in ${REL} (the file on disk was modified). "

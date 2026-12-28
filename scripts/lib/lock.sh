@@ -140,9 +140,10 @@ lock_path() {
   return 0
 }
 
-# lock_merge_json <json-object> [project_dir] -> merge the object's top-level
-# keys into the lockfile in ONE atomic write (temp file + mv), stamping
-# .drupilot_version. A missing, empty or blank lock starts as {"schema": 1};
+# lock_merge_json <json-object> [project_dir] [jq-filter] -> merge the object's
+# top-level keys into the lockfile in ONE atomic write (temp file + mv),
+# stamping .drupilot_version. <jq-filter> (plugin-controlled; the object is $o)
+# changes the lock first, in the same write. A missing, empty or blank lock starts as {"schema": 1};
 # an existing one is never given a schema it lacks (a 0.9 lock stays schema
 # 0: CC-10, ADR 0015). Returns 1 without jq, for a value that is not a JSON
 # object, for a lock that is not one JSON object (left as it is), or when the
@@ -164,7 +165,7 @@ lock_merge_json() {
     *) return 1;;
   esac
   tmp="$(mktemp "${f}.XXXXXX" 2> /dev/null)" || return 1
-  if jq --argjson o "$obj" --arg pv "$(plugin_version)" '. + $o | .drupilot_version = $pv' "$f" > "$tmp" 2> /dev/null \
+  if jq --argjson o "$obj" --arg pv "$(plugin_version)" "(${3:-.})"' | . + $o | .drupilot_version = $pv' "$f" > "$tmp" 2> /dev/null \
      && jq -e -s 'length == 1 and (.[0] | type == "object")' "$tmp" > /dev/null 2>&1; then
     mv -f "$tmp" "$f"
   else
@@ -242,14 +243,18 @@ lock_resolve() {
 # lock_show [project_dir] -> pretty-print the lockfile JSON to STDOUT so the
 # developer can inspect the frozen toolchain. The Rector rule audit is shown as
 # its version and its number of rules (scripts/analysis/rector-rule-audit.sh
-# --json prints it whole). Returns 1 (with a note on stderr) when there is no
+# --json prints it whole), the plans of the root's other modules as one line of
+# facts each. Returns 1 (with a note on stderr) when there is no
 # lock yet. Read-only.
 lock_show() {
   local f; f="$(lock_path "${1:-}")"
   if [[ -r "$f" ]] && have_cmd jq; then
     jq 'if (.rector_rule_audit | type) == "object"
         then .rector_rule_audit = {rector_version: .rector_rule_audit.rector_version, rules: ((.rector_rule_audit.rules // []) | length)}
-        else . end' "$f" 2>/dev/null || cat "$f"
+        else . end
+        | if (.upgrade_plans | type) == "object"
+          then .upgrade_plans |= map_values({phase: .upgrade_plan_phase, range: .upgrade_plan.range.constraint?, target: .upgrade_plan.target.major?, hash: .upgrade_plan_hash})
+          else . end' "$f" 2>/dev/null || cat "$f"
     return 0
   fi
   log_info "No lockfile yet at $f."

@@ -44,6 +44,7 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `meta.services-class` | human | template | rule `metadata:services-class` | — |
 | `meta.submodule-core-req` | codemod | info-yml | rule `metadata:submodule-core-req` | `severity`: `error, warning` |
 | `meta.undeclared-deps` | human | template | rule `metadata:undeclared-deps` | — |
+| `safety.cache-delete-all` | ai-templated | template | rule `port-safety:cache-delete-all` | — |
 | `safety.class-case` | codemod | yaml-edit | rule `port-safety:class-case` | `file_ere`: `\.ya?ml$` |
 | `safety.config-schema-sequence` | ai-templated | template | rule `port-safety:config-schema-sequence` | — |
 | `safety.event-dispatch-order` | ai-templated | template | rule `port-safety:event-dispatch-order` | — |

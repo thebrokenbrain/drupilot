@@ -416,8 +416,8 @@ scripts/analysis/upgrade-path.sh --subject <DIR> --phase final --root <drupal_ro
 0021), pass `--range '<its .range.constraint>'` instead of a strategy and ask no
 core-target tab; exit 2 stops the stage with its message, a
 `final-changes-frozen` refusal means re-running the setup) and read the
-values to apply from it: `plan_get .range.constraint` and `plan_get .php.require_php`
-(with `DRUPILOT_PROJECT_DIR=<drupal_root>`). Apply the range to the main `info.yml`
+values to apply from it: `plan_get_own <DIR> .range.constraint` and `plan_get_own <DIR> .php.require_php`
+(this module's own plan: a test-bed can hold several). Apply the range to the main `info.yml`
 AND every submodule with
 `scripts/analysis/set-core-requirement.sh --subject <DIR> --requirement '<value>'`
 (dry-run first with `--dry-run --json`; a submodule left on `^8.8 || ^9 || ^10`

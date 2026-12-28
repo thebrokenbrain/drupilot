@@ -13,6 +13,55 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Drupal 12 guide explains why a functional test counts one assertion
+  fewer on Drupal 12 (core no longer asserts that the test's modules
+  installed), and that a site updated from Drupal 11 needs a cache rebuild
+  before `updatedb`.
+
+- The toolchain data said no drush release installs on Drupal 12; it now says
+  that drush 15.0.0-rc1 does, and why drupilot still pins none.
+- A test that died before its tearDown, as in a pre-port baseline where the
+  module cannot be installed yet, left its tables in the test database, often
+  the site's own. `run-phpunit.sh` removes them after a failed run with core's
+  `run-tests.sh --clean`.
+- The contribution guard asked before commands that only read from Drupal.org's
+  GitLab (a `git clone`, a `curl` GET of its API). It still asks before a push, a
+  `glab mr`, an issue-fork remote, and a `curl` that sends anything there.
+- `install-smoke.sh` reported a passing run as failed when PHPUnit colored its
+  verdict line; it reads the output without colors.
+- `core-strategy.sh` no longer warns that a PHP floor must be enforced with
+  `require.php` when the floor is the previous major's own minimum, which core
+  already enforces ("Drupal 11's own minimum is PHP 8.3, but this port's floor
+  is 8.3").
+- `deps-status.sh` (and so the assessment) called a dependency on contact,
+  toolbar or another module Drupal 12 moved to contrib "Drupal core, always
+  available" for a Drupal 12 target; its contrib release now decides.
+- A module or theme that needs something Drupal 12 moved to contrib (the
+  stable9 base theme, the contact module, ...) was reported blocked even when the
+  site's `composer.json` already required that project: the scan read only the
+  subject's own `composer.json`.
+- The port-safety checks warn when the port writes `deleteAll()` in a file
+  that reads cache items with allow_invalid (`get($cid, TRUE)`): drupal-rector
+  replaces `invalidateAll()`, removed in Drupal 12, that way, and the deleted
+  items can no longer be read (`cache-delete-all`).
+- phpcbf (drupal/coder) can add a use statement above
+  `declare(strict_types=1)` in a file that had none, and PHP then refuses the
+  file. The port's autofix and the post-edit hook put the declare back on top.
+- The toolchain install turned a project's `"allow-plugins": true` into a list
+  of two plugins, so Composer then refused every other one (composer/installers
+  included) and the next `composer require` failed. A project that allows every
+  plugin is left as it is.
+
+### Changed
+
+- **Each module keeps its own frozen upgrade plan.** On a Drupal root with
+  several modules, planning one replaced the plan of the one before: going back
+  to it resolved it again, and a step could read the other module's core range.
+  The lock now keeps them all (`upgrade_plans`, ADR 0036). A root with one
+  module has the same lock as before, and existing locks need nothing.
+
 ## [1.2.1] - 2026-12-14
 
 ### Fixed

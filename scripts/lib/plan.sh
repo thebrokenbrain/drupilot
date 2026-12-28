@@ -992,51 +992,77 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# The frozen plan (ADR 0018): .upgrade_plan, .upgrade_plan_hash,
-# .upgrade_plan_phase and .data_hash in the Drupal root's lock.
+# The frozen plans (ADR 0018, ADR 0036), in the Drupal root's lock: the plan
+# frozen last in .upgrade_plan, .upgrade_plan_hash, .upgrade_plan_phase and
+# .data_hash, and the same four keys of each other module of the root in
+# .upgrade_plans[MACHINE_NAME].
 # ---------------------------------------------------------------------------
 
-# plan_get JQPATH [ROOT] -> one value of the frozen plan: `.upgrade_plan |
-# JQPATH` of ROOT's lock (default DRUPILOT_PROJECT_DIR, else $PWD), a string
-# raw, anything else as compact JSON (false and 0 included); nothing when the
-# value is null. Returns 1 when the lock holds no plan (or JQPATH is not a jq
-# path). Read-only: it never creates the state dir (lock_path). The way every
-# stage reads a version (H4): `plan_get .php.final "$ROOT"`.
+# _plan_jq_defs -> jq: holder($mn), the object of a lock that holds $mn's plan
+# (the lock itself, or its upgrade_plans entry; $mn "": the lock itself), {}
+# when there is none.
+_plan_jq_defs() {
+  cat <<'JQ'
+def holder($mn):
+  if $mn == "" or (.upgrade_plan | type == "object" and .subject.machine_name? == $mn) then .
+  else (if (.upgrade_plans | type) == "object" then .upgrade_plans[$mn] else null end) as $o
+    | (if ($o | type) == "object" then $o else {} end) end;
+JQ
+}
+
+# plan_get JQPATH [ROOT] [MACHINE_NAME] -> one value of a frozen plan:
+# `.upgrade_plan | JQPATH` of ROOT's lock (default DRUPILOT_PROJECT_DIR, else
+# $PWD), a string raw, anything else as compact JSON (false and 0 included);
+# nothing when the value is null. With MACHINE_NAME, that module's plan;
+# without, the one frozen last: right for what the modules of a root share (the
+# target major, the test-bed's core and PHP), never for a declared range.
+# Returns 1 when the lock holds no such plan (or JQPATH is not a jq path).
+# Read-only: it never creates the state dir (lock_path). The way every stage
+# reads a version (H4): `plan_get .php.final "$ROOT"`.
 plan_get() {
-  local p="${1:-}" f
+  local p="${1:-}" mn="${3:-}" f
   [[ -n "$p" ]] && have_cmd jq || return 1
   f="$(lock_path "${2:-${DRUPILOT_PROJECT_DIR:-$PWD}}")"
   [[ -r "$f" ]] || return 1
   # -s: an empty lock is no plan (jq 1.6's -e exits 0 on no input at all).
-  jq -e -s 'length == 1 and (.[0].upgrade_plan | type == "object")' "$f" > /dev/null 2>&1 || return 1
-  jq -r ".upgrade_plan | ($p) | select(. != null) | if type == \"string\" then . else tojson end" "$f" 2> /dev/null || return 1
+  jq -e -s --arg mn "$mn" "$(_plan_jq_defs)"' length == 1 and (.[0] | holder($mn).upgrade_plan | type == "object")' "$f" > /dev/null 2>&1 || return 1
+  jq -r --arg mn "$mn" "$(_plan_jq_defs)"" holder(\$mn).upgrade_plan | ($p) | select(. != null) | if type == \"string\" then . else tojson end" "$f" 2> /dev/null || return 1
   return 0
 }
 
-# plan_get_own SUBJECT PATH -> plan_get PATH from the lock of SUBJECT's Drupal
-# root, only when the frozen plan is SUBJECT's (its subject.machine_name): a
-# test-bed shared by several modules keeps one plan, maybe another module's.
-# Nothing otherwise.
+# plan_get_own SUBJECT PATH -> plan_get PATH of SUBJECT's own frozen plan, in
+# the lock of its Drupal root (a test-bed can be shared by several modules).
+# Nothing when it has none.
 plan_get_own() {
-  local subj="${1:-}" p="${2:-}" root mn pmn
+  local subj="${1:-}" p="${2:-}" root mn
   [[ -n "$subj" && -d "$subj" && -n "$p" ]] || return 0
   root="$(subject_project_root "$subj" 2> /dev/null || true)"; [[ -n "$root" ]] || root="$subj"
   mn="$(subject_machine_name "$subj" 2> /dev/null || true)"
-  pmn="$(plan_get .subject.machine_name "$root" 2> /dev/null || true)"
-  [[ -n "$mn" && "$pmn" == "$mn" ]] || return 0
-  plan_get "$p" "$root" 2> /dev/null || true
+  [[ -n "$mn" ]] || return 0
+  plan_get "$p" "$root" "$mn" 2> /dev/null || true
   return 0
 }
 
-# plan_frozen [ROOT] -> the frozen plan, keys sorted and indented as
-# upgrade-path.sh prints it (byte for byte the output that was frozen), or
-# nothing. Read-only.
+# plan_frozen_hash ROOT MACHINE_NAME -> the hash kept with that module's frozen
+# plan, or nothing. Read-only.
+plan_frozen_hash() {
+  local f
+  [[ -n "${2:-}" ]] && have_cmd jq || return 0
+  f="$(lock_path "${1:-$PWD}")"
+  [[ -r "$f" ]] || return 0
+  jq -r --arg mn "$2" "$(_plan_jq_defs)"' holder($mn).upgrade_plan_hash // empty' "$f" 2> /dev/null || true
+  return 0
+}
+
+# plan_frozen [ROOT] [MACHINE_NAME] -> the frozen plan (that module's, else the
+# one frozen last), keys sorted and indented as upgrade-path.sh prints it (byte
+# for byte the output that was frozen), or nothing. Read-only.
 plan_frozen() {
   local f
   have_cmd jq || return 0
   f="$(lock_path "${1:-${DRUPILOT_PROJECT_DIR:-$PWD}}")"
   [[ -r "$f" ]] || return 0
-  jq -S 'select(.upgrade_plan | type == "object") | .upgrade_plan' "$f" 2> /dev/null || true
+  jq -S --arg mn "${2:-}" "$(_plan_jq_defs)"' holder($mn).upgrade_plan | select(type == "object")' "$f" 2> /dev/null || true
   return 0
 }
 
@@ -1044,8 +1070,9 @@ plan_frozen() {
 # ROOT's lock in one write: {upgrade_plan: PLAN, upgrade_plan_hash:
 # json_hash(canon_json_hashable PLAN) (meta excluded), upgrade_plan_phase:
 # PHASE, data_hash: PLAN.data_hash}, through lock_merge_json (the rest of the
-# lock is kept). Returns 1 on a bad PHASE, a PLAN that is not an object, no
-# hasher, or a failed write.
+# lock is kept). The plan of another module that was there moves to
+# upgrade_plans, which holds PLAN's module no longer. Returns 1 on a bad PHASE,
+# a PLAN that is not an object, no hasher, or a failed write.
 plan_freeze() {
   local plan="${1:-}" phase="${2:-}" root="${3:-${DRUPILOT_PROJECT_DIR:-$PWD}}" h obj
   case "$phase" in draft|final) : ;; *) return 1;; esac
@@ -1055,11 +1082,18 @@ plan_freeze() {
   [[ -n "$h" ]] || return 1
   obj="$(printf '%s' "$plan" | jq -c --arg h "$h" --arg ph "$phase" \
     '{upgrade_plan: ., upgrade_plan_hash: $h, upgrade_plan_phase: $ph, data_hash: .data_hash}')" || return 1
-  lock_merge_json "$obj" "$root"
+  # Inside the lock, never as an argument: a site's plans can exceed its limit.
+  # shellcheck disable=SC2016  # $o is lock_merge_json's jq variable
+  lock_merge_json "$obj" "$root" '
+    (.upgrade_plan | if type == "object" then (.subject.machine_name? // "") else "" end) as $was
+    | (if (.upgrade_plans | type) == "object" then .upgrade_plans else {} end) as $others
+    | ($others + (if $was == "" then {} else {($was): {upgrade_plan, upgrade_plan_hash, upgrade_plan_phase, data_hash}} end)
+       | del(.[$o.upgrade_plan.subject.machine_name? // ""])) as $n
+    | if $n == {} then del(.upgrade_plans) else .upgrade_plans = $n end'
 }
 
 # plan_for_subject ROOT SUBJECT -> the upgrade plan a stage renders its
-# configs from (H4): the plan frozen in ROOT's lock when it is SUBJECT's, else
+# configs from (H4): SUBJECT's plan frozen in ROOT's lock, else
 # a fresh draft from scripts/analysis/upgrade-path.sh (nothing written).
 # Nothing, and return 1, when neither resolves (the resolver refuses, or the
 # version data cannot plan).
@@ -1068,10 +1102,8 @@ plan_for_subject() {
   [[ -n "$subj" && -d "$subj" ]] && have_cmd jq || return 1
   mn="$(subject_machine_name "$subj" 2> /dev/null || true)"
   if [[ -n "$root" && -n "$mn" ]]; then
-    fz="$(plan_frozen "$root")"
-    if [[ -n "$fz" && "$(printf '%s' "$fz" | jq -r '.subject.machine_name // ""' 2> /dev/null)" == "$mn" ]]; then
-      printf '%s\n' "$fz"; return 0
-    fi
+    fz="$(plan_frozen "$root" "$mn")"
+    if [[ -n "$fz" ]]; then printf '%s\n' "$fz"; return 0; fi
   fi
   out="$("$BASH" "$(plugin_root)/scripts/analysis/upgrade-path.sh" --subject "$subj" ${root:+--root "$root"} \
     --phase draft --json 2> /dev/null < /dev/null)" || return 1

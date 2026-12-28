@@ -142,6 +142,11 @@ The lock keeps the frozen plan with its hash (`upgrade_plan`,
 request is the same. A change of drupilot's version data never moves a
 frozen plan.
 
+Each module keeps its own plan. When several modules share one Drupal root,
+the plan frozen last is in those keys and the others are in `upgrade_plans`,
+by machine name (ADR 0036): porting a second module, or going back to the
+first one, never loses or mixes up a range.
+
 ## Core removals
 
 A major can remove core modules, themes and libraries the code still uses:

@@ -174,6 +174,20 @@
       "description": "The phase of the frozen plan: draft (setup, static signals) or final (port, with the analyzer signal).",
       "enum": ["draft", "final"]
     },
+    "upgrade_plans": {
+      "description": "The frozen plans of the root's other modules, by machine name, each with the four keys above and data_hash as they were frozen (ADR 0036). Absent while the root has one plan; the module of upgrade_plan is never in it.",
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["upgrade_plan", "upgrade_plan_hash", "upgrade_plan_phase"],
+        "properties": {
+          "upgrade_plan": {"type": "object", "required": ["schema_version"]},
+          "upgrade_plan_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "upgrade_plan_phase": {"enum": ["draft", "final"]}
+        }
+      }
+    },
     "data_hash": {
       "description": "The version data the frozen plan was resolved with (the plan's own data_hash).",
       "type": "string",

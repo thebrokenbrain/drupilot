@@ -82,7 +82,7 @@ if [[ -z "$PLAN" ]]; then
 fi
 
 # The block: the facts a prompt needs, from the plan only (H4).
-printf '%s\n' "$PLAN" | jq -r --arg frozen "$([[ -n "$ROOT" && "$(plan_frozen "$ROOT" 2> /dev/null | jq -r '.subject.machine_name // empty' 2> /dev/null)" == "$(printf '%s' "$PLAN" | jq -r '.subject.machine_name')" ]] && echo yes || echo no)" '
+printf '%s\n' "$PLAN" | jq -r --arg frozen "$([[ -n "$ROOT" && "$(plan_frozen "$ROOT" "$(printf '%s' "$PLAN" | jq -r '.subject.machine_name')" 2> /dev/null)" ]] && echo yes || echo no)" '
   def j(a): (a // []) | map(tostring) | join(" ");
   "drupilot plan (\(if $frozen == "yes" then "frozen, \(.meta.phase // "draft")" else "a draft, not frozen" end)):",
   "  subject: \(.subject.machine_name) (\(.subject.type)), source Drupal \(.source.major) (\(.source.track))",
