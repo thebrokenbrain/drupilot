@@ -13,6 +13,26 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- [ADR 0037](docs/contributing/adr/0037-what-2.0-would-break.md), proposed:
+  what a 2.0 would remove and rename. Nothing changes in 1.x.
+
+### Changed
+
+- A stage that starts from the inputs another stage was analysed with copies
+  its reports instead of running Rector, PHPStan and the other tools again:
+  on the lab site's acme_core the validate stage's analysis went from 34
+  seconds to 1, with the same reports. The code, the Composer files, the
+  lock, the DDEV and tool configs, the settings (`DRUPILOT_*` and
+  `.drupilot.json`) and the other extensions of the site must all be
+  unchanged; a crash, a `php -l` run without Docker or an unread release feed
+  is never copied. `extract.sh --fresh` runs everything, and so does
+  `DRUPILOT_DETERMINISTIC=false`.
+- On a whole site, `ddev-add-ons.sh` removes the ddev-drupal-contrib commands
+  meant for a module at the repo root (`poser`, `symlink-project`,
+  `expand-composer-json`) while they are still the add-on's own.
+
 ## [1.5.0] - 2026-12-28
 
 ### Changed
