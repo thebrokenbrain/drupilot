@@ -29,7 +29,8 @@ carries none) to match, and tag the commit `vX.Y.Z`.
   requires (`composer-required`) was an info note the worklist deferred,
   although the module's info.yml still names it as core's: it is a warning
   now, in the human lane as a replaceable dependency (depend on
-  `contact:contact`). A theme composer already provides stays an info note.
+  `contact:contact`). A use of it in code, and a theme composer already
+  provides, stay info notes.
 - The viability report showed "?" as the replacement of a plugin annotation:
   it is now the first core minor that has the attribute of every annotation
   type the module uses (`config/plugin-attributes.json`: 10.2 for `@Block`).

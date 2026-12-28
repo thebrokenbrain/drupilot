@@ -216,7 +216,15 @@ assert_eq "a contrib-moved module named in code only: dependency-removed, verify
   '[["dependency-removed","forum","src/B.php",5,"verify"]] [false] '
 printf '{"require": {"drupal/forum": "^1"}}\n' > "$N/composer.json"
 t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
-assert_eq "  composer.json requires the project: composer-required" "$(jq -c '[.findings[] | .action]' "$T_OUT")" '["composer-required"]'
+assert_eq "  composer.json requires the project: composer-required, its use in code only an info note" \
+  "$(jq -c '[.findings[] | [.action, .severity]]' "$T_OUT")" '[["composer-required","info"]]'
+printf 'name: N\ntype: module\ncore_version_requirement: ^10.3\ndependencies:\n  - drupal:forum\n' > "$N/n.info.yml"
+t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
+assert_eq "  the info.yml that names it as core: a warning to resolve" \
+  "$(jq -c '[.findings[] | [.file, .severity]]' "$T_OUT")" '[["n.info.yml","warning"],["src/B.php","info"]]'
+printf 'name: N\ntype: module\ncore_version_requirement: ^10.3\ndependencies:\n  - forum:forum\n' > "$N/n.info.yml"
+t_run "$T_SH" "$SR" --subject "$N" --target 11 --source 10 --range '^10.3 || ^11' --offline --json
+assert_eq "  once it names the project, no warning is left" "$(jq -c '[.findings[] | select(.severity != "info")]' "$T_OUT")" '[]'
 
 # The site's composer.json counts too (site test acme115: stable9 required at
 # the root, the theme blocked).
