@@ -43,6 +43,8 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `meta.services-arity` | human | template | rule `metadata:services-arity` | — |
 | `meta.services-class` | human | template | rule `metadata:services-class` | — |
 | `meta.submodule-core-req` | codemod | info-yml | rule `metadata:submodule-core-req` | `severity`: `error, warning` |
+| `meta.theme-base` | human | template | rule `metadata:theme-base` | — |
+| `meta.theme-libraries` | human | template | rule `metadata:theme-libraries` | — |
 | `meta.undeclared-deps` | human | template | rule `metadata:undeclared-deps` | — |
 | `safety.cache-delete-all` | ai-templated | template | rule `port-safety:cache-delete-all` | — |
 | `safety.class-case` | codemod | yaml-edit | rule `port-safety:class-case` | `file_ere`: `\.ya?ml$` |

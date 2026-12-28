@@ -13,6 +13,43 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+
+- `remove-toolchain.sh --configs` also deletes the root configs drupilot
+  rendered (`rector.php`, `rector-compat.php`, `phpstan.neon`,
+  `phpcs.xml.dist`) while each is byte for byte the render the lock recorded
+  and git does not track it, and PHPStan's `.phpstan-cache/`; an edited or a
+  committed one is kept and listed.
+- The site-update guide covers a site going from Drupal 11 to 12: the
+  baseline on Drupal 11, the core modules and themes that moved to contrib,
+  PHP 8.5 and Drush, the cache rebuild before `updatedb`, and a prompt.
+
+### Changed
+
+- The core range keeps no floor below the one of an extension of the same
+  Drupal root the module depends on (its `dependencies:` and a custom base
+  theme, outside core), read from that extension's frozen plan or its
+  `info.yml`. In the 1.3 site test, acme_contact kept '^11.4 || ^12' while it
+  needs acme_core, which starts at 11.5.
+- The port report names the core the pre-port test baseline ran on. On your
+  own site already on the target major (a baseline taken after the core
+  update), it says that what the update broke shows as fixed by the port, not
+  as a regression, and how to take the baseline on the old core.
+- The install smoke test of a theme places a block in one of the theme's
+  visible regions and checks that the page shows it: an HTTP 200 alone also
+  passed with a theme that rendered nothing (a page template without its
+  regions now fails; checked on the 1.3 site test's themes and on a theme
+  built to fail).
+- The metadata lint checks a theme too: a missing `base theme:` key, a base
+  theme found neither in core nor in the site (a core theme the target
+  removed stays with the removals scan), and a library of the theme's own in
+  `libraries:` that its `libraries.yml` does not define (`theme-base`,
+  `theme-libraries`).
+- `core-strategy.sh` no longer gives a theme with no PHP of its own the PHP
+  floor scan's advice (confirm it with PHPCompatibility) or the Rector
+  replacements' one: its templates, libraries and base theme decide its
+  compatibility.
+
 ## [1.3.1] - 2026-12-28
 
 ### Added

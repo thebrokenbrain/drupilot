@@ -73,6 +73,25 @@ printf '{"packages-dev": [{"name": "drupal/coder"}, {"name": "drupal/core-dev"}]
 t_run "$T_SH" "$RT" --dir "$R" --yes --json
 assert_eq "Composer fails but require-dev no longer lists it: removed, still installed as a dependency" \
   "$T_RC|$(jq -c '[.status, .still_installed]' "$T_OUT")|$(grep -c 'composer remove' "$T_TMP/calls")" '0|["removed",["drupal/coder"]]|1'
+# --configs: a root config drupilot rendered goes while it is the render the
+# lock recorded and git does not track it; an edited or a committed one stays.
+C2="$T_TMP/site2"; mkdir -p "$C2/web/core/lib" "$C2/.phpstan-cache/x"; printf '<?php\n' > "$C2/web/core/lib/Drupal.php"
+printf '{"require-dev": {}}\n' > "$C2/composer.json"
+git -C "$C2" init -q
+for f in rector.php rector-compat.php phpstan.neon phpcs.xml.dist; do
+  printf 'render of %s\n' "$f" > "$C2/$f"
+  DRUPILOT_PROJECT_DIR="$C2" lock_set_json ".templates[\"$f\"]" "{\"sha256\": \"sha256:$(sha256_hex < "$C2/$f")\"}" > /dev/null
+done
+printf 'edited\n' >> "$C2/phpstan.neon"
+git -C "$C2" add phpcs.xml.dist
+t_run "$T_SH" "$RT" --dir "$C2" --configs --dry-run --json
+assert_eq "--configs: the untouched untracked renders and .phpstan-cache/ go, an edited or a tracked one stays" \
+  "$T_RC|$(jq -c '[.status, .configs, [.configs_kept[].file]]' "$T_OUT")" '0|["dry-run",["rector.php","rector-compat.php",".phpstan-cache/"],["phpstan.neon","phpcs.xml.dist"]]'
+t_run "$T_SH" "$RT" --dir "$C2" --configs --yes --json
+assert_eq "  with --yes they are deleted, with no Composer call" \
+  "$(jq -r .status "$T_OUT")|$(find "$C2" -mindepth 1 -maxdepth 1 ! -name .git ! -name web -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')" "removed|composer.json phpcs.xml.dist phpstan.neon "
+t_run "$T_SH" "$RT" --dir "$C2" --json
+assert_eq "without --configs no config is looked at" "$(jq -c '[.status, .configs]' "$T_OUT")" '["nothing",[]]'
 assert_exit "an unknown flag: exit 1" 1 "$T_SH" "$RT" --bogus
 assert_eq "install-toolchain.sh keeps the snapshot on your own site only" \
   "$(grep -c 'testbed_kind "\$ROOT")" != "none" ]] || toolchain_origin_snapshot' "$T_REPO/scripts/env/install-toolchain.sh")" "1"

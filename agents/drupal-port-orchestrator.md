@@ -259,7 +259,7 @@ re-run of an earlier stage does not undo a later one.
 When the Drupal root is the developer's own site (not a test-bed drupilot built:
 `testbed_kind` is `none`), the final summary says that drupilot's dev toolchain
 is in the site's `composer.json`, and that
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/remove-toolchain.sh" --dir <root> --dry-run`
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/env/remove-toolchain.sh" --dir <root> --configs --dry-run`
 shows what it would take out (`--yes` removes it). Run the removal only when the
 developer asks: it changes the site's `composer.json` and `composer.lock`.
 

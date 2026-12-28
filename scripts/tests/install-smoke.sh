@@ -8,7 +8,9 @@
 # and runs it with the bed's PHPUnit: a BrowserTestBase site installs the
 # subject (core's strict config schema check included), serves the front page
 # as anonymous and as an administrator plus admin/config, uninstalls it and
-# serves the front page again. The test lives outside the subject, so it is
+# serves the front page again; a theme, made the default, also shows a block
+# placed in one of its visible regions ('content' when it has one), so the
+# page is the theme's own. The test lives outside the subject, so it is
 # never part of the patch, and it is NOT a test of the module's behaviour:
 # preservation stays not-verified-no-tests; this only adds install evidence.
 #
@@ -131,7 +133,11 @@ sed_inplace "$LOG" -e "s/$(printf '\033')\\[[0-9;]*m//g" 2> /dev/null || true
 DEPR="$(grep -o -E '(^|[^t] )Deprecations: [0-9]+' "$LOG" | grep -o -E '[0-9]+$' | sed -n '1p' || true)"
 if [[ "$RC" -eq 0 ]] && grep_q -E '^OK( \(|,)' "$LOG"; then
   STATUS="passed"
-  log_ok "$MN installs, serves its pages and uninstalls on core ${CORE:-?} (install evidence only: no test of its behaviour ran)."
+  if [[ "$TYP" == "theme" ]]; then
+    log_ok "$MN installs, renders a block in its region and uninstalls on core ${CORE:-?} (install evidence only: no test of its behaviour ran)."
+  else
+    log_ok "$MN installs, serves its pages and uninstalls on core ${CORE:-?} (install evidence only: no test of its behaviour ran)."
+  fi
   [[ -z "$DEPR" ]] || log_warn "$DEPR runtime deprecation(s) were triggered (soft unless the analysis says otherwise): see $LOG"
 elif [[ "$RC" -eq 126 || "$RC" -eq 127 ]]; then
   blocked "PHPUnit could not be executed (exit $RC)."

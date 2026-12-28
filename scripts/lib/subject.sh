@@ -402,6 +402,46 @@ subject_digest_algo() {
   return 0
 }
 
+# subject_dependency_floor <subject> <previous_major> -> "MAJOR.MINOR<TAB>why":
+# the highest floor on the previous major among the extensions of the same
+# Drupal root the subject depends on (its `dependencies:` and its `base
+# theme`), outside core: a module or theme found under the root. Each one's
+# range is its frozen plan's, else its info.yml's. A dependency whose range
+# keeps no previous major gives its lowest leg above it (the subject cannot
+# keep that major either). The 1.3 site test: acme_contact ('^11.4') depends on
+# acme_core ('^11.5 || ^12'), so it cannot install on 11.4. Prints nothing
+# for a loose subject or when nothing raises it.
+subject_dependency_floor() {
+  local subj="${1:-}" prev="${2:-}" root info mn f dir rng leg best="" why=""
+  [[ -n "$subj" && -d "$subj" && -n "$prev" ]] || return 0
+  root="$(subject_project_root "$subj" 2> /dev/null || true)"
+  [[ -n "$root" && -d "$root" ]] || return 0
+  info="$(subject_info_file "$subj" 2> /dev/null || true)"
+  [[ -n "$info" ]] || return 0
+  for mn in $(info_yml_dependencies "$info" | sed 's/.*://') $(info_yml_value "$info" 'base theme'); do
+    case "$mn" in ""|false) continue;; esac
+    [[ "$mn" =~ ^[a-z0-9_]+$ ]] || continue
+    f="$(find "$root" \( -name vendor -o -name node_modules -o -name .git -o -name .drupilot -o -name files -o -path '*/core' \) -prune \
+          -o -type f -name "$mn.info.yml" -print 2> /dev/null | sed -n '1p')"
+    [[ -n "$f" ]] || continue
+    dir="$(dirname "$f")"
+    [[ "$dir" != "$subj" ]] || continue
+    rng="$(plan_get_own "$dir" .range.constraint)"
+    [[ -n "$rng" && "$rng" != "null" ]] || rng="$(subject_core_requirement "$dir" 2> /dev/null || true)"
+    rng="$(printf '%s' "$rng" | tr -d "\"'")"
+    [[ -n "$rng" ]] || continue
+    leg="$(core_verify_legs "$rng" | awk -F. -v p="$prev" '!d && $1 + 0 == p + 0 { print ($2 == "" ? $1 ".0" : $0); d = 1 }')"
+    [[ -n "$leg" ]] || leg="$(core_verify_legs "$rng" | awk -F. -v p="$prev" '!d && $1 + 0 > p + 0 { print ($2 == "" ? $1 ".0" : $0); d = 1 }')"
+    [[ -n "$leg" ]] || continue
+    if [[ -z "$best" ]] || ! version_ge "$best" "$leg"; then
+      best="$leg"; why="it depends on $mn, whose core range '$rng' starts at $leg"
+    fi
+  done
+  [[ -z "$best" ]] || printf '%s\t%s\n' "$best" "$why"
+  return 0
+}
+
+
 # subject_project_root <subject> -> the Drupal root (DDEV project) the
 # subject is ported in, as ddev-up.sh resolves it: the Drupal root above the
 # subject; for a LOOSE checkout (copy/symlink origin, or not placed yet) the
