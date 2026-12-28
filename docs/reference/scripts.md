@@ -316,7 +316,9 @@ saw, and the next extraction drops the items it fixed), or the path of a
 file the port changed, relative to the subject: the why of a manual edit
 (manual_edits[].why), or of a file a tool changed too (port-report.sh
 shows it under "Also explained"); with no git history, any file of the
-subject. Any other key is refused. A previous manifest's rationale is kept
+subject. An item id no worklist of the port lists any more (fixed by hand,
+then the pipeline run again from upgrade) is kept with a warning when the
+subject's decision log names it; any other key is refused. A previous manifest's rationale is kept
 for the keys still valid, except an item it listed as resolved that is
 open again (a revert); each named file keeps the hash it had when its why
 was given (rationale_hashes), and rationale_stale lists the files changed
@@ -4651,10 +4653,12 @@ Usage:
   --dry-run      render the test and print the command; PHPUnit is not run
   --no-record    do not write install-smoke.json to the state dir
   --json         {status, machine_name, type, core, test_file, phpunit_rc,
-                  deprecations, excerpt} on STDOUT; status: passed | failed |
-                  blocked | dry-run (deprecations: the runtime deprecations
-                  PHPUnit counted, core's own included, which the static
-                  analysis may not see: read them in phpunit.log;
+                  deprecations, own_deprecations, excerpt} on STDOUT; status:
+                  passed | failed | blocked | dry-run (deprecations: the
+                  runtime deprecations PHPUnit counted, core's, contrib's and
+                  other extensions' included, which the static analysis may
+                  not see: read them in phpunit.log; own_deprecations: those
+                  whose report names the subject, its machine name or path;
                   excerpt: the tail of PHPUnit's output on failure)
 
 The result is recorded in the subject's hidden state dir (install-smoke.json,

@@ -47,12 +47,12 @@
     {
       "change_record": null,
       "edit": "legacy_widgets.info.yml",
-      "why": null
+      "why": "Its core_version_requirement only, which set-core-requirement.sh sets to the port's range."
     },
     {
       "change_record": null,
       "edit": "modules/legacy_widgets_extra/legacy_widgets_extra.info.yml",
-      "why": null
+      "why": "Its core_version_requirement only, which set-core-requirement.sh sets to the port's range."
     }
   ],
   "metadata_lint": {

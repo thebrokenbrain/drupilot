@@ -159,6 +159,14 @@ t_run "$T_SH" "$AS" --subject "$BED/web/modules/custom/m" --findings "$T_TMP/f.j
 assert_eq "manual: a method a core class lost and a core include file that is gone (not the module's own method, not one Rector changes, not in tests/)" \
   "$(jq -c '[.manual_items[].finding_id]' "$T_OUT")" '["F-m3","F-m1"]'
 assert_eq "  a module of a site keeps its own viability-report.md" "$([[ -f "$BED/.drupilot/modules/m/viability-report.md" ]] && echo yes)" "yes"
+# A plugin annotation's replacement_since: the first minor with the attribute
+# of every annotation the files use (config/plugin-attributes.json), since
+# the catalog cannot name one for every plugin type (the 1.3 site test: "?").
+mkdir -p "$SUB/src/Plugin/Block"; printf '<?php\n/**\n * @Block(\n *   id = "x",\n * )\n */\nclass X {}\n' > "$SUB/src/Plugin/Block/X.php"
+fnd F-pa phpstan catalog src/Plugin/Block/X.php 'X' warning next-major soft | jq -c '.symbol = "plugin annotation"' | jq -s . | run
+assert_eq "a plugin annotation: replacement_since from the attribute of its type" \
+  "$(jq -c '.soft_deprecations | map([.symbol, .replacement_since])' "$T_OUT")" '[["plugin annotation","10.2"]]'
+rm -rf "$SUB/src/Plugin"
 fnd F-s1 phpstan function.deprecated m.module 'f1()' error next-major soft \
   | jq -c '.symbol = "node_access_grants" | .message = "Call to deprecated function node_access_grants(): in drupal:11.4.0 and is removed from drupal:13.0.0. Use x."' | jq -s . | run
 assert_eq "a soft symbol the catalog does not have: the versions of its message" \

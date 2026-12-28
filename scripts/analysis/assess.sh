@@ -185,13 +185,27 @@ if [[ -n "$CORE_DIR" ]]; then
   done
 fi
 
+# The first core minor that has the attribute of every plugin annotation the
+# module still uses (config/plugin-attributes.json, by the files of its
+# "plugin annotation" findings): the soft deprecation's replacement_since,
+# which the catalog cannot give for every plugin type at once.
+PA_SINCE=""
+_pafiles="$(jq -r '.findings[]? | select(.symbol == "plugin annotation") | .file // empty' "$FINDINGS" 2> /dev/null | LC_ALL=C sort -u)"
+if [[ -n "$_pafiles" ]]; then
+  _anns="$(printf '%s\n' "$_pafiles" | while IFS= read -r _f; do
+      [[ -f "$SUBJECT/$_f" ]] && sed -n 's/^[[:space:]]*\*[[:space:]]*@\([A-Z][A-Za-z]*\)(.*/\1/p' "$SUBJECT/$_f" 2> /dev/null
+    done | LC_ALL=C sort -u | jq -R . | jq -s -c . 2> /dev/null || printf '[]')"
+  PA_SINCE="$(jq -r --argjson a "${_anns:-[]}" '[.types[]? | select(.annotation as $n | $a | index($n)) | .since]
+      | map(split(".") | map(tonumber)) | max // empty | map(tostring) | join(".")' "$(plugin_root)/config/plugin-attributes.json" 2> /dev/null || true)"
+fi
+
 DOC="$TMP/assess.json"
 NEXTM="$(next_major_removals "$SUBJECT" "$TMAJ")"
 jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "$WORKLIST" --slurpfile cs "$TMP/cs.json" --slurpfile dp "$TMP/deps.json" \
   --slurpfile life "$(plugin_root)/config/deprecations.json" --argjson hb "$HB" --slurpfile cat "$CAT" \
   --arg mn "$MN" --arg type "$TYPE" --arg curreq "$CUR_REQ" --argjson admits "$CUR_ADMITS" --arg thr "$THRESH" \
   --arg policy "$POLICY" --arg dt "$(resolve_drupal_target)" --arg pt "$(resolve_php_target)" \
-  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg cns "$CORE_NS" --argjson gone "$GONE" '
+  --arg sd "$(subject_digest "$SUBJECT")" --argjson da "$(subject_digest_algo)" --arg cns "$CORE_NS" --argjson gone "$GONE" --arg pas "$PA_SINCE" '
   $f[0] as $F | $w[0] as $W | $cs[0] as $C | $dp[0] as $D
   | ($F.findings | map(select(.scope == "current"))) as $cur
   # The PHPStan occurrences a (merged) finding stands for, and those of the
@@ -282,7 +296,8 @@ jq -n -c --argjson nm "${NEXTM:-null}" --slurpfile f "$FINDINGS" --slurpfile w "
               | ([$F.findings[] | select(.class == "soft" and .symbol == $s) | (.message // "")
                   | capture("in (drupal:)?(?<deprecated_in>[0-9]+\\.[0-9]+(\\.[0-9]+)?) and [^.]*?(drupal:)?(?<removed_in>[0-9]+\\.[0-9]+(\\.[0-9]+)?)")] | .[0] // {}) as $mv
               | ($lc[$s] // $mv) | {symbol: $s, deprecated_in: (.deprecated_in // null), removed_in: (.removed_in // null),
-              effort: (.effort // null), replacement_since: (.replacement_since // null)})),
+              effort: (.effort // null),
+              replacement_since: (.replacement_since // (if $s == "plugin annotation" and $pas != "" then $pas else null end))})),
      auto_fixable: {rector_official_files: ([$cur[] | select(.tool == "rector") | .file] | unique | length),
                     rector_official_rules: ([$cur[] | select(.tool == "rector")] | group_by(.message)
                       | map({key: .[0].message, value: ([.[].file] | unique | length)}) | from_entries)},
@@ -322,6 +337,11 @@ rawsum() {  # rawsum TOOL -> a short summary of the stage's raw report
   jq -r 'del(.meta) | tostring | .[0:1500]' "$f" 2> /dev/null || printf '_unreadable_'
   return 0
 }
+hyg_raw() {  # the raw metadata lint report of the assessment (its suggestions), else an empty one
+  local f; f="$(find "$(project_state_path "$SUBJECT")/raw" -name "[0-9][0-9]-assess-metadata.json" 2> /dev/null | sed -n '1p')"
+  if [[ -n "$f" ]] && jq -e 'type == "object"' "$f" > /dev/null 2>&1; then printf '%s' "$f"; else printf '%s' "$TMP/no-metadata.json"; printf '{}\n' > "$TMP/no-metadata.json"; fi
+  return 0
+}
 hbs() { if [[ "$(j ".hard_break_categories.$1 | length")" -gt 0 ]]; then printf 'present'; else printf 'not detected'; fi; }
 hbn() { jc ".hard_break_categories.$1 | if length == 0 then \"-\" else map(\"\`\" + . + \"\`\") | join(\", \") end"; }
 render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viability-report.md" \
@@ -346,7 +366,10 @@ render_template "$(plugin_root)/templates/viability-report.md.tmpl" "$ART/viabil
   "INFO_YML_STATUS=$(j '.info_yml | "- `core_version_requirement` present: \(.core_version_requirement_present)\n- admits the target major: \(.d11_compatible)\n- every submodule admits it: \(.submodules_d11_compatible)"')" \
   "TARGET_CORE_REQUIREMENT=$(j '.recommended_core_version_requirement // "-"')" \
   "HYGIENE_SUMMARY=$(j '"\(.hygiene.error) error(s), \(.hygiene.warn) warning(s), \(.hygiene.info) info."')" \
-  "HYGIENE_ROWS=$(jq -r '[.findings[] | select(.class == "metadata")] | if length == 0 then "| - | - | - | - | - |" else map("| \(.severity) | \(.rule | sub("^metadata:"; "")) | `\(.file | gsub("\\|"; "\\|")):\(.line // "")` | \(.message | gsub("\\|"; "\\|")) | - |") | join("\n") end' "$FINDINGS")" \
+  "HYGIENE_ROWS=$(jq -r --slurpfile raw "$(hyg_raw)" '([($raw[0].findings // [])[] | {key: "\(.check)\u001f\(.file)\u001f\(.line // "")", value: (.suggestion // "")}] | from_entries) as $sug
+      | [.findings[] | select(.class == "metadata")] | if length == 0 then "| - | - | - | - | - |" else map((.rule | sub("^metadata:"; "")) as $c
+        | ($sug["\($c)\u001f\(.file)\u001f\(.line // "")"] // "") as $fix
+        | "| \(.severity) | \($c) | `\(.file | gsub("\\|"; "\\|")):\(.line // "")` | \(.message | gsub("\\|"; "\\|")) | \(if $fix == "" then "-" else ($fix | gsub("\\|"; "\\|")) end) |") | join("\n") end' "$FINDINGS")" \
   "CONTRIB_DEPENDENCY_ROWS=$(j '(.dependencies.list | if length == 0 then "| - | - | - |" else map("| `\(.project)` | \(.d11 // "unknown")\(if .constraint_admits_ready == false then " from major \(.ready_majors | join(", ")), but composer.json requires `\(.constraint)`: widen it" else "" end) | \(.url // "") |") | join("\n") end) + (if .dependencies.offline == true then "\n\n> Checked offline: drupal.org was not asked about them, so every contrib dependency is `unknown` and none of them is counted as blocking." + (if any((.core_removals // [])[]; .action == "blocked") then " A removed core module whose contrib replacement has no release that covers the range still is (the removals scan reads the release feed itself: see Core removals)." else "" end) else "" end)')" \
   "NEXT_STEP=/drupilot-port" \
   "PHASE1_SUMMARY=$(j '"the info.yml requirement, the \(.auto_fixable.rector_official_files) Rector file(s), the \(.rubric.manual) manual item(s)" + (if .rubric.hard_breaks > 0 then " and the hard breaks (" + (.hard_breaks | join(", ")) + ")" else "" end) + ", then the tests."')" \

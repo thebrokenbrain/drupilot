@@ -32,7 +32,8 @@
       "required": ["packages", "standards"],
       "properties": {
         "packages": {"type": "object", "additionalProperties": {"type": "string"}},
-        "standards": {"type": "array", "items": {"type": "string"}}
+        "standards": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}, "description": "The polyfill rulesets the tree lacks, said once per root."}
       }
     },
     "replacements": {

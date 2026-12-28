@@ -44,7 +44,9 @@
 # file the port changed, relative to the subject: the why of a manual edit
 # (manual_edits[].why), or of a file a tool changed too (port-report.sh
 # shows it under "Also explained"); with no git history, any file of the
-# subject. Any other key is refused. A previous manifest's rationale is kept
+# subject. An item id no worklist of the port lists any more (fixed by hand,
+# then the pipeline run again from upgrade) is kept with a warning when the
+# subject's decision log names it; any other key is refused. A previous manifest's rationale is kept
 # for the keys still valid, except an item it listed as resolved that is
 # open again (a revert); each named file keeps the hash it had when its why
 # was given (rationale_hashes), and rationale_stale lists the files changed
@@ -173,6 +175,17 @@ if git -C "$SUBJECT" rev-parse --git-dir > /dev/null 2>&1; then
     git -C "$SUBJECT" -c core.quotepath=false ls-files --others --exclude-standard -- "$@" 2> /dev/null | sed 's/^/A\t/' || true
   } | awk -F'\t' 'NF >= 2 { print substr($1, 1, 1) "\t" $2 }' | LC_ALL=C sort -u -t "$(printf '\t')" -k2,2 > "$TMP/files.tsv" || true
 fi
+# An info.yml whose only change is its core_version_requirement line is what
+# set-core-requirement.sh writes: with no rationale for it, the manual edit
+# says so (the second site test listed it with no reason).
+printf '[]\n' > "$TMP/toolinfo.json"
+if [[ -n "$BASE_SHA" ]]; then
+  awk -F'\t' '$1 == "M" && $2 ~ /\.info\.yml$/ { print $2 }' "$TMP/files.tsv" | while IFS= read -r _f; do
+    _ch="$(git -C "$SUBJECT" diff -U0 --relative "$REF" -- "$_f" 2> /dev/null | grep -E '^[+-]' | grep -v -E '^(\+\+\+|---) ' || true)"
+    [[ -n "$_ch" ]] || continue
+    printf '%s\n' "$_ch" | grep_q -v -E '^[+-][[:space:]]*core_version_requirement:' || printf '%s\n' "$_f"
+  done | jq -R . | jq -s -c . > "$TMP/toolinfo.json" 2> /dev/null || printf '[]\n' > "$TMP/toolinfo.json"
+fi
 PATCH=""; _pn="$MN-$(target_patch_desc "$TMAJ").patch"; [[ -f "$SUBJECT/$_pn" ]] && PATCH="$_pn"
 
 # The rationale given now and the previous manifest's (with the items it
@@ -207,6 +220,21 @@ jq -n -c --slurpfile w "$W" --slurpfile r "$RES" --rawfile files "$TMP/files.tsv
    ($files | split("\n")[] | select(length > 0) | split("\t") | .[1] | select(. != null)),
    (if $git == "0" then ($ch[0] | keys[]) else empty end)] | unique' > "$TMP/keys.json"
 if [[ -n "$RATIONALE" ]]; then
+  # An item id the port's worklists no longer know (fixed by hand, then the
+  # pipeline run again from its upgrade stage, which starts the resolved
+  # record afresh: the second site test) is kept, with a warning, when this
+  # subject's decision log names it; any other unknown key is refused.
+  DLOG="$(decisions_log_file "$SUBJECT")"
+  LOST=""
+  if [[ -f "$DLOG" ]]; then
+    LOST="$(jq -r --slurpfile k "$TMP/keys.json" --rawfile dl "$DLOG" --arg s "$SUBJECT" '
+      ([$dl | split("\n")[] | select(length > 0) | (try fromjson catch null) | select(type == "object" and .subject == $s) | tostring] | join("\n")) as $mine
+      | [keys[] | select(test("^W-[0-9a-f]+$") and (. as $x | $k[0] | index($x) | not) and (. as $x | $mine | contains($x)))] | join(", ")' "$RATIONALE")"
+  fi
+  if [[ -n "$LOST" ]]; then
+    log_warn "Kept the rationale of $LOST, which no worklist of this port lists any more (an item fixed by hand before the pipeline ran again from its upgrade stage)."
+    jq -c --arg l "$LOST" '. + ($l | split(", "))' "$TMP/keys.json" > "$TMP/keys2.json" && mv -f "$TMP/keys2.json" "$TMP/keys.json"
+  fi
   BAD="$(jq -r --slurpfile k "$TMP/keys.json" '[keys[] | select(. as $x | $k[0] | index($x) | not)] | join(", ")' "$RATIONALE")"
   if [[ -n "$BAD" && -z "$BASE_SHA" ]]; then
     die "Not an item of the worklist, one the port resolved (worklist-resolved.json) or a file of the module (no git history to tell which files the port changed): $BAD." 1
@@ -260,7 +288,7 @@ fi
 DOC="$TMP/manifest.json"
 jq -n -c --slurpfile f "$F" --slurpfile w "$W" --slurpfile rr "$RR" --slurpfile at "$AT" --slurpfile dd "$DD" --slurpfile asj "$AS" \
   --slurpfile acts "$TMP/acts.json" --slurpfile dec "$TMP/dec.json" --slurpfile ps "$TMP/ps.json" --slurpfile sig "$TMP/sig.json" \
-  --slurpfile md "$TMP/meta.json" --slurpfile soft "$TMP/soft.json" --rawfile files "$TMP/files.tsv" \
+  --slurpfile md "$TMP/meta.json" --slurpfile soft "$TMP/soft.json" --rawfile files "$TMP/files.tsv" --slurpfile toolinfo "$TMP/toolinfo.json" \
   --slurpfile phpt "$TMP/phpt.json" --slurpfile lint "$TMP/lint.json" --slurpfile pc "$TMP/pc.json" --arg phpre "$PHP_WINDOW_REASONS_ERE" \
   --slurpfile res "$RES" --slurpfile keys "$TMP/keys.json" \
   --slurpfile ratprev "$TMP/ratprev.json" --slurpfile ratnew "$TMP/ratnew.json" --slurpfile prevres "$TMP/prevres.json" \
@@ -316,7 +344,7 @@ jq -n -c --slurpfile f "$F" --slurpfile w "$W" --slurpfile rr "$RR" --slurpfile 
                skipped: (($RR.digests_ran // false) != true and (($RR.rule_hits.digests // {}) | length) == 0 and ($drej | length) == 0)},
      codemods: $codemods,
      manual_edits: (if $base == "" or $rfunknown then null
-                    else [$diff[] | select(.path as $p | ($rfiles | index($p) | not) and ($cfiles | index($p) | not)) | {edit: .path, why: ($rat[.path] // null), change_record: null}] end),
+                    else [$diff[] | select(.path as $p | ($rfiles | index($p) | not) and ($cfiles | index($p) | not)) | {edit: .path, why: ($rat[.path] // (if (.path as $p | $toolinfo[0] | index($p)) then "Its core_version_requirement only, which set-core-requirement.sh sets to the port\u0027s range." else null end)), change_record: null}] end),
      # (An object value with a binary operator is wrapped whole: jq 1.6.)
      worklist: ({by_lane_status: $ls,
                  items: [$W.items[] | {id, lane, status, file, anchor, blocking, recipes: (.recipes // []), findings: (.finding_ids | length)}

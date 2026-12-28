@@ -1111,6 +1111,23 @@ PHP
   return 0
 }
 
+# phpunit_log_own_deprecations LOG MACHINE_NAME -> how many of the
+# deprecations a PHPUnit log lists (each a block "N) file:line" and its
+# message, up to the next block or the verdict) name the extension: its
+# machine name as a word or a /<machine_name>/ path, the install smoke test's
+# own lines (.drupilot/smoke/, drupilot_smoke) aside. 0 for a missing log.
+phpunit_log_own_deprecations() {
+  local log="${1:-}" mn="${2:-}"
+  [[ -r "$log" && -n "$mn" ]] || { printf '0\n'; return 0; }
+  AWKV_mn="$mn" AWKV_p="/$mn/" awk '
+    BEGIN { mn = ENVIRON["AWKV_mn"]; p = ENVIRON["AWKV_p"]; re = "(^|[^a-z0-9_])" mn "([^a-z0-9_]|$)" }
+    function names(l) { return index(l, "/.drupilot/smoke/") == 0 && index(l, "drupilot_smoke") == 0 && (l ~ re || index(l, p) > 0) }
+    /^[0-9]+\) / { if (blk != "" && hit) n++; blk = $0; hit = names($0); next }
+    blk != "" { if (names($0)) hit = 1; if ($0 ~ /^(OK|FAILURES|ERRORS|Tests:)/) { if (hit) n++; blk = ""; hit = 0 } }
+    END { if (blk != "" && hit) n++; print n + 0 }' "$log" 2> /dev/null || printf '0\n'
+  return 0
+}
+
 # toolchain_origin_file ROOT -> <ROOT's state dir>/toolchain-origin.json: what
 # a site's composer.json had before drupilot installed its toolchain there
 # (written by toolchain_origin_snapshot, read by remove-toolchain.sh).
