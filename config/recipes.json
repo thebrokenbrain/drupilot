@@ -1207,6 +1207,27 @@
       "applies_when": {},
       "engine": "template",
       "fixtures": null,
+      "id": "safety.entity-query-access-check",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:entity-query-access-check"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/entity-query-access-check",
+      "template": {
+        "why": "An \\Drupal::entityQuery() (or ->entityQuery()) of a content entity type run without accessCheck(): from `required_from` it throws a QueryException. PHPStan reports the getQuery() chains, not these. Only for a type named literally that is one of `content_entity_types` or that the extension defines; a query kept in a variable counts as checked when an accessCheck() follows within the function's next lines, and a returned query is left to its caller."
+      },
+      "version": "c813149a1cb7"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
       "id": "safety.event-dispatch-order",
       "kind": "template",
       "lane": "ai-templated",
@@ -1285,9 +1306,30 @@
       ],
       "source": "config/port-checks.json#/checks/hook-not-collected",
       "template": {
-        "why": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is loaded apart). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone."
+        "why": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is still included when the settings form is built, but its hooks no longer run). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone."
       },
-      "version": "11db37f5595f"
+      "version": "d1a9df0f3d3e"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.list-builder-operations",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:list-builder-operations"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/list-builder-operations",
+      "template": {
+        "why": "getDefaultOperations() of an entity list builder, whose second parameter, CacheableMetadata $cacheability, is required from `required_from`. Rector copies it as a required parameter, a fatal error on every older core, whose parent declares one parameter; and leaves parent::getDefaultOperations($entity) with one argument, an ArgumentCountError from `required_from`."
+      },
+      "version": "c23d05536f68"
     },
     {
       "applies_when": {},
@@ -1355,6 +1397,48 @@
         "why": "A class with create() must implement ContainerFactoryPluginInterface (plugins) or ContainerInjectionInterface (forms/controllers); QueueWorkerBase, BlockBase, FilterBase, ActionBase and core PluginBase do not provide it."
       },
       "version": "1771f8c025b5"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.plugin-manager-attribute",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:plugin-manager-attribute"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/plugin-manager-attribute",
+      "template": {
+        "why": "A plugin manager (extends DefaultPluginManager) whose parent::__construct() names an annotation class and no attribute class: deprecated in 11.2, an InvalidArgumentException from `removed_in`."
+      },
+      "version": "df8f6c42ff6c"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.removed-usage",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:removed-usage"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/removed-usage",
+      "template": {
+        "why": "A use of something core, or a library core ships, removed: one finding per line and row of `rows`, on while the declared range or the target major admits a core from the row's `removed_in`. A row's pattern is its `ere` on the files of `globs`, or the ones of the `hard_break` category it names in config/catalog/hard-breaks.json, so that what the assessment counts is also an item of the worklist. Comments are not read. `severity` replaces the check's (a use that may be fine); a minified script (*.min.js) is always a warning, since it is a library to update; `unless_file` turns the row off when the extension ships that file."
+      },
+      "version": "469760a85ed5"
     },
     {
       "applies_when": {},
@@ -1815,6 +1899,6 @@
   "sources": {
     "config/deprecations.json": "sha256:05ba4f72f57b2541c108b3488eea15389cea68debd69cc1ec9068251c6bca3e5",
     "config/metadata-checks.json": "sha256:b051782b7a54de544e266cdd70a0849aa9e798ca253201ed693581ec704e8a95",
-    "config/port-checks.json": "sha256:68e96bd27a2713b7e2c19038fd187c5eac2ef5eb059686edf284344721d1182c"
+    "config/port-checks.json": "sha256:a7872f37c7a22578000666e301860064ace69d572fd855fc9b2afd6f02c56141"
   }
 }

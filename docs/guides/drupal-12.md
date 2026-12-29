@@ -69,6 +69,22 @@ module with `^11.4 || ^12` serves the site before and after its update.
   removed (`block_content_add_list`) and the Views plugins that declare a `theme_file`. The fix that works on
   Drupal 11 too is `'initial preprocess' => 'template_preprocess_HOOK'` in `hook_theme()`, with the function in a file
   the `.module` loads.
+- **Leftovers of older majors.** A module that comes from Drupal 9 brings `.once()`, `$.cookie()`, `{% spaceless %}`,
+  `{% filter %}` or `{% for … if %}`, the `entity.manager` service and entity queries with no `accessCheck()`. Rector
+  and PHPStan report few of them. The `removed-usage` and `entity-query-access-check` checks name each line, so they
+  are items of the worklist. `removed-usage` also warns about what depends on your code: Bootstrap 3, which stops with
+  an error on jQuery 4, the `teaser` variable of node templates, and `drush.services.yml`, which the Drush of
+  Drupal 12 does not read.
+- **Theme settings.** Drupal 12 does not run the hooks of `theme-settings.php`: the settings leave the theme's form with
+  no error. Move `THEME_form_system_theme_settings_alter()` to the `.theme` file (`hook-not-collected`).
+- **Entity list builders.** `getDefaultOperations()` takes a second parameter, required on Drupal 12 only. Rector
+  writes it as required, which is a fatal error on Drupal 11: write `?CacheableMetadata $cacheability = NULL`, and
+  pass it to the parent (`list-builder-operations`).
+- **Plugin managers.** One that names an annotation class and no attribute class throws on Drupal 12
+  (`plugin-manager-attribute`). Give it both.
+- **Dialog titles.** From Drupal 11.2 on, core writes the title of a dialog as a heading (`h1` in a modal, `h2` in the
+  others), so a theme's own rules for `h1` and `h2` change its size and font. No tool sees it: compare an open dialog
+  with the old site, and set `.ui-dialog .ui-dialog-title { font: inherit; }` where it must look as before.
 - **Table drag.** An element's `#attached` no longer works for `drupal_attach_tabledrag()`, deprecated in 11.5 and
   removed in 13: use the table's `#tabledrag` key (`tabledrag-attach`).
 - **Configuration a module installs.** `field.storage.node.body` is not installed by core from 11.3 on, and Drupal 12
@@ -112,7 +128,8 @@ module with `^11.4 || ^12` serves the site before and after its update.
   that the test's `$modules` installed (`Enabled modules: ...`); Drupal 12 installs them with the test site and asserts
   nothing. A suite with N functional tests reports N assertions fewer with the same tests, while Unit and Kernel counts
   stay equal. Compare test by test (PHPUnit's `--log-junit` file gives each test's count) before you read a lower total
-  as a weakened test.
+  as a weakened test. A test that comes from Drupal 9 loses more: each `assertText()` added an assertion, and
+  `assertSession()->pageTextContains()`, which checks the same, adds none.
 
 ## Updating the site itself
 

@@ -283,9 +283,13 @@ fi
 # next to the verdict, never folded into it.
 TEST_LENIENT="$(printf '%s' "$TEST" | jq -r '(.lenient // []) | if type == "array" then join(", ") else empty end' 2>/dev/null || true)"
 if [[ -n "$TEST_LENIENT" ]]; then
+  _ten=""
+  case "$(printf '%s' "$TEST" | jq -r '.preservation // empty' 2> /dev/null || true)" in
+    not-verified-no-tests|not-verified-blocked) _ten="No test ran with them: nothing shows that they support this core.";;
+  esac
   PRES_LINE="$PRES_LINE
 
-⚠️ **Lenient dependencies:** the tests ran with $TEST_LENIENT installed through composer-drupal-lenient on the test-bed (their \`drupal/core\` constraint ignored). The verdict does not show that they support this core."
+⚠️ **Lenient dependencies:** $TEST_LENIENT installed through composer-drupal-lenient (their \`drupal/core\` constraint ignored). ${_ten:-The verdict does not show that they support this core.}"
 fi
 
 VERDICT="$(printf '%s' "$ASSESS" | jq -r '.verdict // .effort // empty' 2>/dev/null || true)"

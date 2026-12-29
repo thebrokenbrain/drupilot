@@ -730,7 +730,9 @@ Checks (--checks selects a subset; default all):
   hook-not-collected A procedural hook ("Implements hook_NAME()") in a file
                      core stops reading for hooks from the check's
                      removed_in (12.0.0): anything but <module>.module,
-                     .profile, .install or <theme>.theme, so also the
+                     .profile, .install or <theme>.theme, so also a
+                     theme's theme-settings.php (its settings leave the
+                     form), and the
                      <module>.views.inc and .tokens.inc that
                      hook_hook_info() used to declare; and hook_hook_info()
                      and hook_module_implements_alter(), which nothing
@@ -778,6 +780,27 @@ Checks (--checks selects a subset; default all):
                      (<machine_name>_...) that no file of it defines: a fatal
                      error when the form is built or submitted. A warning:
                      it was like that before the port.
+  removed-usage      A use of something core, or a library it ships, removed
+                     (the check's rows: the Twig tags of Twig 2, .once(),
+                     $.cookie(), jQuery 3 utilities, Bootstrap 3 on jQuery 4,
+                     the teaser variable of node templates, entity.manager,
+                     drush.services.yml), in PHP, Twig, JavaScript and YAML
+                     files, comments aside. An error, or a warning for a use
+                     that may be fine and for a minified library.
+  entity-query-access-check
+                     An entityQuery('node') run without accessCheck(), a
+                     QueryException from Drupal 10: PHPStan only sees the
+                     getQuery() chains. Types named literally: core's
+                     content entities and the extension's own.
+  plugin-manager-attribute
+                     A DefaultPluginManager that names an annotation class
+                     and no attribute class: Drupal 12 throws.
+  list-builder-operations
+                     getDefaultOperations() of an entity list builder with a
+                     required CacheableMetadata while the range admits a core
+                     before 12 (Rector writes it: a fatal error there), or
+                     its parent call with one argument (an ArgumentCountError
+                     on 12).
 
 Diff-aware: when the subject is tracked by git, every finding is attributed —
 "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -1076,6 +1099,9 @@ Output: a human table on STDERR + STDOUT, or a JSON object on STDOUT with --json
   constraint admits none of the majors with a release for the target
   (drupal/address ^1.8 while only 2.x supports Drupal 11) — the port has to
   widen it, or the test-bed cannot install the dependency.
+  submodule_dependencies[] ({project, d11, url, submodules}) holds the contrib
+  projects only a submodule's *.info.yml names: they are in no total, since
+  one that is not ready stops that submodule and not the subject.
 Exit codes: 0 ok (even if a dep is not ready — that is data, not an error)
             1 usage/error. Read-only; never mutates anything.
 ```
@@ -4320,8 +4346,11 @@ removes exactly what was added since:
 `composer remove` also drops the allow-plugins entry of every package it is
 given, even of one that stays installed: the entries the snapshot had are put
 back (restored_plugins).
-A package the site already required keeps its current constraint (e.g. a
-drupal/core-dev the core update moved), and is listed as kept.
+A package the site already required stays, and is listed as kept. When
+drupilot pinned it to the exact version installed and the site's own
+constraint admits that version (~12.0.1 and 12.0.1), the site's constraint
+is put back (restored_constraints); any other one stays as it is now (e.g. a
+drupal/core-dev the core update moved).
 
 A test-bed drupilot built is refused: there the toolchain is the point, and
 /drupilot-clean removes the whole bed. Without a snapshot (the toolchain was
@@ -4341,15 +4370,18 @@ Usage:
     --subject DIR    a module/theme: its Drupal root
     --configs        also delete the root configs drupilot rendered
                      (rector.php, rector-compat.php, phpstan.neon,
-                     phpcs.xml.dist) while each is byte for byte the render
+                     phpcs.xml.dist, .ddev/config.testing.yaml) while each
+                     is byte for byte the render
                      the lock recorded and git does not track it, and
                      PHPStan's .phpstan-cache/; an edited or committed one
-                     is kept and listed
+                     is kept and listed. The block of .gitignore stays: it
+                     hides .drupilot/, which holds the reports
     --dry-run        print the plan, change nothing
     --yes            act without asking
     --json           {ok, status, root, remove: [package], kept: [{name,
                      origin, now}], unset_plugins: [plugin],
-                     restored_plugins: [plugin], unknown: [package],
+                     restored_plugins: [plugin],
+                     restored_constraints: [{name, constraint}], unknown: [package],
                      still_installed: [package], configs: [file],
                      configs_kept: [{file, reason}]} on STDOUT;
                      status: removed | nothing |
@@ -5337,7 +5369,8 @@ make-patch.sh --local patch with
 tests/fixtures/legacy_widgets.golden/golden/port-to-drupal-11.patch.
 
 The environment is the golden's: DRUPILOT_DETERMINISTIC=true, digests off,
-PHP target 8.3, Drupal core 11.4.8, every other DRUPILOT_* variable unset,
+PHP target 8.3, Drupal core 11.4.8, the core strategy keep-d10 (what auto
+chose while Drupal 10 was supported), every other DRUPILOT_* variable unset,
 a private DRUPILOT_HOME under the work dir. .github/workflows/e2e.yml runs
 it on GitHub Actions after ddev/github-action-setup-ddev.
 

@@ -22,8 +22,11 @@
 # `composer remove` also drops the allow-plugins entry of every package it is
 # given, even of one that stays installed: the entries the snapshot had are put
 # back (restored_plugins).
-# A package the site already required keeps its current constraint (e.g. a
-# drupal/core-dev the core update moved), and is listed as kept.
+# A package the site already required stays, and is listed as kept. When
+# drupilot pinned it to the exact version installed and the site's own
+# constraint admits that version (~12.0.1 and 12.0.1), the site's constraint
+# is put back (restored_constraints); any other one stays as it is now (e.g. a
+# drupal/core-dev the core update moved).
 #
 # A test-bed drupilot built is refused: there the toolchain is the point, and
 # /drupilot-clean removes the whole bed. Without a snapshot (the toolchain was
@@ -43,15 +46,18 @@
 #     --subject DIR    a module/theme: its Drupal root
 #     --configs        also delete the root configs drupilot rendered
 #                      (rector.php, rector-compat.php, phpstan.neon,
-#                      phpcs.xml.dist) while each is byte for byte the render
+#                      phpcs.xml.dist, .ddev/config.testing.yaml) while each
+#                      is byte for byte the render
 #                      the lock recorded and git does not track it, and
 #                      PHPStan's .phpstan-cache/; an edited or committed one
-#                      is kept and listed
+#                      is kept and listed. The block of .gitignore stays: it
+#                      hides .drupilot/, which holds the reports
 #     --dry-run        print the plan, change nothing
 #     --yes            act without asking
 #     --json           {ok, status, root, remove: [package], kept: [{name,
 #                      origin, now}], unset_plugins: [plugin],
-#                      restored_plugins: [plugin], unknown: [package],
+#                      restored_plugins: [plugin],
+#                      restored_constraints: [{name, constraint}], unknown: [package],
 #                      still_installed: [package], configs: [file],
 #                      configs_kept: [{file, reason}]} on STDOUT;
 #                      status: removed | nothing |
@@ -102,18 +108,35 @@ fi
 ROOT="$(cd "$ROOT" && pwd)"
 [[ -f "$ROOT/composer.json" ]] || die "No composer.json at $ROOT." 2
 
-STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; RESTORED="[]"; UNKNOWN="[]"; STILL="[]"; CFG="[]"; CFG_KEPT="[]"
+STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; RESTORED="[]"; RCON="[]"; UNKNOWN="[]"; STILL="[]"; CFG="[]"; CFG_KEPT="[]"
 emit() {
   [[ "$AS_JSON" == "1" ]] || return 0
   jq -n --arg st "$STATUS" --arg root "$ROOT" --argjson rm "$REMOVE" --argjson kept "$KEPT" \
-    --argjson un "$UNSET" --argjson rs "$RESTORED" --argjson unk "$UNKNOWN" --argjson still "$STILL" --argjson cfg "$CFG" --argjson ck "$CFG_KEPT" \
+    --argjson un "$UNSET" --argjson rs "$RESTORED" --argjson rc "$RCON" --argjson unk "$UNKNOWN" --argjson still "$STILL" --argjson cfg "$CFG" --argjson ck "$CFG_KEPT" \
     '{ok: ($st != "composer-failed"), status: $st, root: $root, remove: $rm, kept: $kept,
-      unset_plugins: $un, restored_plugins: $rs, unknown: $unk, still_installed: $still, configs: $cfg, configs_kept: $ck}'
+      unset_plugins: $un, restored_plugins: $rs, restored_constraints: $rc, unknown: $unk, still_installed: $still, configs: $cfg, configs_kept: $ck}'
   return 0
 }
 
 KIND="$(testbed_kind "$ROOT")"
 [[ "$KIND" == "none" ]] || die "$ROOT is a test-bed drupilot built ($KIND): its toolchain is what the port runs on. /drupilot-clean removes the whole bed." 2
+
+# site_constraint_admits CONSTRAINT VERSION -> 0 when a plain ^, ~ or >=
+# constraint of the site admits VERSION. Any other form is never guessed.
+site_constraint_admits() {
+  local c="$1" v="$2" op base up
+  [[ "$v" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || return 1
+  # (Last: BASH_REMATCH is the last match's.)
+  [[ "$c" =~ ^(\^|~|\>=)([0-9]+(\.[0-9]+){0,2})$ ]] || return 1
+  op="${BASH_REMATCH[1]}"; base="${BASH_REMATCH[2]}"
+  version_ge "$v" "$base" || return 1
+  case "$op" in
+    ">=") return 0;;
+    "^") [[ "${base%%.*}" != "0" && "${v%%.*}" == "${base%%.*}" ]];;
+    # ~1.2 admits 1.x; ~1.2.3 admits 1.2.x.
+    *) [[ "$base" == *.* ]] || return 1; up="${base%.*}"; [[ "$v" == "$up."* ]];;
+  esac
+}
 
 NAMES="$(toolchain_package_names | jq -R . | jq -s -c .)"
 ORIGIN="$(toolchain_origin_file "$ROOT")"
@@ -149,7 +172,7 @@ fi
 # render (the lock's .templates) and git does not track it: an edited or a
 # committed file is the site's.
 if [[ "$CONFIGS" == "1" ]]; then
-  for _f in rector.php rector-compat.php phpstan.neon phpcs.xml.dist; do
+  for _f in rector.php rector-compat.php phpstan.neon phpcs.xml.dist .ddev/config.testing.yaml; do
     [[ -f "$ROOT/$_f" ]] || continue
     if git -C "$ROOT" ls-files --error-unmatch "$_f" > /dev/null 2>&1; then
       CFG_KEPT="$(jq -c --arg f "$_f" '. + [{file: $f, reason: "tracked by git"}]' <<< "$CFG_KEPT")"
@@ -164,8 +187,17 @@ if [[ "$CONFIGS" == "1" ]]; then
   fi
 fi
 
+if [[ "$SNAP" == "1" ]]; then
+  while IFS=$'\t' read -r _p _o _n; do
+    [[ -n "$_p" && "$_o" != "$_n" ]] || continue
+    site_constraint_admits "$_o" "$_n" || continue
+    RCON="$(jq -c --arg p "$_p" --arg c "$_o" '. + [{name: $p, constraint: $c}]' <<< "$RCON")"
+  done <<< "$(jq -r '.[] | [.name, .origin, .now] | @tsv' <<< "$KEPT")"
+fi
+n_rc="$(jq 'length' <<< "$RCON")"
+
 n_rm="$(jq 'length' <<< "$REMOVE")"; n_un="$(jq 'length' <<< "$UNSET")"; n_cfg="$(jq 'length' <<< "$CFG")"
-if [[ "$n_rm" -eq 0 && "$n_un" -eq 0 && "$n_cfg" -eq 0 ]]; then
+if [[ "$n_rm" -eq 0 && "$n_un" -eq 0 && "$n_cfg" -eq 0 && "$n_rc" -eq 0 ]]; then
   if [[ "$SNAP" == "0" && "$(jq 'length' <<< "$UNKNOWN")" -gt 0 ]]; then STATUS="no-snapshot"
   else log_ok "Nothing to remove: $ROOT has no toolchain package, plugin or config drupilot added."; STATUS="nothing"; fi
   [[ "$(jq 'length' <<< "$CFG_KEPT")" -eq 0 ]] || log_info "Configs kept: $(jq -r 'map("\(.file) (\(.reason))") | join(", ")' <<< "$CFG_KEPT")."
@@ -177,6 +209,7 @@ log_info "Composer plugins drupilot allowed: $(jq -r 'if length == 0 then "none"
 if [[ "$(jq 'length' <<< "$KEPT")" -gt 0 ]]; then
   log_info "Kept (your site required them before): $(jq -r 'map(if .origin == .now then .name else "\(.name) (\(.origin) -> \(.now))" end) | join(", ")' <<< "$KEPT")"
 fi
+[[ "$n_rc" -eq 0 ]] || log_info "Constraints of your site to put back: $(jq -r 'map("\(.name) \(.constraint)") | join(", ")' <<< "$RCON")"
 [[ "$CONFIGS" != "1" ]] || log_info "Root configs drupilot rendered, untouched: $(jq -r 'if length == 0 then "none" else join(", ") end' <<< "$CFG")"
 [[ "$(jq 'length' <<< "$CFG_KEPT")" -eq 0 ]] || log_info "Configs kept: $(jq -r 'map("\(.file) (\(.reason))") | join(", ")' <<< "$CFG_KEPT")."
 
@@ -191,7 +224,7 @@ if [[ "$YES" != "1" ]]; then
   fi
 fi
 
-if [[ "$n_rm" -gt 0 || "$n_un" -gt 0 ]]; then
+if [[ "$n_rm" -gt 0 || "$n_un" -gt 0 || "$n_rc" -gt 0 ]]; then
   have_cmd ddev && [[ -f "$ROOT/.ddev/config.yaml" ]] || die "remove-toolchain.sh runs Composer in the site's DDEV project, and $ROOT has none." 2
   ddev_ensure_running "$ROOT" || die "The DDEV project of $ROOT is not running (ddev start)." 2
 fi
@@ -240,11 +273,29 @@ if [[ "$n_rm" -gt 0 ]]; then
         | [.key, (.value | tostring)] | @tsv end' composer.json 2> /dev/null || true)"
   [[ "$RESTORED" == "[]" ]] || log_info "Put back in allow-plugins (composer remove drops them): $(jq -r 'join(", ")' <<< "$RESTORED")."
 fi
+if [[ "$n_rc" -gt 0 ]]; then
+  # The constraints alone: the versions of composer.lock stay, only its hash
+  # of composer.json is written again. Undone when Composer does not agree.
+  cp composer.json composer.json.drupilot.bak; [[ ! -f composer.lock ]] || cp composer.lock composer.lock.drupilot.bak
+  _pk=(); while IFS= read -r _p; do [[ -n "$_p" ]] && _pk+=("$_p"); done <<< "$(jq -r '.[] | "\(.name):\(.constraint)"' <<< "$RCON")"
+  if ddev composer require --dev --no-update --no-interaction "${_pk[@]}" > /dev/null 2>&1 < /dev/null \
+     && ddev composer update --lock --no-install --no-interaction > /dev/null 2>&1 < /dev/null; then
+    log_info "Put back your site's constraints: $(jq -r 'map("\(.name) \(.constraint)") | join(", ")' <<< "$RCON")."
+  else
+    mv -f composer.json.drupilot.bak composer.json; [[ ! -f composer.lock.drupilot.bak ]] || mv -f composer.lock.drupilot.bak composer.lock
+    log_warn "Could not put back your site's constraints ($(jq -r 'map("\(.name) \(.constraint)") | join(", ")' <<< "$RCON")): the versions drupilot pinned stay."
+    RCON="[]"
+  fi
+  rm -f composer.json.drupilot.bak composer.lock.drupilot.bak
+fi
 while IFS= read -r _f; do
   [[ -n "$_f" ]] || continue
   case "$_f" in */) rm -rf "${ROOT:?}/${_f%/}";; *) rm -f "${ROOT:?}/$_f";; esac
 done <<< "$(jq -r '.[]' <<< "$CFG")"
-[[ "$SNAP" == "0" ]] || [[ "$n_rm" -eq 0 && "$n_un" -eq 0 ]] || rm -f "$ORIGIN"
+[[ "$SNAP" == "0" ]] || [[ "$n_rm" -eq 0 && "$n_un" -eq 0 && "$n_rc" -eq 0 ]] || rm -f "$ORIGIN"
 log_ok "drupilot's toolchain is out of $ROOT$([[ "$n_cfg" -eq 0 ]] || printf ' (and %s config(s))' "$n_cfg")."
+if jq -e 'index(".ddev/config.testing.yaml") != null' <<< "$CFG" > /dev/null; then
+  log_info "Run 'ddev restart' so the web container drops the testing variables."
+fi
 STATUS="removed"; emit
 exit 0

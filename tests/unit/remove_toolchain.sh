@@ -118,6 +118,28 @@ assert_eq "  with --yes they are deleted, with no Composer call" \
   "$(jq -r .status "$T_OUT")|$(find "$C2" -mindepth 1 -maxdepth 1 ! -name .git ! -name web -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')" "removed|composer.json phpcs.xml.dist phpstan.neon "
 t_run "$T_SH" "$RT" --dir "$C2" --json
 assert_eq "without --configs no config is looked at" "$(jq -c '[.status, .configs]' "$T_OUT")" '["nothing",[]]'
+# .ddev/config.testing.yaml is a render too, and a constraint of the site that
+# drupilot pinned comes back when it admits the pinned version (the site test
+# "La Marea": ~12.0.1 had become 12.0.1).
+C3="$T_TMP/site4"; mkdir -p "$C3/.ddev" "$C3/web/core/lib"; printf '<?php\n' > "$C3/web/core/lib/Drupal.php"; printf 'name: dpl-z\n' > "$C3/.ddev/config.yaml"
+printf '{"require-dev": {"drupal/core-dev": "~12.0.1", "phpstan/phpstan": "^2.4", "drupal/coder": "~8.3.1", "rector/rector": "dev-main"}}\n' > "$C3/composer.json"
+toolchain_origin_snapshot "$C3"
+printf '{"require-dev": {"drupal/core-dev": "12.0.1", "phpstan/phpstan": "2.5.0", "drupal/coder": "9.0.1", "rector/rector": "2.9.4"}}\n' > "$C3/composer.json"
+printf 'web_environment: []\n' > "$C3/.ddev/config.testing.yaml"
+DRUPILOT_PROJECT_DIR="$C3" lock_set_json '.templates[".ddev/config.testing.yaml"]' "{\"sha256\": \"sha256:$(sha256_hex < "$C3/.ddev/config.testing.yaml")\"}" > /dev/null
+t_run "$T_SH" "$RT" --dir "$C3" --configs --dry-run --json
+assert_eq "--configs: the testing environment; the constraints to put back: ~12.0.1 and ^2.4, not one that does not admit the pin nor a branch" \
+  "$(jq -c '[.configs, .restored_constraints]' "$T_OUT")" '[[".ddev/config.testing.yaml"],[{"name":"drupal/core-dev","constraint":"~12.0.1"},{"name":"phpstan/phpstan","constraint":"^2.4"}]]'
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\ncase "$1" in describe) printf "{\\"raw\\": {\\"status\\": \\"running\\"}}\\n";; esac\nexit 0\n' "$T_TMP/calls4" > "$T_TMP/bin/ddev"
+t_run "$T_SH" "$RT" --dir "$C3" --configs --yes --json
+assert_eq "  with --yes: composer writes the constraints and keeps the lock's versions" \
+  "$(jq -r .status "$T_OUT")|$(grep '^composer' "$T_TMP/calls4" | tr '\n' ';')|$(find "$C3" -name '*.bak' -o -name config.testing.yaml | wc -l | tr -d ' ')" \
+  "removed|composer require --dev --no-update --no-interaction drupal/core-dev:~12.0.1 phpstan/phpstan:^2.4;composer update --lock --no-install --no-interaction;|0"
+printf '#!/bin/sh\ncase "$1 $2" in describe*) printf "{\\"raw\\": {\\"status\\": \\"running\\"}}\\n";; "composer require") printf "{}" > composer.json;; "composer update") exit 2;; esac\nexit 0\n' > "$T_TMP/bin/ddev"
+cp "$C3/composer.json" "$T_TMP/before.json"
+printf '{"require-dev": {"drupal/core-dev": "~12.0.1"}}\n' > "$C3/composer.json"; toolchain_origin_snapshot "$C3"; cp "$T_TMP/before.json" "$C3/composer.json"
+t_run "$T_SH" "$RT" --dir "$C3" --yes --json
+assert_eq "  Composer refuses: composer.json is as it was" "$(jq -c .restored_constraints "$T_OUT")|$(cmp -s "$C3/composer.json" "$T_TMP/before.json" && echo same)" "[]|same"
 assert_exit "an unknown flag: exit 1" 1 "$T_SH" "$RT" --bogus
 assert_eq "install-toolchain.sh keeps the snapshot on your own site only" \
   "$(grep -c 'testbed_kind "\$ROOT")" != "none" ]] || toolchain_origin_snapshot' "$T_REPO/scripts/env/install-toolchain.sh")" "1"

@@ -535,6 +535,14 @@ if check_on undeclared-deps; then
       [[ "$via" == "composer" ]] || msg="$msg installing '$m' alone fails or breaks at runtime."
       sugg="Add '- $proposed' to dependencies:"
       [[ "$verify" == "1" ]] && sugg="$sugg (verify the drupal.org project name)"
+      # A module that left core: declaring it stops the installation when the
+      # project has no release for the target (the site test "La Marea":
+      # ckeditor), so the use is looked at first.
+      _gone=""
+      for _t in $(seq 9 "$(lc "${TMAJ:-0}")" 2> /dev/null); do
+        [[ -n "$_gone" ]] || _gone="$(target_get "$_t" "(.removed_extensions // [])[] | select(.kind == \"module\" and .name == \"$target\") | .removed_in" 2> /dev/null | sed -n '1p' || true)"
+      done
+      [[ -z "$_gone" ]] || sugg="'$target' left core in Drupal $_gone: drop the code that uses it if nothing needs it. Add '- $proposed' to dependencies: only when that project has a release for your range (scan-removals.sh says so); without one the extension could not be installed"
       add_finding undeclared-deps warn "$m" "$evfile" "$evline" "$msg" "$sugg."
     done
 fi

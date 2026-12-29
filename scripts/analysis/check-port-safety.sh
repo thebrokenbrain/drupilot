@@ -116,7 +116,9 @@
 #   hook-not-collected A procedural hook ("Implements hook_NAME()") in a file
 #                      core stops reading for hooks from the check's
 #                      removed_in (12.0.0): anything but <module>.module,
-#                      .profile, .install or <theme>.theme, so also the
+#                      .profile, .install or <theme>.theme, so also a
+#                      theme's theme-settings.php (its settings leave the
+#                      form), and the
 #                      <module>.views.inc and .tokens.inc that
 #                      hook_hook_info() used to declare; and hook_hook_info()
 #                      and hook_module_implements_alter(), which nothing
@@ -164,6 +166,27 @@
 #                      (<machine_name>_...) that no file of it defines: a fatal
 #                      error when the form is built or submitted. A warning:
 #                      it was like that before the port.
+#   removed-usage      A use of something core, or a library it ships, removed
+#                      (the check's rows: the Twig tags of Twig 2, .once(),
+#                      $.cookie(), jQuery 3 utilities, Bootstrap 3 on jQuery 4,
+#                      the teaser variable of node templates, entity.manager,
+#                      drush.services.yml), in PHP, Twig, JavaScript and YAML
+#                      files, comments aside. An error, or a warning for a use
+#                      that may be fine and for a minified library.
+#   entity-query-access-check
+#                      An entityQuery('node') run without accessCheck(), a
+#                      QueryException from Drupal 10: PHPStan only sees the
+#                      getQuery() chains. Types named literally: core's
+#                      content entities and the extension's own.
+#   plugin-manager-attribute
+#                      A DefaultPluginManager that names an annotation class
+#                      and no attribute class: Drupal 12 throws.
+#   list-builder-operations
+#                      getDefaultOperations() of an entity list builder with a
+#                      required CacheableMetadata while the range admits a core
+#                      before 12 (Rector writes it: a fatal error there), or
+#                      its parent call with one argument (an ArgumentCountError
+#                      on 12).
 #
 # Diff-aware: when the subject is tracked by git, every finding is attributed —
 # "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -211,7 +234,7 @@ set -euo pipefail
 # shellcheck source=../lib/php-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/php-scan.sh"
 
-ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all theme-registry tabledrag-attach bytesize-null config-install-missing form-callback-missing"
+ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all theme-registry tabledrag-attach bytesize-null config-install-missing form-callback-missing removed-usage entity-query-access-check plugin-manager-attribute list-builder-operations"
 SUBJECT=""
 BASE=""
 NO_DIFF=0
@@ -718,7 +741,6 @@ while IFS= read -r f; do
     _fb="$(basename "$f")"; _read=0
     case "$_fb" in
       *.module|*.profile|*.install|*.theme) if [[ -f "$(dirname "$f")/${_fb%.*}.info.yml" || -f "$(dirname "$f")/${_fb%.*}.info" ]]; then _read=1; fi;;
-      theme-settings.php) _read=1;;
     esac
     case "/$(rel "$f")" in
       */src/*|*.api.php|*.drush.inc|*.post_update.php) ;;
@@ -739,13 +761,16 @@ while IFS= read -r f; do
           [[ "$_read" == "1" ]] && continue
           add_finding hook-not-collected "$f" "$line" "$(introduced "$f" "$line")" \
             "${fn}() implements hook_${hook}() in a file Drupal ${HNC_FROM} and later do not read for hooks (only the extension's .module, .profile, .install or .theme file and the classes of src/Hook): it would stop running with no error. Move it into the .module or .theme file, which every core reads."
-        done < <(awk '
+        done < <(AWKV_ts="$_fb" awk '
+          BEGIN { ts = (ENVIRON["AWKV_ts"] == "theme-settings.php") }
           /^[[:space:]]*\/\*\*/ { doc = 1; hook = "" }
           doc && hook == "" && match($0, /Implements hook_[A-Za-z0-9_]+/) { hook = substr($0, RSTART + 16, RLENGTH - 16) }
           /\*\// { doc = 0; next }
           doc { next }
           /^function[[:space:]]+&?[A-Za-z0-9_]+[[:space:]]*\(/ {
             fn = $0; sub(/^function[[:space:]]+&?/, "", fn); sub(/[[:space:]]*\(.*$/, "", fn)
+            # (Themes seldom document this one, the reason of the file.)
+            if (ts && fn ~ /_form_system_theme_settings_alter$/) hook = "form_system_theme_settings_alter"
             if (hook != "" && hook !~ /^(install|uninstall|schema|install_tasks|install_tasks_alter|update_last_removed|update_dependencies|removed_post_updates)$/ && hook !~ /^(update_(N|[0-9]+)|post_update_.*)$/)
               printf "%d\t%s\t%s\n", NR, hook, fn
             hook = ""; next
@@ -1135,8 +1160,152 @@ if [[ "$TDA_ON" == "1" ]] || check_on bytesize-null; then
   done < "$FILES"
 fi
 
+# --- Check: removed-usage -------------------------------------------------------
+# config/port-checks.json rows: a pattern of something core removed, on the
+# files of its globs. Comments are left out: PHP's by php_code_lines, the ones
+# of a Twig, JavaScript or YAML file here (line numbers kept).
+if check_on removed-usage; then
+  jq -r --slurpfile hb "$(plugin_root)/config/catalog/hard-breaks.json" '.checks["removed-usage"].rows[]
+    | . as $r | (if .hard_break then ($hb[0].entries[] | select(.id == $r.hard_break)) else $r end) as $p
+    | [.id, .removed_in, (.severity // "-"), (.unless_file // "-"), ($p.globs | join("|")), $p.ere, .how] | join("\u001f")' "$CFG" > "$TMP/ru.rows"
+  while IFS="$(printf '\037')" read -r _rid _rin _rsev _runless _rglobs _rere _rhow; do
+    [[ -n "$_rid" ]] && reaches "$_rin" || continue
+    if [[ "$_runless" != "-" && -n "$(find "$SUBJECT_ABS" -type f -name "$_runless" -not -path '*/node_modules/*' 2> /dev/null | sed -n '1p')" ]]; then continue; fi
+    _rnames=(); while IFS= read -r _rg; do _rnames+=(-o -name "$_rg"); done < <(printf '%s\n' "$_rglobs" | tr '|' '\n')
+    while IFS= read -r f; do
+      [[ -n "$f" ]] || continue
+      case "$f" in
+        *.twig) awk '{ out = ""; s = $0
+            while (length(s) > 0) {
+              if (c) { i = index(s, "#}"); if (!i) { s = ""; break } s = substr(s, i + 2); c = 0 }
+              else { i = index(s, "{#"); if (!i) { out = out s; s = ""; break } out = out substr(s, 1, i - 1) " "; s = substr(s, i + 2); c = 1 }
+            }
+            print out }' "$f" > "$TMP/ru.code";;
+        *.min.js) cat "$f" > "$TMP/ru.code";;
+        *.js) awk '{ s = $0
+            if (c) { i = index(s, "*/"); if (!i) { print ""; next } s = substr(s, i + 2); c = 0 }
+            if (s ~ /^[[:space:]]*\/\//) { print ""; next }
+            if (s ~ /^[[:space:]]*\/\*/) { i = index(s, "*/"); if (i) s = substr(s, i + 2); else { c = 1; s = "" } }
+            print s }' "$f" > "$TMP/ru.code";;
+        *.yml) sed 's/^[[:space:]]*#.*$//' "$f" > "$TMP/ru.code";;
+        *) php_code_lines "$f" strings > "$TMP/ru.code";;
+      esac
+      _rs="$_rsev"; [[ "$_rs" == "-" ]] && _rs=""
+      case "$f" in *.min.js) _rs="warn";; esac
+      while IFS=: read -r line txt; do
+        [[ -n "$line" ]] || continue
+        txt="$(printf '%s' "$txt" | tr '\t' ' ' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | cut -c1-80)"
+        add_finding removed-usage "$f" "$line" "$(introduced "$f" "$line")" "${_rid}: '${txt}'. ${_rhow}" "$_rs"
+      done < <(LC_ALL=C grep -n -o -E -- "$_rere" "$TMP/ru.code" 2> /dev/null | awk -F: '!s[$1]++' || true)
+    done < <(find "$SUBJECT_ABS" -type f \( "${_rnames[@]:1}" \) \
+               -not -path '*/vendor/*' -not -path '*/node_modules/*' -not -path '*/.git/*' 2> /dev/null | LC_ALL=C sort)
+  done < "$TMP/ru.rows"
+fi
+
+# --- Check: entity-query-access-check -------------------------------------------
+EQ_FROM="$(jq -r '.checks["entity-query-access-check"].required_from // empty' "$CFG")"
+if check_on entity-query-access-check && reaches "$EQ_FROM"; then
+  # The content entity types of core and the ones this extension defines.
+  EQ_TYPES="$(jq -r '.checks["entity-query-access-check"].content_entity_types[]' "$CFG")
+$(tr '\n' '\0' < "$FILES" | xargs -0 awk '
+    FNR == 1 { on = 0 }
+    /@ContentEntityType[[:space:]]*\(|#\[ContentEntityType[[:space:]]*\(/ { on = 1 }
+    on && match($0, /(^|[^A-Za-z_])id[[:space:]]*[=:][[:space:]]*["\047][a-z0-9_]+["\047]/) {
+      v = substr($0, RSTART, RLENGTH); sub(/["\047]$/, "", v); sub(/^.*["\047]/, "", v); print v; on = 0 }' 2> /dev/null || true)"
+  EQ_TYPES="$(printf '%s\n' "$EQ_TYPES" | grep -E '^[a-z0-9_]+$' | LC_ALL=C sort -u | tr '\n' ' ')"
+  while IFS= read -r f; do
+    grep_q -E 'entityQuery(Aggregate)?[[:space:]]*\(' "$f" || continue
+    php_code_lines "$f" strings > "$TMP/eq.code"
+    while IFS=$'\t' read -r line type; do
+      [[ -n "$line" ]] || continue
+      add_finding entity-query-access-check "$f" "$line" "$(introduced "$f" "$line")" \
+        "This query of ${type} entities never calls accessCheck(): from Drupal ${EQ_FROM%%.*} on, running it throws a QueryException. Add ->accessCheck(TRUE), what Drupal 9 did by default, or ->accessCheck(FALSE) where the result must not depend on who runs it (cron, an uninstall check)."
+    done < <(AWKV_types=" $EQ_TYPES" awk '
+      BEGIN { types = ENVIRON["AWKV_types"] }
+      { line[NR] = $0 }
+      END {
+        for (i = 1; i <= NR; i++) {
+          if (!match(line[i], /entityQuery(Aggregate)?[[:space:]]*\([[:space:]]*["\047][a-z0-9_]+["\047]/)) continue
+          t = substr(line[i], RSTART, RLENGTH); sub(/["\047]$/, "", t); sub(/^.*["\047]/, "", t)
+          if (index(types, " " t " ") == 0) continue
+          pre = substr(line[i], 1, RSTART - 1); s = substr(line[i], RSTART)
+          for (j = i; index(s, ";") == 0 && j < NR && j < i + 60; ) s = s " " line[++j]
+          s = substr(s, 1, index(s, ";") ? index(s, ";") : length(s))
+          if (s ~ /accessCheck[[:space:]]*\(/) continue
+          if (s !~ /->[[:space:]]*execute[[:space:]]*\(/) {
+            if (pre ~ /(^|[^A-Za-z0-9_])return[^A-Za-z0-9_]/) continue
+            # Kept in a variable: checked further down, or not run here.
+            ok = 0; run = 0
+            for (k = j + 1; k <= NR && k <= j + 80 && line[k] !~ /^[[:space:]]*((public|protected|private|static|final|abstract)[[:space:]]+)*function[[:space:]]+[A-Za-z_&]/; k++) {
+              if (line[k] ~ /accessCheck[[:space:]]*\(/) ok = 1
+              if (line[k] ~ /->[[:space:]]*execute[[:space:]]*\(/) run = 1
+            }
+            if (ok || !run) continue
+          }
+          printf "%d\t%s\n", i, t
+        }
+      }' "$TMP/eq.code")
+  done < "$FILES"
+fi
+
+# --- Checks: plugin-manager-attribute, list-builder-operations ------------------
+PMA_FROM="$(jq -r '.checks["plugin-manager-attribute"].removed_in // empty' "$CFG")"
+LBO_FROM="$(jq -r '.checks["list-builder-operations"].required_from // empty' "$CFG")"
+PMA_ON=0; if check_on plugin-manager-attribute && reaches "$PMA_FROM"; then PMA_ON=1; fi
+LBO_ON=0; if check_on list-builder-operations && reaches "$LBO_FROM"; then LBO_ON=1; fi
+if [[ "$PMA_ON" == "1" || "$LBO_ON" == "1" ]]; then
+  LBO_BELOW=0
+  if [[ -n "$CORE_FLOOR" ]] && ! version_ge "$CORE_FLOOR" "$(printf '%s' "$LBO_FROM" | cut -d. -f1-2)"; then LBO_BELOW=1; fi
+  while IFS= read -r f; do
+    if [[ "$PMA_ON" == "1" ]] && grep_q -E 'extends[[:space:]]+[A-Za-z0-9_\\]*DefaultPluginManager([^A-Za-z0-9_]|$)' "$f"; then
+      php_code_lines "$f" strings > "$TMP/pma.code"
+      line="$(awk '
+        /^use[[:space:]]+[A-Za-z0-9_\\]*\\Annotation\\[A-Za-z0-9_]+/ { a = $0; sub(/[[:space:]]*;.*$/, "", a); sub(/^.*[[:space:]\\]/, "", a); ann = ann " " a " " }
+        /^use[[:space:]]+[A-Za-z0-9_\\]*\\Attribute\\[A-Za-z0-9_]+/ { a = $0; sub(/[[:space:]]*;.*$/, "", a); sub(/^.*[[:space:]\\]/, "", a); att = att " " a " " }
+        !on && /parent::__construct[[:space:]]*\(/ { on = NR; s = "" }
+        on { s = s " " $0
+          if (index($0, ";")) {
+            hasann = (s ~ /\\Annotation\\/); hasatt = (s ~ /\\Attribute\\/); r = s
+            while (match(r, /[A-Za-z0-9_]+::class/)) {
+              n = substr(r, RSTART, RLENGTH - 7); r = substr(r, RSTART + RLENGTH)
+              if (index(ann, " " n " ")) hasann = 1
+              if (index(att, " " n " ")) hasatt = 1
+            }
+            if (hasann && !hasatt && !done) { print on; done = 1 }
+            on = 0
+          }
+        }' "$TMP/pma.code")"
+      if [[ -n "$line" ]]; then
+        add_finding plugin-manager-attribute "$f" "$line" "$(introduced "$f" "$line")" \
+          "This plugin manager names an annotation class and no attribute class: Drupal ${PMA_FROM} throws an InvalidArgumentException when it is built (https://www.drupal.org/node/3395582). Write an attribute class (src/Attribute, extends Drupal\\Component\\Plugin\\Attribute\\Plugin), pass it as the fifth argument and the annotation class as the sixth: plugins with either are found."
+      fi
+    fi
+    if [[ "$LBO_ON" == "1" ]] && grep_q -F 'getDefaultOperations' "$f"; then
+      php_code_lines "$f" > "$TMP/lbo.code"
+      while IFS=$'\t' read -r line kind; do
+        [[ -n "$line" ]] || continue
+        if [[ "$kind" == "sig" ]]; then
+          [[ "$LBO_BELOW" == "1" ]] || continue
+          add_finding list-builder-operations "$f" "$line" "$(introduced "$f" "$line")" \
+            "getDefaultOperations() requires its second parameter, but the range admits a core before ${LBO_FROM}, whose EntityListBuilder declares only one: a fatal error when the class loads there. Write ?CacheableMetadata \$cacheability = NULL, which every core accepts."
+        else
+          add_finding list-builder-operations "$f" "$line" "$(introduced "$f" "$line")" \
+            "parent::getDefaultOperations() gets one argument, and Drupal ${LBO_FROM} requires two: an ArgumentCountError. Pass \$cacheability ?? new CacheableMetadata() as the second, which older cores accept."
+        fi
+      done < <(awk '
+        /function[[:space:]]+getDefaultOperations[[:space:]]*\(/ {
+          s = $0; for (n = 0; index(s, ")") == 0 && n < 6 && (getline x) > 0; n++) s = s " " x
+          a = s; sub(/^.*getDefaultOperations[[:space:]]*\(/, "", a); sub(/\).*$/, "", a)
+          if (split(a, p, ",") >= 2 && p[2] ~ /CacheableMetadata/ && p[2] !~ /=/) print (NR - n) "\tsig"
+          next
+        }
+        /parent::getDefaultOperations[[:space:]]*\([[:space:]]*\$[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\)/ { print NR "\tcall" }' "$TMP/lbo.code")
+    fi
+  done < "$FILES"
+fi
+
 # --- Report ---------------------------------------------------------------------
-LC_ALL=C sort -t$'\t' -k3,3 -k4,4n -k1,1 -u "$TMP/findings.tsv" -o "$TMP/findings.tsv"
+LC_ALL=C sort -t$'\t' -k3,3 -k4,4n -k1,1 -k6,6 -u "$TMP/findings.tsv" -o "$TMP/findings.tsv"
 ERRORS="$(awk -F'\t' '$2 == "error"' "$TMP/findings.tsv" | wc -l | tr -d ' ')"
 WARNINGS="$(awk -F'\t' '$2 == "warn"' "$TMP/findings.tsv" | wc -l | tr -d ' ')"
 

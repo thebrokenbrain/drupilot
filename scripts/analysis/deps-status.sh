@@ -26,6 +26,9 @@
 #   constraint admits none of the majors with a release for the target
 #   (drupal/address ^1.8 while only 2.x supports Drupal 11) — the port has to
 #   widen it, or the test-bed cannot install the dependency.
+#   submodule_dependencies[] ({project, d11, url, submodules}) holds the contrib
+#   projects only a submodule's *.info.yml names: they are in no total, since
+#   one that is not ready stops that submodule and not the subject.
 # Exit codes: 0 ok (even if a dep is not ready — that is data, not an error)
 #             1 usage/error. Read-only; never mutates anything.
 # =============================================================================
@@ -75,21 +78,43 @@ fi
 
 # *.info.yml dependencies: entries look like `drupal:token`, `token`, or
 # `token:token`. Take the project part, drop a `(>=...)` version constraint.
-INFO="$(subject_info_file "$SUBJECT" 2>/dev/null || true)"
-if [[ -n "$INFO" && -f "$INFO" ]]; then
-  in_deps=0
-  while IFS= read -r line; do
+# info_deps FILE -> the modules of its dependencies:, one per line.
+info_deps() {
+  local line dep in_deps=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ "$line" =~ ^dependencies: ]]; then in_deps=1; continue; fi
     # Leave the block at the next top-level (non-indented, non-list) key.
     if [[ "$in_deps" == "1" && "$line" =~ ^[A-Za-z_] ]]; then in_deps=0; fi
     if [[ "$in_deps" == "1" && "$line" =~ ^[[:space:]]*-[[:space:]]* ]]; then
       dep="$(printf '%s' "$line" | sed -E 's/^[[:space:]]*-[[:space:]]*//; s/["'\'']//g; s/\(.*$//; s/[[:space:]]*$//')"
       dep="${dep##*:}"                       # drupal:token -> token
-      [[ -z "$dep" || "$dep" == "core" ]] && continue
-      add_dep "$dep"
+      [[ -z "$dep" || "$dep" == "core" ]] || printf '%s\n' "$dep"
     fi
-  done < "$INFO"
+  done < "$1"
+  return 0
+}
+INFO="$(subject_info_file "$SUBJECT" 2>/dev/null || true)"
+if [[ -n "$INFO" && -f "$INFO" ]]; then
+  while IFS= read -r dep; do [[ -z "$dep" ]] || add_dep "$dep"; done < <(info_deps "$INFO")
 fi
+
+# The submodules' own dependencies, which only stop that submodule (the site
+# test "La Marea": mailing_list_confirm needs email_confirmer, with no Drupal 12
+# release, and nothing said so). DEP<TAB>SUBMODULE, what the subject itself
+# declares and its own extensions left out.
+SUB_LIST=""; OWN_EXT=" $NAME "
+while IFS= read -r _si; do OWN_EXT="$OWN_EXT$(basename "$_si" .info.yml) "; done < <(
+  find "$SUBJECT" -name '*.info.yml' -not -path '*/vendor/*' -not -path '*/node_modules/*' -not -path '*/tests/*' -not -path '*/.*/*' 2> /dev/null | LC_ALL=C sort)
+for _sm in $OWN_EXT; do
+  [[ "$_sm" != "$NAME" ]] || continue
+  _si="$(find "$SUBJECT" -name "$_sm.info.yml" -not -path '*/vendor/*' -not -path '*/node_modules/*' -not -path '*/tests/*' -not -path '*/.*/*' 2> /dev/null | sed -n '1p')"
+  [[ -f "$_si" && "$_si" != "$INFO" ]] || continue
+  while IFS= read -r dep; do
+    [[ -n "$dep" && "$OWN_EXT" != *" $dep "* ]] || continue
+    printf '%s' "$DEPS_LIST" | grep_q -x -F -- "$dep" && continue
+    SUB_LIST="$SUB_LIST$dep"$'\t'"$_sm"$'\n'
+  done < <(info_deps "$_si")
+done
 
 # Drupal core modules/submodules ship WITH core — always available on Drupal 11,
 # so they are never a contrib blocker. The drupal.org release-history feed returns
@@ -185,19 +210,37 @@ done
 
 ROWS_JSON="$(printf '%s\n' "${ROWS[@]+"${ROWS[@]}"}" | jq -s '.' 2>/dev/null || echo '[]')"
 
+# The submodules' dependencies: reported apart, never a blocker of the subject.
+SUB_JSON="[]"
+for proj in $(printf '%s' "$SUB_LIST" | cut -f1 | LC_ALL=C sort -u); do
+  is_core_module "$proj" && continue
+  d11_status "$proj" > "$TMP_ST"; st="$(cat "$TMP_ST")"
+  SUB_JSON="$(jq -c --arg p "$proj" --arg s "$st" --arg url "https://www.drupal.org/project/$proj" \
+    --arg m "$(printf '%s' "$SUB_LIST" | awk -F'\t' -v p="$proj" '$1 == p { print $2 }' | LC_ALL=C sort -u | tr '\n' ' ')" \
+    '. + [{project: $p, d11: $s, url: $url, submodules: ($m | split(" ") | map(select(length > 0)))}]' <<< "$SUB_JSON")"
+done
+
 # --- Emit --------------------------------------------------------------------
 if [[ "$AS_JSON" == "1" ]]; then
-  jq -n --arg subject "$NAME" --argjson deps "$ROWS_JSON" \
+  jq -n --arg subject "$NAME" --argjson deps "$ROWS_JSON" --argjson subs "$SUB_JSON" \
     --argjson ready "$READY" --argjson blockers "$BLOCKERS" --argjson unknown "$UNKNOWN" \
     --argjson offline "$([[ "$OFFLINE" == "1" ]] && echo true || echo false)" \
     '{subject:$subject, offline:$offline, totals:{ready:$ready, blockers:$blockers, unknown:$unknown},
-      dependencies:$deps}'
+      dependencies:$deps, submodule_dependencies:$subs}'
   exit 0
 fi
 
 hr
 log_plain "Dependency Drupal $D11_MAJOR readiness — $NAME"
 hr
+while IFS=$'\t' read -r p s m; do
+  [[ -n "$p" ]] || continue
+  case "$s" in
+    not-ready) log_warn "$p (needed by the submodule(s) $m only) has no Drupal $D11_MAJOR release: $m cannot be enabled there until it has one; the rest of $NAME can.";;
+    ready) ;;
+    *) log_info "$p (needed by the submodule(s) $m only): $s, check https://www.drupal.org/project/$p";;
+  esac
+done < <(jq -r '.[] | [.project, .d11, (.submodules | join(", "))] | @tsv' <<< "$SUB_JSON")
 if [[ "${#ROWS[@]}" -eq 0 ]]; then
   log_ok "No contrib dependencies declared — nothing to block the port on this front."
   exit 0

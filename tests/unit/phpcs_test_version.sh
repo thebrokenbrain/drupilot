@@ -29,7 +29,7 @@ assert_eq "DRUPILOT_PHPCS_TEST_VERSION wins" "$(tv DRUPILOT_PHPCS_TEST_VERSION=8
 # test "El Fogon": empty doc comments, a second @file, "// If (module_exists(").
 printf '#!/bin/sh\necho "$*" >> "%s/cbf"\n' "$T_TMP" > "$R/vendor/bin/phpcbf"; chmod +x "$R/vendor/bin/phpcbf"
 t_run env PATH="$B:$PATH" "$T_SH" "$T_REPO/scripts/analysis/run-phpcs.sh" --subject "$S" --fix --json
-W=Drupal.Commenting.FileComment,Drupal.Commenting.FunctionComment,Drupal.Commenting.InlineComment
+W=Drupal.Commenting.ClassComment,Drupal.Commenting.FileComment,Drupal.Commenting.FunctionComment,Drupal.Commenting.InlineComment
 X="$(tr ' ' '\n' < "$T_TMP/cbf" | sed -n '/^--exclude=/p')|$(tr ' ' '\n' < "$T_TMP/calls" | sed -n '/^--exclude/p')"
 assert_eq "--fix: phpcbf gets the exclusions, phpcs does not" "$X" \
   "--exclude=$W|"  # portability-ok: phpcbf's option, not grep's

@@ -690,7 +690,7 @@ if [[ -f "$PROJECT_DIR/composer.json" ]] && have_cmd jq; then
   fi
 fi
 if [[ -z "$DRUSH_CONSTRAINT" ]]; then
-  log_info "No drush release installs on Drupal $BED_MAJOR (toolchain cell $BED_CELL): the test-bed requires none and uses core's vendor/bin/dr."
+  log_info "drupilot's toolchain for Drupal $BED_MAJOR (cell $BED_CELL) pins no Drush: the test-bed uses core's vendor/bin/dr. (A site of yours keeps its own.)"
 elif [[ "$HAS_DRUSH" == "1" ]]; then
   log_ok "Drush already required in composer.json — skipping."
 else

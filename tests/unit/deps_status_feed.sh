@@ -53,4 +53,16 @@ assert_eq "Drupal 12: contact from its feed, toolbar not in core either (no feed
   "$(jq -c '[.dependencies[] | [.project, .d11]]' "$T_OUT")" '[["contact","ready"],["filter","core"],["toolbar","unknown"]]'
 t_run env PATH="$STUBS:$PATH" "$T_SH" "$DS" --subject "$M" --json
 assert_eq "  Drupal 11: still core" "$(jq -c '[.dependencies[] | [.project, .d11]]' "$T_OUT")" '[["contact","core"],["filter","core"],["toolbar","core"]]'
+
+# A dependency only a submodule names (the site test "La Marea",
+# mailing_list_confirm and email_confirmer): reported apart, in no total.
+mkdir -p "$M/modules/n_sub" "$M/tests/modules/n_test"
+printf 'name: S\ntype: module\ndependencies:\n  - n:n\n  - bounded:bounded (>=2)\n  - drupal:filter\n  - drupal:contact\n' > "$M/modules/n_sub/n_sub.info.yml"
+printf 'name: T\ntype: module\ndependencies:\n  - gone:gone\n' > "$M/tests/modules/n_test/n_test.info.yml"
+mv "$M/m.info.yml" "$M/n.info.yml"
+t_run env PATH="$STUBS:$PATH" DRUPILOT_TARGET_MAJOR=12 "$T_SH" "$DS" --subject "$M" --json
+assert_eq "a submodule's own dependency: apart, never a blocker; the subject's, core's and a test module's left out" \
+  "$(jq -c '[.totals.blockers, [.submodule_dependencies[] | [.project, .d11, .submodules]]]' "$T_OUT")" '[0,[["bounded","not-ready",["n_sub"]]]]'
+t_run env PATH="$STUBS:$PATH" DRUPILOT_TARGET_MAJOR=12 "$T_SH" "$DS" --subject "$M"
+assert_match "  the table says what it stops" "$(cat "$T_ERR")" "bounded .*n_sub only.* no Drupal 12 release"
 t_done

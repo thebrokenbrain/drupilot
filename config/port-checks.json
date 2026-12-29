@@ -184,13 +184,13 @@
       }
     },
     "hook-not-collected": {
-      "description": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is loaded apart). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone.",
+      "description": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is still included when the settings form is built, but its hooks no longer run). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone.",
       "removed_in": "12.0.0",
       "removed_hooks": {
         "hook_info": "nothing reads it: delete it once its include files are moved",
         "module_implements_alter": "order the implementations with the `order` argument of #[Hook] or with #[ReorderHook] / #[RemoveHook] instead; while the range keeps Drupal 11, keep the function with #[LegacyModuleImplementsAlter]"
       },
-      "verified": "core/lib/Drupal/Core/Hook/HookCollectorBase.php (getHookFileIterator), HookCollectorPass.php ($proceduralFileExtensions) and ThemeHookCollectorPass.php of drupal/core 12.0.0 against HookCollectorPass.php (filterIterator, $groupIncludes, hook_info, module_implements_alter) of 11.5.0, 2026-12-13.",
+      "verified": "core/lib/Drupal/Core/Hook/HookCollectorBase.php (getHookFileIterator), HookCollectorPass.php ($proceduralFileExtensions) and ThemeHookCollectorPass.php of drupal/core 12.0.0 against HookCollectorPass.php (filterIterator, $groupIncludes, hook_info, module_implements_alter) of 11.5.0, 2026-12-13. theme-settings.php: ThemeHookCollectorPass.php names it on 11.4.15 and not on 12.0.1; the site test 'La Marea' (newsplus_lite's settings form lost its fields), 2026-12-29.",
       "severity": {
         "introduced": "error",
         "preexisting": "error",
@@ -230,6 +230,156 @@
         "introduced": "error",
         "preexisting": "warn",
         "unknown": "warn"
+      }
+    },
+    "removed-usage": {
+      "description": "A use of something core, or a library core ships, removed: one finding per line and row of `rows`, on while the declared range or the target major admits a core from the row's `removed_in`. A row's pattern is its `ere` on the files of `globs`, or the ones of the `hard_break` category it names in config/catalog/hard-breaks.json, so that what the assessment counts is also an item of the worklist. Comments are not read. `severity` replaces the check's (a use that may be fine); a minified script (*.min.js) is always a warning, since it is a library to update; `unless_file` turns the row off when the extension ships that file.",
+      "rows": [
+        {
+          "id": "twig-tags",
+          "removed_in": "10.0.0",
+          "hard_break": "twig3",
+          "how": "Twig 3 (Drupal 10 and later) has no {% spaceless %} or {% filter %} tag and no `if` in a {% for %}: the template does not compile. Write {% apply spaceless %} or whitespace control ({%- -%}), {% apply upper %}...{% endapply %}, and {% for item in items|filter(item => condition) %}."
+        },
+        {
+          "id": "jquery-once",
+          "removed_in": "10.0.0",
+          "globs": [
+            "*.js"
+          ],
+          "ere": "(\\)|\\$[A-Za-z_][A-Za-z0-9_]*|^)[[:space:]]*\\.(once|removeOnce|findOnce)[[:space:]]*\\(",
+          "unless_file": "jquery.once*.js",
+          "how": "core/jquery.once left core in Drupal 10, so this method is not a function there. Depend on core/once and write $(once('id', 'selector', context)); removeOnce() is once.remove() and findOnce() is once.find()."
+        },
+        {
+          "id": "jquery-cookie",
+          "removed_in": "10.0.0",
+          "globs": [
+            "*.js"
+          ],
+          "ere": "(\\$|jQuery)\\.(cookie|removeCookie)[[:space:]]*\\(",
+          "unless_file": "jquery.cookie*.js",
+          "how": "core/jquery.cookie left core in Drupal 10, so this is not a function there. Read and write document.cookie with the same name, path and max-age, or use the Cookies object of the js_cookie project (core/js-cookie is gone from Drupal 12 too)."
+        },
+        {
+          "id": "jquery4-utilities",
+          "removed_in": "11.0.0",
+          "hard_break": "jquery4",
+          "how": "jQuery 4 (Drupal 11 and later) removed this function: a TypeError when the code runs. Use the language's own: Array.isArray(), typeof x === 'function', JSON.parse(), text.trim(), Date.now(); .addBack() for .andSelf()."
+        },
+        {
+          "id": "bootstrap3-jquery4",
+          "removed_in": "11.0.0",
+          "globs": [
+            "*.js",
+            "*.libraries.yml"
+          ],
+          "ere": "but lower than version 4|bootstrap[/@]3\\.[0-9]",
+          "severity": "warn",
+          "how": "Bootstrap 3 stops with an error when it loads on jQuery 4 (Drupal 11 and later), so none of its plugins works. Check the menu, dropdowns and modals in a browser: update Bootstrap, or load it with a small script around it that supplies what jQuery 4 removed."
+        },
+        {
+          "id": "node-variables",
+          "removed_in": "12.0.0",
+          "globs": [
+            "*.theme",
+            "*.module",
+            "*.inc",
+            "*.php"
+          ],
+          "ere": "\\$(variables|vars)\\[['\"]teaser['\"]\\]",
+          "severity": "warn",
+          "how": "Drupal 12 no longer gives node templates the 'teaser' variable (https://www.drupal.org/node/3458185): unless this extension sets it, the condition is always false. Compare the view mode: $variables['view_mode'] == 'teaser', which works on every core."
+        },
+        {
+          "id": "node-template-variables",
+          "removed_in": "12.0.0",
+          "globs": [
+            "node.html.twig",
+            "node--*.html.twig"
+          ],
+          "ere": "(\\{%|\\{\\{)([^%}]*[^A-Za-z0-9_.'\"%}-])?(teaser|metadata)([^A-Za-z0-9_'\"]|$)",
+          "severity": "warn",
+          "how": "Drupal 12 no longer gives node templates the 'teaser' and 'metadata' variables (https://www.drupal.org/node/3458185, https://www.drupal.org/node/3458638): it prints nothing and a condition on it is always false. Use view_mode == 'teaser'; metadata has no replacement."
+        },
+        {
+          "id": "entity-manager-service",
+          "removed_in": "9.0.0",
+          "globs": [
+            "*.php",
+            "*.module",
+            "*.inc",
+            "*.install",
+            "*.theme",
+            "*.profile",
+            "*.services.yml"
+          ],
+          "ere": "((get|service)\\([[:space:]]*['\"]|['\"]@)entity\\.manager['\"]",
+          "how": "The entity.manager service left core in Drupal 9: ServiceNotFoundException. Use entity_type.manager, or the service the method moved to (entity_field.manager, entity_display.repository, entity_type.bundle.info, entity.repository)."
+        },
+        {
+          "id": "drush-services",
+          "removed_in": "12.0.0",
+          "globs": [
+            "*.services.yml"
+          ],
+          "ere": "name:[[:space:]]*['\"]?drush\\.command",
+          "severity": "warn",
+          "how": "The Drush that runs on Drupal 12 does not read drush.services.yml, so the command disappears with no error. Write it as a class with PHP attributes that Drush, or core's own console, finds by itself, and run it on the target core."
+        }
+      ],
+      "verified": "On drupal/core 11.4.15 and 12.0.1: core/core.libraries.yml (no jquery.once, jquery.cookie or js-cookie on 12.0.1; jQuery 4), vendor/twig 3 src/TokenParser (no spaceless or filter parser), modules/node/src/Hook/NodeThemeHooks.php (teaser and metadata deprecated in 11.1 and removed in 12.0), no entity.manager in core; Drush 15.0.1 (no reader of drush.services.yml in its src/); bootstrap 3.3.7 and 3.4.1 dist/js (throws from jQuery 4). The site test 'La Marea', 2026-12-29.",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "error",
+        "unknown": "error"
+      }
+    },
+    "entity-query-access-check": {
+      "description": "An \\Drupal::entityQuery() (or ->entityQuery()) of a content entity type run without accessCheck(): from `required_from` it throws a QueryException. PHPStan reports the getQuery() chains, not these. Only for a type named literally that is one of `content_entity_types` or that the extension defines; a query kept in a variable counts as checked when an accessCheck() follows within the function's next lines, and a returned query is left to its caller.",
+      "required_from": "10.0.0",
+      "content_entity_types": [
+        "aggregator_feed",
+        "aggregator_item",
+        "block_content",
+        "comment",
+        "contact_message",
+        "content_moderation_state",
+        "file",
+        "media",
+        "menu_link_content",
+        "node",
+        "path_alias",
+        "shortcut",
+        "taxonomy_term",
+        "user",
+        "workspace"
+      ],
+      "verified": "core/lib/Drupal/Core/Entity/Query/Sql/Query.php prepare() on 11.4.15 and 12.0.1: 'Entity queries must explicitly set whether the query should be access checked or not'. The site test 'La Marea', 2026-12-29 (a hook_cron() and a hook_requirements()).",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "error",
+        "unknown": "error"
+      }
+    },
+    "plugin-manager-attribute": {
+      "description": "A plugin manager (extends DefaultPluginManager) whose parent::__construct() names an annotation class and no attribute class: deprecated in 11.2, an InvalidArgumentException from `removed_in`.",
+      "removed_in": "12.0.0",
+      "verified": "core/lib/Drupal/Core/Plugin/DefaultPluginManager.php __construct() on 11.4.15 (E_USER_DEPRECATED) and 12.0.1 (throws). The site test 'La Marea', 2026-12-29 (blocktabs).",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "error",
+        "unknown": "error"
+      }
+    },
+    "list-builder-operations": {
+      "description": "getDefaultOperations() of an entity list builder, whose second parameter, CacheableMetadata $cacheability, is required from `required_from`. Rector copies it as a required parameter, a fatal error on every older core, whose parent declares one parameter; and leaves parent::getDefaultOperations($entity) with one argument, an ArgumentCountError from `required_from`.",
+      "required_from": "12.0.0",
+      "verified": "core/lib/Drupal/Core/Entity/EntityListBuilder.php: getDefaultOperations(EntityInterface $entity/* , ?CacheableMetadata $cacheability = NULL */), read with func_get_args(), on 11.4.15; getDefaultOperations(EntityInterface $entity, CacheableMetadata $cacheability) on 12.0.1. The site test 'La Marea', 2026-12-29 (blocktabs).",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "error",
+        "unknown": "error"
       }
     }
   },
