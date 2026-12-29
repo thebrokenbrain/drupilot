@@ -11,7 +11,8 @@
 # tests/fixtures/legacy_widgets.golden/golden/port-to-drupal-11.patch.
 #
 # The environment is the golden's: DRUPILOT_DETERMINISTIC=true, digests off,
-# PHP target 8.3, Drupal core 11.4.8, every other DRUPILOT_* variable unset,
+# PHP target 8.3, Drupal core 11.4.8, the core strategy keep-d10 (what auto
+# chose while Drupal 10 was supported), every other DRUPILOT_* variable unset,
 # a private DRUPILOT_HOME under the work dir. .github/workflows/e2e.yml runs
 # it on GitHub Actions after ddev/github-action-setup-ddev.
 #
@@ -61,6 +62,9 @@ unset CLAUDE_PLUGIN_DATA
 export CLAUDE_PLUGIN_ROOT="$REPO" DRUPILOT_HOME="$WORK/home"
 export DRUPILOT_DETERMINISTIC=true DRUPILOT_USE_DIGESTS_RULES=false
 export DRUPILOT_PHP_TARGET=8.3 DRUPILOT_DRUPAL_TARGET=11.4.8 DRUPILOT_NONINTERACTIVE=1
+# The golden keeps Drupal 10 (^10 || ^11). An auto strategy drops the previous
+# major once its data says eol, as Drupal 10's does since 2026-12-11.
+export DRUPILOT_CORE_TARGET_STRATEGY=keep-d10
 BED="$WORK/$NAME"; S="web/modules/custom/legacy_widgets"; LOG="$WORK/e2e.log"
 : > "$LOG"
 cleanup() {
