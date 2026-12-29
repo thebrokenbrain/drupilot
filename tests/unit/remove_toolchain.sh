@@ -73,6 +73,32 @@ printf '{"packages-dev": [{"name": "drupal/coder"}, {"name": "drupal/core-dev"}]
 t_run "$T_SH" "$RT" --dir "$R" --yes --json
 assert_eq "Composer fails but require-dev no longer lists it: removed, still installed as a dependency" \
   "$T_RC|$(jq -c '[.status, .still_installed]' "$T_OUT")|$(grep -c 'composer remove' "$T_TMP/calls")" '0|["removed",["drupal/coder"]]|1'
+# composer remove drops the allow-plugins entry of every package it is given,
+# also of one that stays installed (the site test "El Fogon": every later
+# Composer call of the site stopped on phpstan/extension-installer): the
+# site's own answer comes back, true or false, and so does the yes of a plugin
+# drupilot allowed that stays installed; the one that is gone stays unset.
+P="$T_TMP/site3"; mkdir -p "$P/.ddev" "$P/web/core/lib"; printf 'name: dpl-y\n' > "$P/.ddev/config.yaml"; printf '<?php\n' > "$P/web/core/lib/Drupal.php"
+printf '{"require-dev": {"drupal/core-dev": "12.0.0"}, "config": {"allow-plugins": {"composer/installers": true, "phpstan/extension-installer": true, "drupal/coder": false}}}\n' > "$P/composer.json"
+toolchain_origin_snapshot "$P"
+printf '{"require-dev": {"drupal/core-dev": "12.0.0", "drupal/coder": "9", "phpstan/extension-installer": "1", "mglaman/composer-drupal-lenient": "1"},
+  "config": {"allow-plugins": {"composer/installers": true, "phpstan/extension-installer": true, "drupal/coder": false, "dealerdirect/phpcodesniffer-composer-installer": true, "mglaman/composer-drupal-lenient": true}}}\n' > "$P/composer.json"
+printf '{"packages-dev": [{"name": "drupal/coder"}, {"name": "phpstan/extension-installer"}, {"name": "drupal/core-dev"}]}\n' > "$P/composer.lock"
+cat > "$T_TMP/bin/ddev" <<'S'
+#!/bin/sh
+ed() { jq "$@" composer.json > c.tmp && mv c.tmp composer.json; }
+case "$1 $2" in
+  "describe "*|describe) printf '{"raw": {"status": "running"}}\n';;
+  "composer remove") for p; do case "$p" in */*) ed --arg p "$p" 'del(."require-dev"[$p], .config["allow-plugins"][$p])';; esac; done;;
+  "composer config") if [ "$4" = --unset ]; then ed --arg p "${5#allow-plugins.}" 'del(.config["allow-plugins"][$p])'
+    else ed --arg p "${4#allow-plugins.}" --argjson v "$5" '.config["allow-plugins"][$p] = $v'; fi;;
+esac
+exit 0
+S
+t_run "$T_SH" "$RT" --dir "$P" --yes --json
+assert_eq "allow-plugins as the site had it, for what stays installed" \
+  "$T_RC|$(jq -c '.restored_plugins | sort' "$T_OUT")|$(jq -S -c '.config["allow-plugins"]' "$P/composer.json")" \
+  '0|["drupal/coder","phpstan/extension-installer"]|{"composer/installers":true,"drupal/coder":false,"phpstan/extension-installer":true}'
 # --configs: a root config drupilot rendered goes while it is the render the
 # lock recorded and git does not track it; an edited or a committed one stays.
 C2="$T_TMP/site2"; mkdir -p "$C2/web/core/lib" "$C2/.phpstan-cache/x"; printf '<?php\n' > "$C2/web/core/lib/Drupal.php"

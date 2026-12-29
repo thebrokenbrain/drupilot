@@ -11,7 +11,8 @@
 #     code before the fix); a FILE absent at REF is removed for the red run; or
 #   * --mutation-patch FILE           a minimal patch of the covered production
 #     code (flip a condition, drop an `implements`, ...), paths relative to the
-#     subject (a/… b/… prefixes as `git diff` writes them).
+#     subject, or to the git repository the subject lives in (a/… b/… prefixes
+#     as `git diff` writes them).
 # Only production code may be mutated: a path under tests/, outside the subject,
 # or in a git conflict state is refused (mutating the test is not a control).
 #
@@ -234,6 +235,30 @@ fi
 IN_GIT=0
 git -C "$SUBJECT_PHYS" rev-parse --is-inside-work-tree >/dev/null 2>&1 && IN_GIT=1
 
+# A `git diff` of a module inside a bigger repository names its files from that
+# repository's root: every path below the subject's own prefix is stripped of
+# it (git apply -p, one more level per directory).
+STRIP=1
+if [[ -n "$PATCH_FILE" && "$IN_GIT" == "1" ]]; then
+  _prefix="$(git -C "$SUBJECT_PHYS" rev-parse --show-prefix 2>/dev/null || true)"
+  if [[ -n "$_prefix" ]]; then
+    _all=1
+    for p in "${PATHS[@]}"; do [[ "$p" == "$_prefix"* && ! -e "$SUBJECT_PHYS/$p" ]] || _all=0; done
+    if [[ "$_all" == "1" ]]; then
+      for i in "${!PATHS[@]}"; do PATHS[i]="${PATHS[i]#"$_prefix"}"; done
+      _slashes="${_prefix//[!\/]/}"; STRIP=$((1 + ${#_slashes}))
+    fi
+  fi
+fi
+# apply_patch [GIT-APPLY-OPTION...] -> git apply of the patch, its paths taken
+# from the subject's directory. Inside a repository git reads them from the
+# repository's root and skips, with exit 0, every file outside the current
+# directory: the ceiling makes it see no repository.
+apply_patch() {
+  ( cd "$SUBJECT_PHYS" && env -u GIT_DIR -u GIT_WORK_TREE GIT_CEILING_DIRECTORIES="$(dirname "$SUBJECT_PHYS")" \
+      git apply "-p$STRIP" "$@" "$PATCH_FILE" )
+}
+
 declare -a REL=()
 for p in "${PATHS[@]}"; do
   p="${p#./}"
@@ -281,8 +306,8 @@ if [[ -n "$REF" && "$CHANGES" -eq 0 ]]; then
   die "Nothing to undo: every --path is identical at $REF. Name the ref BEFORE the change the test guards." 1
 fi
 if [[ -n "$PATCH_FILE" ]]; then
-  ( cd "$SUBJECT_PHYS" && git apply --check "$PATCH_FILE" ) >/dev/null 2>&1 \
-    || die "The mutation patch does not apply to the current code: $PATCH_FILE (paths must be relative to the subject)." 1
+  apply_patch --check >/dev/null 2>&1 \
+    || die "The mutation patch does not apply to the current code: $PATCH_FILE (paths must be relative to the subject, or to its git repository)." 1
 fi
 
 MUT_KIND="revert-to"; [[ -n "$PATCH_FILE" ]] && MUT_KIND="patch"
@@ -299,7 +324,7 @@ if [[ "$DRY_RUN" == "1" ]]; then
       ( cd "$SUBJECT_PHYS" && git --no-pager diff --stat "$REF" -- "$p" ) >&2 2>/dev/null || true
     done
   else
-    ( cd "$SUBJECT_PHYS" && git apply --stat "$PATCH_FILE" ) >&2 || true
+    apply_patch --stat >&2 || true
   fi
   log_info "Dry run: no file touched, no test run. A real run does: red run, byte-identical restore, green run."
   if [[ "$JSON" == "1" ]]; then
@@ -394,10 +419,16 @@ if [[ -n "$REF" ]]; then
     fi
   done
 else
-  ( cd "$SUBJECT_PHYS" && git apply "$PATCH_FILE" ) || die "Could not apply the mutation patch (nothing was left changed)." 1
+  apply_patch || die "Could not apply the mutation patch (nothing was left changed)." 1
 fi
-for i in "${!REL[@]}"; do MUT_HASH[i]="$(hash_of "${REL[i]}")"; done
+CHANGES=0
+for i in "${!REL[@]}"; do
+  MUT_HASH[i]="$(hash_of "${REL[i]}")"
+  [[ "${MUT_HASH[i]}" == "${ORIG_HASH[i]}" ]] || CHANGES=$((CHANGES + 1))
+done
 write_manifest
+# A red run on unchanged code would only prove that the test is green.
+[[ "$CHANGES" -gt 0 ]] || die "The mutation changed no file (${REL[*]}): nothing was controlled." 1
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SLUG="$(printf '%s' "$FILTER" | tr -c 'A-Za-z0-9' '_' | cut -c1-60)"

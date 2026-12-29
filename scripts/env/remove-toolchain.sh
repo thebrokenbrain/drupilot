@@ -17,7 +17,11 @@
 #     failure, this script as still_installed;
 #   - every Composer plugin drupilot allowed that the snapshot did not allow:
 #     `composer config --unset allow-plugins.<plugin>` (nothing when the site
-#     allowed every plugin, "allow-plugins": true).
+#     allowed every plugin, "allow-plugins": true), and never for a plugin that
+#     stays installed: Composer stops on an installed plugin nobody answered for.
+# `composer remove` also drops the allow-plugins entry of every package it is
+# given, even of one that stays installed: the entries the snapshot had are put
+# back (restored_plugins).
 # A package the site already required keeps its current constraint (e.g. a
 # drupal/core-dev the core update moved), and is listed as kept.
 #
@@ -46,9 +50,10 @@
 #     --dry-run        print the plan, change nothing
 #     --yes            act without asking
 #     --json           {ok, status, root, remove: [package], kept: [{name,
-#                      origin, now}], unset_plugins: [plugin], unknown:
-#                      [package], still_installed: [package], configs:
-#                      [file], configs_kept: [{file, reason}]} on STDOUT;
+#                      origin, now}], unset_plugins: [plugin],
+#                      restored_plugins: [plugin], unknown: [package],
+#                      still_installed: [package], configs: [file],
+#                      configs_kept: [{file, reason}]} on STDOUT;
 #                      status: removed | nothing |
 #                      plan | dry-run | no-snapshot | composer-failed
 #     -h, --help       Show this help.
@@ -97,13 +102,13 @@ fi
 ROOT="$(cd "$ROOT" && pwd)"
 [[ -f "$ROOT/composer.json" ]] || die "No composer.json at $ROOT." 2
 
-STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; UNKNOWN="[]"; STILL="[]"; CFG="[]"; CFG_KEPT="[]"
+STATUS=""; REMOVE="[]"; KEPT="[]"; UNSET="[]"; RESTORED="[]"; UNKNOWN="[]"; STILL="[]"; CFG="[]"; CFG_KEPT="[]"
 emit() {
   [[ "$AS_JSON" == "1" ]] || return 0
   jq -n --arg st "$STATUS" --arg root "$ROOT" --argjson rm "$REMOVE" --argjson kept "$KEPT" \
-    --argjson un "$UNSET" --argjson unk "$UNKNOWN" --argjson still "$STILL" --argjson cfg "$CFG" --argjson ck "$CFG_KEPT" \
+    --argjson un "$UNSET" --argjson rs "$RESTORED" --argjson unk "$UNKNOWN" --argjson still "$STILL" --argjson cfg "$CFG" --argjson ck "$CFG_KEPT" \
     '{ok: ($st != "composer-failed"), status: $st, root: $root, remove: $rm, kept: $kept,
-      unset_plugins: $un, unknown: $unk, still_installed: $still, configs: $cfg, configs_kept: $ck}'
+      unset_plugins: $un, restored_plugins: $rs, unknown: $unk, still_installed: $still, configs: $cfg, configs_kept: $ck}'
   return 0
 }
 
@@ -209,11 +214,32 @@ if [[ "$n_rm" -gt 0 ]]; then
   STILL="$(jq -c --argjson rm "$REMOVE" '[((.packages // []) + (."packages-dev" // []))[].name | select(. as $k | $rm | index($k))] | unique' composer.lock 2> /dev/null || printf '[]')"
   [[ "$STILL" == "[]" ]] || log_info "Still installed, as dependencies of packages your site requires: $(jq -r 'join(", ")' <<< "$STILL")."
 fi
+# A plugin that stays installed keeps an answer in allow-plugins: without one,
+# every later non-interactive Composer command of the site stops on it.
+UNSET="$(jq -c --argjson s "$STILL" 'map(select(. as $k | $s | index($k) | not))' <<< "$UNSET")"
 while IFS= read -r _p; do
   [[ -n "$_p" ]] || continue
   ddev composer config --no-plugins --unset "allow-plugins.$_p" > /dev/null 2>&1 < /dev/null \
     || log_warn "Could not unset allow-plugins.$_p."
 done <<< "$(jq -r '.[]' <<< "$UNSET")"
+if [[ "$n_rm" -gt 0 ]]; then
+  # The answers the site had (true or false) that composer remove dropped, and
+  # a yes for a plugin drupilot allowed that stays installed.
+  while IFS=$'\t' read -r _p _v; do
+    [[ -n "$_p" ]] || continue
+    if ddev composer config --no-plugins "allow-plugins.$_p" "$_v" > /dev/null 2>&1 < /dev/null; then
+      RESTORED="$(jq -c --arg p "$_p" '. + [$p]' <<< "$RESTORED")"
+    else
+      log_warn "Could not put allow-plugins.$_p back: run 'ddev composer config --no-plugins allow-plugins.$_p $_v'."
+    fi
+  done <<< "$(jq -r --argjson c "$CUR" --argjson o "$O" --argjson s "$STILL" '
+    (.config["allow-plugins"] // {}) as $now
+    | if ($now | type) != "object" or ($c.allow_plugins | type) != "object" then empty
+      else $c.allow_plugins | to_entries[] | select(.key as $k | ($now | has($k) | not)
+        and ((($o.allow_plugins | type) == "object" and ($o.allow_plugins | has($k))) or ($s | index($k))))
+        | [.key, (.value | tostring)] | @tsv end' composer.json 2> /dev/null || true)"
+  [[ "$RESTORED" == "[]" ]] || log_info "Put back in allow-plugins (composer remove drops them): $(jq -r 'join(", ")' <<< "$RESTORED")."
+fi
 while IFS= read -r _f; do
   [[ -n "$_f" ]] || continue
   case "$_f" in */) rm -rf "${ROOT:?}/${_f%/}";; *) rm -f "${ROOT:?}/$_f";; esac
