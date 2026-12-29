@@ -281,7 +281,7 @@ KEEP_OUT=0; _cv="$(drupal_core_version "$DRUPAL_ROOT" 2> /dev/null || true)"
 # line is OK with no risky test, and the notices are listed.
 deprecations_only() {
   [[ -s "$1" && -n "$2" ]] || return 1
-  printf '%s\n' "$2" | awk -F '\t' '$3 != "pass" && $3 != "skipped" { bad = 1 } END { exit bad }' || return 1
+  printf '%s\n' "$2" | awk -F '\t' '$3 != "pass" && $3 != "skipped" { bad = 1 } END { exit bad }' || return 1  # sigpipe-ok: reads all its input
   grep_q -E 'Remaining ([a-z]+ )?deprecation notices \([0-9]+\)' "$1" || return 1
   grep_q -E 'OK \([0-9]+ tests?,|OK, but' "$1" || return 1
   if grep_q -E '(Risky|Warnings): [0-9]+' "$1"; then return 1; fi

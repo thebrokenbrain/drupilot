@@ -744,6 +744,40 @@ Checks (--checks selects a subset; default all):
                      with deleteAll(), and a deleted item can no
                      longer be read that way. A warning when the port added
                      it: tag the items and call Cache::invalidateTags().
+  theme-registry     What the theme registry stops reading from the check's
+                     removed_in (12.0.0), with no error: a template then
+                     renders without its variables (the site test "El
+                     Fogon"). A template_preprocess_HOOK() function whose
+                     hook has no 'initial preprocess' in hook_theme(); a
+                     'file' or 'includes' key of hook_theme() whose file
+                     nothing else loads; theme_file in a Views plugin
+                     definition; and a theme hook core removed
+                     (removed_theme_hooks: block_content_add_list, ...),
+                     which renders nothing. On when the range or the target
+                     admits that major. An error.
+  tabledrag-attach   drupal_attach_tabledrag() or Table::attachTabledrag() in
+                     a file that never writes data-drupal-tabledrag, while
+                     the range or the target admits the check's attribute_from
+                     (11.5.0): core's tabledrag.js then only starts on tables
+                     with that attribute, which the table element sets from
+                     #tabledrag alone, so the table loses its drag handles.
+  bytesize-null      ByteSizeMarkup::create(...->getSize()) with no ?? 0:
+                     drupal-rector writes it for format_size(), which read
+                     NULL as 0; create() takes int|float, so a file with
+                     no size is a TypeError.
+  config-install-missing
+                     A config/install/*.yml that depends on configuration
+                     core stopped shipping (the check's moved_config:
+                     field.storage.node.body, from 11.3) and the extension
+                     does not ship: it cannot be installed on a site that
+                     never had it (UnmetDependenciesException). A warning:
+                     sites that have it are not affected.
+  form-callback-missing
+                     A form callback ('#submit', '#validate', '#process', ...)
+                     given as the name of a function of this extension
+                     (<machine_name>_...) that no file of it defines: a fatal
+                     error when the form is built or submitted. A warning:
+                     it was like that before the port.
 
 Diff-aware: when the subject is tracked by git, every finding is attributed —
 "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -1655,7 +1689,8 @@ Options:
   --pattern ERE      A POSIX ERE (grep -E) matched per line of the source
                      files; no PCRE (\d, lookarounds). One that matches an
                      empty line (it would match every line) is refused.
-  --files GLOBS      Comma-separated basename globs the ERE runs on (default:
+  --files GLOBS      Basename globs the ERE runs on, separated by commas or
+                     blanks (default:
                      *.php,*.module,*.inc,*.install,*.theme,*.profile,
                      *.engine,*.yml,*.twig,*.js).
   --ignore-case      Match the ERE case-insensitively.
@@ -2228,7 +2263,10 @@ Usage:
 Options:
   --subject DIR   Path to the module/theme to check (relative to the Drupal
                   root or absolute). Required.
-  --fix           Run phpcbf first (autofix), then re-check with phpcs.
+  --fix           Run phpcbf first (autofix), then re-check with phpcs. It
+                  leaves missing doc comments and inline comments alone
+                  (phpcs reports them): their fixes write empty comments and
+                  change commented-out code.
   --fix-scope S   What phpcbf may touch: all (default) = the whole subject;
                   changed = only the files the port changed, i.e. those that
                   differ from the same pre-port git base as the local patch
@@ -2619,7 +2657,12 @@ no toolchain needed (bash, awk and jq; curl for the release feed). It finds:
                         whatever its info.yml says; one with no
                         replacement is a hard break), or a class of a
                         namespace move whose module a major of (S, T]
-                        removes (Text with Summary on Drupal 12)
+                        removes (Text with Summary on Drupal 12), or
+                        configuration the extension installs
+                        (config/install) that depends on a removed module
+                        or creates a field of a type it held: the
+                        extension then cannot be installed on a site
+                        without the replacement project
   migrate-drupal-usage  the same for migrate_drupal and migrate_drupal_ui
                         (a hard break: a module that depends on them cannot
                         target Drupal 12), their namespace or test
@@ -4272,7 +4315,11 @@ removes exactly what was added since:
     failure, this script as still_installed;
   - every Composer plugin drupilot allowed that the snapshot did not allow:
     `composer config --unset allow-plugins.<plugin>` (nothing when the site
-    allowed every plugin, "allow-plugins": true).
+    allowed every plugin, "allow-plugins": true), and never for a plugin that
+    stays installed: Composer stops on an installed plugin nobody answered for.
+`composer remove` also drops the allow-plugins entry of every package it is
+given, even of one that stays installed: the entries the snapshot had are put
+back (restored_plugins).
 A package the site already required keeps its current constraint (e.g. a
 drupal/core-dev the core update moved), and is listed as kept.
 
@@ -4301,9 +4348,10 @@ Usage:
     --dry-run        print the plan, change nothing
     --yes            act without asking
     --json           {ok, status, root, remove: [package], kept: [{name,
-                     origin, now}], unset_plugins: [plugin], unknown:
-                     [package], still_installed: [package], configs:
-                     [file], configs_kept: [{file, reason}]} on STDOUT;
+                     origin, now}], unset_plugins: [plugin],
+                     restored_plugins: [plugin], unknown: [package],
+                     still_installed: [package], configs: [file],
+                     configs_kept: [{file, reason}]} on STDOUT;
                      status: removed | nothing |
                      plan | dry-run | no-snapshot | composer-failed
     -h, --help       Show this help.
@@ -4707,7 +4755,8 @@ The change to undo is given either as
     code before the fix); a FILE absent at REF is removed for the red run; or
   * --mutation-patch FILE           a minimal patch of the covered production
     code (flip a condition, drop an `implements`, ...), paths relative to the
-    subject (a/… b/… prefixes as `git diff` writes them).
+    subject, or to the git repository the subject lives in (a/… b/… prefixes
+    as `git diff` writes them).
 Only production code may be mutated: a path under tests/, outside the subject,
 or in a git conflict state is refused (mutating the test is not a control).
 

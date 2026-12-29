@@ -127,6 +127,8 @@
     "theme-registry": {
       "description": "What core's theme registry no longer reads from `removed_in`, all of it silent: the templates render without their variables. (1) `template_preprocess_HOOK()`, called by its name up to Drupal 11, when hook_theme() gives HOOK no `initial preprocess`; (2) the `file` and `includes` keys of hook_theme(), when nothing else in the module loads that file; (3) `theme_file` in the definition of a Views plugin; (4) a theme hook of `removed_theme_hooks`, which renders nothing. On while the declared core range or the target major admits a core from `removed_in`. `initial preprocess` is read from Drupal 11.2; an older core ignores the key and still calls template_preprocess_HOOK() by its name, so one definition serves every core.",
       "removed_in": "12.0.0",
+      "initial_preprocess_from": "11.2",
+      "views_theme_hooks_from": "11.3",
       "removed_theme_hooks": {
         "authorize_report": "There is no replacement: core no longer updates code from the browser (https://www.drupal.org/node/3522119).",
         "block_content_add_list": "Use entity_add_list, with its #bundles (label, description, add_link) (https://www.drupal.org/node/3530643)."

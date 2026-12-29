@@ -1815,6 +1815,6 @@
   "sources": {
     "config/deprecations.json": "sha256:05ba4f72f57b2541c108b3488eea15389cea68debd69cc1ec9068251c6bca3e5",
     "config/metadata-checks.json": "sha256:b051782b7a54de544e266cdd70a0849aa9e798ca253201ed693581ec704e8a95",
-    "config/port-checks.json": "sha256:1fa37d0c0026569400186fc1fc27acda2b42651bb84cd8bb4e5408896b43ba5c"
+    "config/port-checks.json": "sha256:68e96bd27a2713b7e2c19038fd187c5eac2ef5eb059686edf284344721d1182c"
   }
 }

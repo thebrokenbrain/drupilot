@@ -1003,6 +1003,7 @@ fi
 # config/port-checks.json: what hook_theme() and the template preprocess
 # functions lose with the theme registry of removed_in.
 THR_FROM="$(jq -r '.checks["theme-registry"].removed_in // empty' "$CFG")"
+THR_IP="$(jq -r '.checks["theme-registry"].initial_preprocess_from // "?"' "$CFG")"; THR_VF="$(jq -r '.checks["theme-registry"].views_theme_hooks_from // "?"' "$CFG")"
 if check_on theme-registry && reaches "$THR_FROM"; then
   THR_HOOKS="$(jq -r '(.checks["theme-registry"].removed_theme_hooks // {}) | keys | join("|")' "$CFG")"
   : > "$TMP/thr.tsv"; : > "$TMP/thr.loads"
@@ -1060,7 +1061,7 @@ if check_on theme-registry && reaches "$THR_FROM"; then
       P)
         grep_q -x -F -- "$name" "$THR_KEEP" && continue
         add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
-          "template_preprocess_${name}() is not called from Drupal ${THR_FROM} on: ${name}'s template renders without the variables it prepares, with no error. Name it in hook_theme(): 'initial preprocess' => 'template_preprocess_${name}' (read from 11.2; older cores ignore the key and still call the function by its name), and have the .module file load the file that holds it (https://www.drupal.org/node/3504125).";;
+          "template_preprocess_${name}() is not called from Drupal ${THR_FROM} on: ${name}'s template renders without the variables it prepares, with no error. Name it in hook_theme(): 'initial preprocess' => 'template_preprocess_${name}' (read from ${THR_IP}; older cores ignore the key and still call the function by its name), and have the .module file load the file that holds it (https://www.drupal.org/node/3504125).";;
       F)
         _st="$(basename "$val")"; _st="${_st%.*}"
         [[ -n "$_st" ]] && grep_q -F -- "$_st" "$TMP/thr.loads" && continue
@@ -1068,7 +1069,7 @@ if check_on theme-registry && reaches "$THR_FROM"; then
           "hook_theme() gives '${name:-a theme hook}' a file to include (${val:-includes}), which Drupal ${THR_FROM} and later do not load: its preprocess functions do not exist there. Load it from the .module file with require_once __DIR__, or move its functions there, and drop the key (https://www.drupal.org/node/3549500).";;
       V)
         add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
-          "The theme_file of a Views plugin is not loaded from Drupal ${THR_FROM} on, nor is template_preprocess_THEME() called: write preprocess<Theme>() in the module's src/Hook/<Module>ThemeHooks.php, both names in CamelCase, which Views calls from 11.3 (https://www.drupal.org/node/3548325).";;
+          "The theme_file of a Views plugin is not loaded from Drupal ${THR_FROM} on, nor is template_preprocess_THEME() called: write preprocess<Theme>() in the module's src/Hook/<Module>ThemeHooks.php, both names in CamelCase, which Views calls from ${THR_VF} (https://www.drupal.org/node/3548325).";;
       G)
         how="$(jq -r --arg h "$name" '.checks["theme-registry"].removed_theme_hooks[$h]' "$CFG")"
         add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \

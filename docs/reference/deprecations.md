@@ -108,6 +108,14 @@ The Drupal API deprecations `scripts/analysis/explain-deprecations.sh` explains,
 - **Fix:** Inject the 'datetime.time' service: -&gt;getRequestTime().
 - **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=REQUEST_TIME>
 
+## `SafeMarkup`
+
+- **Pattern:** `SafeMarkup`
+- **Category:** removed-api
+- **What changed:** \Drupal\Component\Utility\SafeMarkup was deprecated in Drupal 8 and removed in drupal:9.0.0, and no Rector rule converts its calls: a call is a class-not-found fatal.
+- **Fix:** SafeMarkup::checkPlain($text) returned new \Drupal\Component\Render\HtmlEscapedText($text): write that, or \Drupal\Component\Utility\Html::escape($text) where a string is needed. SafeMarkup::format($string, $args) is new \Drupal\Component\Render\FormattableMarkup($string, $args).
+- **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=SafeMarkup>
+
 ## `assertion`
 
 - **Pattern:** `assert\(.*instanceof|Drupal\\Component\\Assertion`
@@ -185,7 +193,7 @@ The Drupal API deprecations `scripts/analysis/explain-deprecations.sh` explains,
 - **Pattern:** `format_size\(|Function format_size `
 - **Category:** removed-api
 - **What changed:** format_size() was deprecated in drupal:10.2.0 and REMOVED in drupal:11.0.0: a call is an undefined-function fatal on every Drupal 11 core (a HARD deprecation, always fixed in Phase 1). Its replacement exists only from core 10.2, so a port that keeps Drupal 10 declares at least ^10.2.
-- **Fix:** Use \Drupal\Core\StringTranslation\ByteSizeMarkup::create($size, $langcode) (core 10.2 and later); drupal-rector's FunctionToStaticRector makes this change.
+- **Fix:** Use \Drupal\Core\StringTranslation\ByteSizeMarkup::create($size, $langcode) (core 10.2 and later); drupal-rector's FunctionToStaticRector makes this change, but format_size() read NULL as 0 and create() refuses it: write `?? 0` after an argument that can be NULL, such as $file-&gt;getSize().
 - **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=format_size>
 
 ## `getOriginal setOriginal`
@@ -227,6 +235,14 @@ The Drupal API deprecations `scripts/analysis/explain-deprecations.sh` explains,
 - **What changed:** new self() in create() of a non-final class hands subclasses a parent instance.
 - **Fix:** Keep 'new static(' (or make the class final in Phase 2); never change it to silence the sandbox PHPStan.
 - **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=new%20static>
+
+## `renderPlain`
+
+- **Pattern:** `renderPlain\(`
+- **Category:** removed-api
+- **What changed:** RendererInterface::renderPlain() was deprecated in drupal:10.3.0 and REMOVED in drupal:12.0.0: a call is an undefined-method fatal on every Drupal 12 core. drupal-rector's rule only fires where it knows the type of the renderer, so \Drupal::service('renderer')-&gt;renderPlain() is left as it is.
+- **Fix:** Call renderInIsolation() with the same argument: renderPlain() was already a wrapper of it (core 10.3 and later; a range with an older core needs DeprecationHelper::backwardsCompatibleCall()).
+- **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=renderPlain>
 
 ## `text_summary`
 
@@ -275,3 +291,11 @@ The Drupal API deprecations `scripts/analysis/explain-deprecations.sh` explains,
 - **What changed:** user_roles() and user_role_names() were deprecated in drupal:10.2.0 and REMOVED in drupal:11.0.0: a call is an undefined-function fatal on every Drupal 11 core (a HARD deprecation, always fixed in Phase 1).
 - **Fix:** Use \Drupal\user\Entity\Role::loadMultiple() (available on Drupal 10) and filter inline: user_roles(TRUE) excluded the anonymous role (RoleInterface::ANONYMOUS_ID); user_role_names() mapped the roles to $role-&gt;label().
 - **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=user_roles>
+
+## `withConsecutive`
+
+- **Pattern:** `withConsecutive`
+- **Category:** phpunit
+- **What changed:** PHPUnit 10 (Drupal 11) removed withConsecutive() with no replacement, and Rector's WithConsecutiveRector leaves the calls it cannot rewrite.
+- **Fix:** Keep the invocation rule in a variable ($matcher = $this-&gt;exactly(N)) and assert the arguments of each call in willReturnCallback(), choosing the expected ones by $matcher-&gt;numberOfInvocations() (getInvocationCount() on PHPUnit 9, Drupal 10). Check the same arguments as before: the form changes, not what the test verifies.
+- **Change records:** <https://www.drupal.org/list-changes/drupal?keywords_description=withConsecutive>

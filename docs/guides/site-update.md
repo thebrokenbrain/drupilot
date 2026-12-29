@@ -87,6 +87,27 @@ The order is the same. What changes on the way:
 - **Contrib modules with no Drupal 12 release.** Choose the safest way out (a dev release you check, an issue's patch,
   or the lenient plugin on a copy) and keep your own patches.
 
+### From Drupal 10 to 12
+
+Core has no direct update: Drupal 12 removed the database updates older than 11.3 and refuses a Drupal 10 database. Go to the
+newest Drupal 11 first, run the database updates there, then go to 12. What helped in drupilot's site test:
+
+- **Port the custom code once**, with target 12 and a range that keeps Drupal 11 (`^11.4 || ^12`), while the site is on
+  11: the same code then runs on both sides of the second hop.
+- **Contrib modules and themes nobody maintains.** One with no release for 12, and no patch in its issue queue, can be
+  moved from `contrib/` to `custom/` and ported like your own code. Take it out of `composer.json`, keep its machine
+  name, rebuild the caches, and restart PHP (`ddev restart`): the class map cached in APCu still has the old path.
+- **Core's test classes.** The packaged Drupal 12 core comes without `core/tests`, so no kernel or functional test can
+  run. Install that one package from source while you port:
+  `composer config preferred-install.drupal/core source`, then `composer reinstall drupal/core --prefer-source`. Take
+  the setting out again before you deploy (`composer config --unset preferred-install.drupal/core`).
+- **`robots.txt`.** Core's scaffold rewrites it, and Drupal 12's no longer has the rules for `/search/`. A site that
+  keeps the search module adds them back, with `append` in `composer.json`'s `drupal-scaffold` `file-mapping`.
+- **Cron.** Run it with Drush or from the web. In the site test core's own `vendor/bin/dr cron` stopped the search index
+  on Drupal 12.0.1 at a node with a file attached.
+
+### A prompt for Drupal 12
+
 ```text
 Update this Drupal 11 site to Drupal 12: core, contrib, and the custom modules and themes. Work only in this local
 DDEV copy. Do not push or touch production.

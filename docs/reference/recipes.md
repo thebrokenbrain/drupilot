@@ -26,14 +26,19 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `dep.format-size` | ai-templated | template | a message pattern (below), or symbol `format_size` | — |
 | `dep.jquery-ui` | human | template | a message pattern (below) | — |
 | `dep.phpunit-10` | ai-templated | template | a message pattern (below) | — |
+| `dep.renderplain` | ai-templated | template | a message pattern (below) | — |
 | `dep.request-time` | ai-templated | template | a message pattern (below) | — |
+| `dep.safemarkup` | ai-templated | template | a message pattern (below) | — |
 | `dep.text-summary` | ai-templated | template | a message pattern (below), or symbol `text_summary` | — |
 | `dep.twig-spaceless` | ai-templated | template | a message pattern (below) | — |
 | `dep.update-hooks` | ai-templated | template | a message pattern (below) | — |
 | `dep.user-cookie-save` | ai-templated | template | a message pattern (below), or symbol `user_cookie_save`, `user_cookie_delete` | — |
 | `dep.user-load-by-name` | ai-templated | template | a message pattern (below), or symbol `user_load_by_name`, `user_load_by_mail` | — |
 | `dep.user-roles` | ai-templated | template | a message pattern (below), or symbol `user_roles`, `user_role_names` | — |
+| `dep.withconsecutive` | ai-templated | template | a message pattern (below) | — |
 | `life.entitybase-original` | ai-templated | template | symbol `EntityBase::$original` | — |
+| `life.hook-requirements` | ai-templated | template | symbol `hook_requirements` | — |
+| `life.module-file` | ai-templated | template | symbol `.module file` | — |
 | `life.plugin-annotation` | ai-templated | template | symbol `plugin annotation` | — |
 | `life.theme-file` | ai-templated | template | symbol `.theme file` | — |
 | `life.watchdog-exception` | ai-templated | template | symbol `watchdog_exception` | — |
@@ -46,11 +51,14 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `meta.theme-base` | human | template | rule `metadata:theme-base` | — |
 | `meta.theme-libraries` | human | template | rule `metadata:theme-libraries` | — |
 | `meta.undeclared-deps` | human | template | rule `metadata:undeclared-deps` | — |
+| `safety.bytesize-null` | ai-templated | template | rule `port-safety:bytesize-null` | — |
 | `safety.cache-delete-all` | ai-templated | template | rule `port-safety:cache-delete-all` | — |
 | `safety.class-case` | codemod | yaml-edit | rule `port-safety:class-case` | `file_ere`: `\.ya?ml$` |
+| `safety.config-install-missing` | ai-templated | template | rule `port-safety:config-install-missing` | — |
 | `safety.config-schema-sequence` | ai-templated | template | rule `port-safety:config-schema-sequence` | — |
 | `safety.event-dispatch-order` | ai-templated | template | rule `port-safety:event-dispatch-order` | — |
 | `safety.fapi-callable` | ai-templated | template | rule `port-safety:fapi-callable` | — |
+| `safety.form-callback-missing` | ai-templated | template | rule `port-safety:form-callback-missing` | — |
 | `safety.hook-not-collected` | ai-templated | template | rule `port-safety:hook-not-collected` | — |
 | `safety.migrate-dependencies-expand` | ai-templated | template | rule `port-safety:migrate-dependencies-expand` | — |
 | `safety.override-attribute` | ai-templated | template | rule `port-safety:override-attribute` | — |
@@ -58,11 +66,13 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `safety.removed-use` | ai-templated | template | rule `port-safety:removed-use` | — |
 | `safety.serialization` | ai-templated | template | rule `port-safety:serialization` | — |
 | `safety.static-factory` | ai-templated | template | rule `port-safety:static-factory` | — |
+| `safety.tabledrag-attach` | ai-templated | template | rule `port-safety:tabledrag-attach` | — |
 | `safety.test-abstract-suffix` | ai-templated | template | rule `port-safety:test-abstract-suffix` | — |
 | `safety.test-field-ui-display-path` | ai-templated | template | rule `port-safety:test-field-ui-display-path` | — |
 | `safety.test-label-markup` | ai-templated | template | rule `port-safety:test-label-markup` | — |
 | `safety.test-phpunit-api` | ai-templated | template | rule `port-safety:test-phpunit-api` | — |
 | `safety.test-phpunit-metadata` | ai-templated | template | rule `port-safety:test-phpunit-metadata` | — |
+| `safety.theme-registry` | ai-templated | template | rule `port-safety:theme-registry` | — |
 | `sig.config-form-base-ctor` | ai-templated | template | rule `signature:config-form-base-ctor` | — |
 | `sig.content-translation-controller-ctor` | ai-templated | template | rule `signature:content-translation-controller-ctor` | — |
 | `sig.entity-get-original` | ai-templated | template | rule `signature:entity-get-original` | — |
@@ -90,13 +100,16 @@ Case-insensitive POSIX extended regular expressions, matched against a finding's
 - `dep.format-size`: `format_size\(|Function format_size `
 - `dep.jquery-ui`: `jquery\.?ui|jquery_ui|core/jquery\.ui`
 - `dep.phpunit-10`: `getMock\b|createMock.*willReturn.*at\(`
+- `dep.renderplain`: `renderPlain\(`
 - `dep.request-time`: `REQUEST_TIME`
+- `dep.safemarkup`: `SafeMarkup`
 - `dep.text-summary`: `text_summary`
 - `dep.twig-spaceless`: `spaceless`
 - `dep.update-hooks`: `hook_(install|update|uninstall)|hook_update_N`
 - `dep.user-cookie-save`: `user_cookie_(save|delete)`
 - `dep.user-load-by-name`: `user_load_by_(name|mail)`
 - `dep.user-roles`: `user_roles\(|Function user_roles |user_role_names`
+- `dep.withconsecutive`: `withConsecutive`
 
 ## Codemods
 

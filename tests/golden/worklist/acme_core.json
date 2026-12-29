@@ -63,7 +63,7 @@
   ],
   "meta": {
     "findings_hash": "sha256:7ae0922d32c50405a02714b54995a5cdc7639a37ad71fdbb095c3b84a5c44138",
-    "recipes_hash": "sha256:97f60e81da7aeb5a550739763af082e82abac94460f2fb0b70ff7638b4d5f8d3",
+    "recipes_hash": "sha256:3e808db52af1aae85ae432c31af2517949453b2f5348e4532e72d82c8624d359",
     "worklist_hash": "sha256:315cd8bb9d839cac8e497d22fbbb2d11554ca1f95632ead517e25a5b10cf8bd0"
   },
   "schema": 1,

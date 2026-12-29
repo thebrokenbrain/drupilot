@@ -13,10 +13,75 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+What an invented site showed ("El Fogon": Drupal 10.6 to 12 with five modules
+and two themes, ported by 1.7.0).
+
+### Added
+
+- Port-safety checks (`check-port-safety.sh`):
+  - `theme-registry` (error): what Drupal 12's theme registry stops reading
+    with no error, so that a template renders without its variables:
+    `template_preprocess_HOOK()` with no `initial preprocess`, the `file` and
+    `includes` of `hook_theme()`, a Views plugin's `theme_file`, and the theme
+    hooks core removed (`block_content_add_list`, `authorize_report`).
+  - `tabledrag-attach` (warning): `drupal_attach_tabledrag()`, deprecated in
+    11.5 and removed in 13.
+  - `bytesize-null` (warning): `ByteSizeMarkup::create()` with a size that can
+    be NULL, which `format_size()` took as 0.
+  - `config-install-missing` (warning): a `config/install` file that depends
+    on `field.storage.node.body`, which core does not install from 11.3 on.
+  - `form-callback-missing` (error when the port adds it, else a warning): a
+    `#submit`, `#validate` or `#process` function the extension never defines.
+- `scan-removals.sh` reads the configuration an extension installs: a field
+  type or a module that Drupal 12 removed, such as `text_with_summary`.
+- Two soft deprecations core reports only when it rebuilds the container: code
+  in a `.module` file, and `hook_requirements()` without
+  `#[LegacyRequirementsHook]`. Both go away in Drupal 13.
+- The deprecations catalog explains `renderPlain()`, `SafeMarkup` and
+  PHPUnit's `withConsecutive()`.
+- The hard breaks of an assessment see Twig's `{% filter %}` tag and
+  `for ... if`, and jQuery's `.andSelf()` and the removed utilities of a
+  minified library.
+- The port report lists the errors left open that nobody explained.
+- `config/pricing.json` has Claude Opus 5.6 and Sonnet 5.6.
+- Docs: from Drupal 10 to 12 (`docs/guides/site-update.md`), and what Drupal 12
+  changes in templates and installed configuration
+  (`docs/guides/drupal-12.md`).
+
 ### Changed
 
 - [ADR 0037](docs/contributing/adr/0037-what-2.0-would-break.md), what 2.0
   removes and renames, is accepted, with no date. Nothing changes in 1.x.
+- `next-step.sh` recommends the port, not the tests or the contribution, while
+  a core removal blocks it.
+- The port report no longer calls a fix that core made necessary a problem the
+  port introduced.
+
+### Fixed
+
+- `negative-control.sh` said a good test was `ineffective` when the module was
+  inside a bigger git repository: `git apply` skipped the patch without a word.
+  It now applies it, and stops when a change touches no file.
+- `remove-toolchain.sh` lost the `allow-plugins` entries of packages that stay
+  installed, because Composer drops them on `remove`. They are put back
+  (`restored_plugins` in its `--json`).
+- `phpcbf`, in `run-phpcs.sh --fix` and in the post-edit hook, added empty doc
+  comments and a second `@file`, and garbled code that was commented out. The
+  three comment sniffs behind it are now reported only.
+- `run-phpunit.sh` called a group red on Drupal 10 and earlier when PHPUnit 9
+  only had deprecation notices to list, so a baseline had failures that were
+  not there.
+- `refresh-artifacts.sh` found no changes once the port was committed: it now
+  uses the base the port recorded.
+- `patterns.sh` keeps the rule of a pattern it harvests, and takes globs
+  separated by commas.
+- A digests dry-run that proposed nothing is recorded as run. The port report
+  said the layer was skipped.
+- `install-smoke.sh` can install a theme: with the modules it and its base
+  themes depend on, and without the strict check of settings that ship no
+  schema.
+- A library attached inside a Twig comment is no longer an undeclared
+  dependency.
 
 ## [1.7.0] - 2026-12-28
 

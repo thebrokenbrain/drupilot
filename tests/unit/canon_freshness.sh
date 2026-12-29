@@ -49,6 +49,15 @@ assert_eq "  the layer report keeps tests_fresh false" \
 record failed regression "$V1"
 assert_eq "  a 0.9 regression keeps blocking port-summary --strict" "$(summary)" "3|blocked"
 
+# --- a blocked port ----------------------------------------------------------
+# An open core removal comes before the tests, and before contributing.
+cp "$SD/last-test.json" "$T_TMP/lt.keep"; rm -f "$SD/last-test.json"
+assert_eq "ported, never tested: the tests" "$(next)" "test"
+jq -n --arg h "$(file_hash "$S/legacy_widgets.info.yml")" --arg r "$(printf '%s' "$REMOVAL_REASONS_ERE" | sed 's/[|].*//; s/[^a-z-]//g')" \
+  '{schema: 1, items: [{id: "W-000000000001", lane: "human", status: "open", blocking: true, file: "legacy_widgets.info.yml", reason: $r, file_hash: $h}]}' > "$SD/worklist.json"
+assert_eq "  with an open core removal: back to the port" "$(next)" "port"
+rm -f "$SD/worklist.json"; cp "$T_TMP/lt.keep" "$SD/last-test.json"
+
 # --- current records -------------------------------------------------------------
 record passed verified "$(subject_digest "$S")" "$(subject_digest_algo)"
 assert_eq "a current record on the same sources: fresh" "$(digest_freshness "$S" "$SD/last-test.json")" "true"
