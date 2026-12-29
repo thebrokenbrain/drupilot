@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # run-phpcs.sh passes PHPCompatibility the PHP window of the module's frozen
 # plan (php.phpcompat_testversion, as run-phpcompat.sh), or "<target>-"
-# without a plan; DRUPILOT_PHPCS_TEST_VERSION still wins. Stub phpcs.
+# without a plan; DRUPILOT_PHPCS_TEST_VERSION still wins. And --fix keeps
+# phpcbf off the comment sniffs. Stub phpcs and phpcbf.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/assert.sh"
 t_isolate
 # shellcheck source=../../scripts/lib/common.sh
@@ -24,4 +25,11 @@ W="$(plan_get_own "$S" .php.phpcompat_testversion)"
 assert_match "the frozen plan has a window" "$W" '^8\.[0-9]-8\.[0-9]$'
 assert_eq "  PHPCS gets it" "$(tv)" "testVersion $W|plan"
 assert_eq "DRUPILOT_PHPCS_TEST_VERSION wins" "$(tv DRUPILOT_PHPCS_TEST_VERSION=8.1-)" "testVersion 8.1-|explicit"
+# --fix leaves the comment sniffs whose fixes do harm to the report (the site
+# test "El Fogon": empty doc comments, a second @file, "// If (module_exists(").
+printf '#!/bin/sh\necho "$*" >> "%s/cbf"\n' "$T_TMP" > "$R/vendor/bin/phpcbf"; chmod +x "$R/vendor/bin/phpcbf"
+t_run env PATH="$B:$PATH" "$T_SH" "$T_REPO/scripts/analysis/run-phpcs.sh" --subject "$S" --fix --json
+assert_eq "--fix: phpcbf gets the exclusions, phpcs does not" \
+  "$(grep -o -e '--exclude=[^ ]*' "$T_TMP/cbf")|$(grep -c -e '--exclude' "$T_TMP/calls")" \
+  "--exclude=Drupal.Commenting.FileComment,Drupal.Commenting.FunctionComment,Drupal.Commenting.InlineComment|0"
 t_done

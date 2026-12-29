@@ -4,7 +4,7 @@
   "currency": "USD",
   "unit": "per million tokens",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing.md",
-  "verified_at": "2026-12-14",
+  "verified_at": "2026-12-29",
   "web_search_per_1000": 10,
   "us_inference_multiplier": 1.1,
   "models": {
@@ -58,6 +58,17 @@
       "cache_write_5m": 12.5,
       "cache_write_1h": 20
     },
+    "claude-opus-5-6": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_5m": 5.0,
+      "cache_write_1h": 8,
+      "fast": {
+        "input": 8,
+        "output": 40
+      }
+    },
     "claude-opus-5-5": {
       "input": 4,
       "output": 20,
@@ -107,6 +118,13 @@
       "cache_read": 0.5,
       "cache_write_5m": 6.25,
       "cache_write_1h": 10
+    },
+    "claude-sonnet-5-6": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4
     },
     "claude-sonnet-5-5": {
       "input": 2,

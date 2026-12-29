@@ -118,6 +118,21 @@ else
   TMAJ="$(subject_target_major "$SUBJECT")"
   GIT=0; git -C "$SUBJECT" rev-parse --git-dir > /dev/null 2>&1 && GIT=1
 
+  # The port's base once the port is committed in a repository with no remote:
+  # git_port_base_ref then answers HEAD, and the patch and the report would
+  # lose the port. The manifest kept the base the port started from.
+  BASE_ARGS=()
+  if [[ "$GIT" == "1" ]]; then
+    _pb="$(jq -r '.inputs.base // empty' "$MAN" 2> /dev/null || true)"
+    _head="$(git -C "$SUBJECT" rev-parse --verify --quiet HEAD 2> /dev/null || true)"
+    if [[ -n "$_pb" && -n "$_head" && "$_pb" != "$_head" ]] \
+       && [[ "$(git -C "$SUBJECT" rev-parse --verify --quiet "$(git_port_base_ref "$SUBJECT" "" 2> /dev/null || printf HEAD)^{commit}" 2> /dev/null || true)" == "$_head" ]] \
+       && git -C "$SUBJECT" merge-base --is-ancestor "$_pb" HEAD > /dev/null 2>&1; then
+      BASE_ARGS=(--base "$_pb")
+      log_info "refresh: the port is committed: its patch and manifest start from ${_pb:0:12}, the base the port recorded."
+    fi
+  fi
+
   # core-matrix: only a stale one, for a range that admits the previous major.
   CM="$SD/core-matrix.json"
   if skipped core-matrix; then step core-matrix skipped 0 "--skip"
@@ -158,7 +173,7 @@ else
   # patch: git only; the same tree gives the same patch.
   if skipped patch; then step patch skipped 0 "--skip"
   elif [[ "$GIT" != "1" ]]; then step patch skipped 0 "not a git checkout (make-patch.sh --local needs one)"
-  else run patch "the local patch of the module as it is" bash "$S/contrib/make-patch.sh" --local --subject "$SUBJECT"
+  else run patch "the local patch of the module as it is" bash "$S/contrib/make-patch.sh" --local --subject "$SUBJECT" ${BASE_ARGS[@]+"${BASE_ARGS[@]}"}
   fi
 
   # report: the extraction (and its gate) first.
@@ -193,7 +208,7 @@ else
     elif awk -F'\t' '$1 == "extraction" && $2 == "failed" { f = 1 } END { exit !f }' "$TMP/steps.tsv"; then
       step report failed 3 "not rendered: the extraction failed"
     else
-      run manifest "the manifest of the module as it is" bash "$S/ai/manifest.sh" --subject "$SUBJECT" --phase "$PHASE"
+      run manifest "the manifest of the module as it is" bash "$S/ai/manifest.sh" --subject "$SUBJECT" --phase "$PHASE" ${BASE_ARGS[@]+"${BASE_ARGS[@]}"}
       run report "port-report.md with the last test run" bash "$S/analysis/port-report.sh" --subject "$SUBJECT" ${OUTPUT:+--output "$OUTPUT"}
     fi
   fi

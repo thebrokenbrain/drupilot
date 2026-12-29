@@ -1133,28 +1133,39 @@ fi
 # A run with nothing to add only records that it ran: an apply starts the
 # record of a port that has none ("0 files rewritten", not "n/a"), and a
 # digests pass that finished, a dry run too, sets digests_ran on the port's
-# record (the 1.1 site test: "Skipped" for a pass that had found nothing).
-_rec=0; _dran=false
+# record (the 1.1 site test: "Skipped" for a pass that had found nothing). A
+# digests dry run before the port has a record starts one that holds only
+# that, its files and rules unknown (the site test "El Fogon": the same
+# "Skipped" on a module Rector had nothing to change in).
+_rec=0; _dran=false; _rrf="$(rector_rules_file "$SUBJECT_ABS")"
+_has=0; [[ -f "$_rrf" ]] && jq -e '(.files | type) == "array"' "$_rrf" > /dev/null 2>&1 && _has=1
 [[ "$DIGESTS_STATUS" == "ok" ]] && _dran=true
 if have_cmd jq && [[ "$PASS1_RAN_OK" == "1" ]]; then
   if [[ "$APPLY" == "1" && "$COUNT" != "0" ]]; then _rec=1
-  elif [[ "$APPLY" == "1" && ! -f "$(rector_rules_file "$SUBJECT_ABS")" ]]; then _rec=1
-  elif [[ "$_dran" == "true" && -f "$(rector_rules_file "$SUBJECT_ABS")" ]]; then _rec=2; fi
+  elif [[ "$APPLY" == "1" && "$_has" == "0" ]]; then _rec=1
+  elif [[ "$_dran" == "true" ]]; then _rec=2; [[ -f "$_rrf" ]] || _rec=3; fi
 fi
 if [[ "$_rec" != "0" ]]; then
   _pb=""
   if git -C "$SUBJECT_ABS" rev-parse --git-dir > /dev/null 2>&1; then
     _pb="$(git -C "$SUBJECT_ABS" rev-parse --verify --quiet "$(git_port_base_ref "$SUBJECT_ABS" 2> /dev/null || printf HEAD)^{commit}" 2> /dev/null || true)"
   fi
-  _prev='{}'; _rrf="$(rector_rules_file "$SUBJECT_ABS")"
-  if [[ -n "$_pb" && -f "$_rrf" ]] && jq -e --arg b "$_pb" 'type == "object" and .port_base == $b and (.files | type) == "array"' "$_rrf" > /dev/null 2>&1; then
+  _prev='{}'
+  if [[ -n "$_pb" && -f "$_rrf" ]] && jq -e --arg b "$_pb" 'type == "object" and .port_base == $b and ((.files | type) == "array" or .digests_ran == true)' "$_rrf" > /dev/null 2>&1; then
     _prev="$(jq -c . "$_rrf")"
   fi
   # A dry run's files and rules were only proposed.
   _rh="$RULE_HITS"; _rc="$CHANGED"; _ro="$(printf '%s\n%s' "$PASS1_FILES" "$PASS3_FILES")"; _rd="$PASS2_FILES"
   if [[ "$APPLY" != "1" ]]; then _rh='{}'; _rc=""; _ro=""; _rd=""; fi
   # Nothing to add to another port's record: it stays as it is.
-  if [[ "$_rec" == "1" || "$_prev" != "{}" ]]; then jq -n --arg s "$SUBJECT_ABS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson h "$_rh" --argjson dran "$_dran" \
+  if [[ "$_rec" == "3" || ( "$_rec" == "2" && "$_has" == "0" && "$_prev" != "{}" ) ]]; then
+    jq -n --arg s "$SUBJECT_ABS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg dsha "$DIGESTS_SHA" --arg pb "$_pb" \
+      '{tool: "run-rector", changed_files: null, files: null, official_files: null, digests_files: null,
+        port_base: (if $pb == "" then null else $pb end), digests_ran: true,
+        digests_sha: (if $dsha == "" then null else $dsha end), rule_hits: null,
+        meta: {generated_at: $at, subject: $s}}' > "$(project_state_dir "$SUBJECT_ABS")/rector-rules.json" 2>/dev/null \
+      || log_warn "Could not record the digests pass in $_rrf."
+  elif [[ "$_rec" == "1" || "$_prev" != "{}" ]]; then jq -n --arg s "$SUBJECT_ABS" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson h "$_rh" --argjson dran "$_dran" \
     --arg dsha "$DIGESTS_SHA" --arg fl "$_rc" --arg pb "$_pb" --argjson p "$_prev" \
     --arg ofl "$_ro" --arg dfl "$_rd" \
     'def lines: split("\n") | map(select(length > 0));

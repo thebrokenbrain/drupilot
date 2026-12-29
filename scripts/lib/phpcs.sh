@@ -88,6 +88,13 @@ phpcs_ruleset_value() {
   return 0
 }
 
+# The sniffs phpcbf never fixes for drupilot, on top of the caller's: their
+# fixes write an empty doc comment above a function that had none (which phpcs
+# then reports as an error), a second file comment, and a sentence out of
+# commented-out code ("// if (module_exists(" becomes "// If (module_exists(").
+# phpcs still reports them.
+PHPCBF_EXCLUDE="Drupal.Commenting.FileComment,Drupal.Commenting.FunctionComment,Drupal.Commenting.InlineComment"
+
 # php_declare_first FILE... -> put declare(strict_types=...) back before the use
 # statements when phpcbf left them above it. drupal/coder's fully-qualified-name
 # fixer adds its use statement right after the file docblock when the file has

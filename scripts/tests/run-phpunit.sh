@@ -270,6 +270,24 @@ env_failure_only() {
     END { exit !(n > 0 && n == m) }' "$TESTS_TSV"
 }
 
+# PHPUnit 9 (Drupal 10 and older) exits 1 when every test passed but Symfony's
+# deprecation helper counted a notice: its report says so after the result
+# line. That is a green run (the site test "El Fogon": the baseline called two
+# green groups failed). Its output is kept only there.
+KEEP_OUT=0; _cv="$(drupal_core_version "$DRUPAL_ROOT" 2> /dev/null || true)"
+[[ "${_cv%%.*}" =~ ^[0-9]+$ && "${_cv%%.*}" -le 10 ]] && KEEP_OUT=1
+# deprecations_only OUTPUT ROWS -> 0 when a failing exit code only stands for
+# deprecation notices: tests ran, none failed (ROWS: parse_junit), the result
+# line is OK with no risky test, and the notices are listed.
+deprecations_only() {
+  [[ -s "$1" && -n "$2" ]] || return 1
+  printf '%s\n' "$2" | awk -F '\t' '$3 != "pass" && $3 != "skipped" { bad = 1 } END { exit bad }' || return 1
+  grep_q -E 'Remaining ([a-z]+ )?deprecation notices \([0-9]+\)' "$1" || return 1
+  grep_q -E 'OK \([0-9]+ tests?,|OK, but' "$1" || return 1
+  if grep_q -E '(Risky|Warnings): [0-9]+' "$1"; then return 1; fi
+  return 0
+}
+
 # Subject path relative to the Drupal root: resolves identically on host and in
 # the container, which is what drupal_runner relies on.
 SUBJECT_REL="${SUBJECT#"$DRUPAL_ROOT"/}"
@@ -582,7 +600,7 @@ run_group() {
   # One PHPUnit run per directory (the subject's, then each submodule's: PHPUnit
   # takes one path); the group's exit code is the first failing run's, an
   # unrunnable PHPUnit (126/127) winning, and its tests are every run's.
-  local rc=0 executed=0 have_log=0 parsed junit path one i=0 n cdirs=""
+  local rc=0 executed=0 have_log=0 parsed junit path one out i=0 n cdirs=""
   for path in "${dirs[@]}"; do
     i=$((i + 1))
     log_step "Running $group tests ($path)"
@@ -596,8 +614,13 @@ run_group() {
     # abort the script before we summarise it. Through DDEV, `ddev exec`'s red
     # "Failed to execute command ...: exit status N" line is dropped: the group
     # verdict below always reports PHPUnit's exit code.
-    one=0
-    if [[ ${#RUNNER[@]} -gt 0 ]]; then
+    one=0; out=""
+    [[ "$KEEP_OUT" == "1" ]] && out="$(mktemp "${TMPDIR:-/tmp}/drupilot-phpunit.XXXXXX")"
+    if [[ -n "$out" && ${#RUNNER[@]} -gt 0 ]]; then
+      { run_dropping_ddev_failure_line "${cmd[@]}" | tee "$out"; } || one=$?
+    elif [[ -n "$out" ]]; then
+      { "${cmd[@]}" | tee "$out"; } || one=$?
+    elif [[ ${#RUNNER[@]} -gt 0 ]]; then
       run_dropping_ddev_failure_line "${cmd[@]}" || one=$?
     else
       set +e
@@ -605,11 +628,16 @@ run_group() {
       one=$?
       set -e
     fi
+    [[ -f "$DRUPAL_ROOT/$junit" ]] && have_log=1
+    parsed="$(parse_junit "$group" "$DRUPAL_ROOT/$junit")"
+    if [[ "$one" -eq 1 && -n "$out" ]] && deprecations_only "$out" "$parsed"; then
+      log_warn "PHPUnit exited 1 only for the deprecation notices above: every test passed."
+      one=0
+    fi
+    [[ -z "$out" ]] || rm -f "$out"
     if [[ "$one" -eq 126 || "$one" -eq 127 ]]; then rc="$one"
     elif [[ "$one" -ne 0 && "$rc" -eq 0 ]]; then rc="$one"; fi
 
-    [[ -f "$DRUPAL_ROOT/$junit" ]] && have_log=1
-    parsed="$(parse_junit "$group" "$DRUPAL_ROOT/$junit")"
     n=0
     if [[ -n "$parsed" ]]; then
       printf '%s\n' "$parsed" >> "$TESTS_TSV"

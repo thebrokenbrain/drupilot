@@ -58,6 +58,22 @@ t_run "$T_SH" "$RF" --subject "$S" --skip core-matrix,patch --json
 assert_eq "an extraction that fails (no Drupal root): failed, the report not rendered, exit 3" \
   "$T_RC|$(st)" '3|[["core-matrix","skipped"],["patch","skipped"],["extraction","failed"],["report","failed"]]'
 
+# The port committed in a repository with no remote (the site test "El Fogon"):
+# the automatic base is HEAD, so a refresh after one more fix wrote a patch of
+# that fix alone. The base the manifest recorded is used.
+C="$T_TMP/c"; cp -R "$S" "$C"; rm -f "$C"/*.patch; SC="$(project_state_dir "$C")"
+c() { git -C "$C" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
+B0="$(c rev-parse HEAD)"; jq --arg b "$B0" '.inputs = {base: $b}' "$SD/port-manifest.json" > "$SC/port-manifest.json"
+c add -A; c commit -qm port; printf '<?php\nnamespace Drupal\\m;\nclass Later {}\n' > "$C/src/Later.php"
+t_run "$T_SH" "$RF" --subject "$C" --skip core-matrix,report --json
+assert_eq "a committed port: the patch still holds the port and the later fix" \
+  "$T_RC|$(grep -cE '^\+.*(function b\(\)|class Later)' "$C/m-port-to-drupal-11.patch" 2> /dev/null)" "0|2"
+c branch gone "$B0"; c checkout -q gone 2> /dev/null; c commit -q --allow-empty -m other; OTHER="$(c rev-parse HEAD)"; c checkout -q - 2> /dev/null
+jq --arg b "$OTHER" '.inputs = {base: $b}' "$SD/port-manifest.json" > "$SC/port-manifest.json"
+t_run "$T_SH" "$RF" --subject "$C" --skip core-matrix,report --json
+assert_eq "  a recorded base that is no ancestor of HEAD is not used" \
+  "$T_RC|$(grep -cE '^\+.*(function b\(\)|class Later)' "$C/m-port-to-drupal-11.patch" 2> /dev/null)" "0|1"
+
 t_run "$T_SH" "$RF" --subject "$S" --skip "core-matrix, patch, report" --output "$T_TMP/out2" --json
 assert_eq "--skip with spaces after the commas, and --output: every step skipped" "$T_RC|$(st)" \
   '0|[["core-matrix","skipped"],["patch","skipped"],["report","skipped"]]'

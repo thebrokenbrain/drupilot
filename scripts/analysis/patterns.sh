@@ -62,7 +62,8 @@
 #   --pattern ERE      A POSIX ERE (grep -E) matched per line of the source
 #                      files; no PCRE (\d, lookarounds). One that matches an
 #                      empty line (it would match every line) is refused.
-#   --files GLOBS      Comma-separated basename globs the ERE runs on (default:
+#   --files GLOBS      Basename globs the ERE runs on, separated by commas or
+#                      blanks (default:
 #                      *.php,*.module,*.inc,*.install,*.theme,*.profile,
 #                      *.engine,*.yml,*.twig,*.js).
 #   --ignore-case      Match the ERE case-insensitively.
@@ -303,10 +304,11 @@ cmd_list() {
 # ---------------------------------------------------------------------------
 # scan
 # ---------------------------------------------------------------------------
-# glob_match <basename> <comma-separated globs> -> 0 when one glob matches.
+# glob_match <basename> <globs separated by commas or blanks> -> 0 when one
+# glob matches.
 glob_match() {
   local name="$1" globs="$2" g old_ifs="$IFS"
-  IFS=','
+  IFS=$', \t'
   for g in $globs; do
     IFS="$old_ifs"
     g="$(trim "$g")"
@@ -559,7 +561,7 @@ cmd_harvest() {
             why: (.why // null), fix: ("Keep the original code: do not apply " + (.rule | tostring | split("\\") | last) + " here." ),
             source: .source} ]
        + [ .post_port_fixes[]
-         | {suggested_id: ("fix-" + (.fix | slug)), kind: "post-port-fix", rule: null, file: (.file // null),
+         | {suggested_id: ("fix-" + (.fix | slug)), kind: "post-port-fix", rule: (.rule // null), file: (.file // null),
             why: (.why // null), fix: .fix, detected_by: (.detected_by // null), source: .source} ])
     | map(. + {module: $mn, known: (.suggested_id as $s | any($known[]; . == $s)),
                needs: "a detector (--pattern ERE matching the pre-port code, or --rule port-safety:<check> / signature:<id>) before patterns.sh add"})' <<<"$rec")"

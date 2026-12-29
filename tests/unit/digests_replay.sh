@@ -409,9 +409,14 @@ dd --clear
 REC="$(rector_rules_file "$R/$S")"; rm -f "$REC"; touch "$R/nohits"
 git -C "$R/$S" init -q; git -C "$R/$S" add -A; git -C "$R/$S" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm m
 rr
-assert_eq "a digests dry-run with no port recorded: no record" "$T_RC|$([[ -e "$REC" ]] && echo yes || echo no)" "0|no"
+assert_eq "a digests dry-run with no port recorded: only that it ran, files and rules unknown" \
+  "$T_RC|$(jq -c '[.digests_ran, .files, .official_files, .rule_hits]' "$REC" 2> /dev/null)" "0|[true,null,null,null]"
 t_run env PATH="$STUBS:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --apply --json
-assert_eq "an official apply that changes nothing: recorded as 0 files, the digests not run" \
+assert_eq "then an official apply that changes nothing: 0 files, the digests pass still recorded" \
+  "$T_RC|$(jq -c '[.official_files, .digests_ran]' "$REC" 2> /dev/null)" '0|[[],true]'
+rm -f "$REC"
+t_run env PATH="$STUBS:$NONET" DRUPILOT_PHP_TARGET=8.3 "$T_SH" "$T_REPO/scripts/analysis/run-rector.sh" --subject "$R/$S" --apply --json
+assert_eq "an official apply with no record: 0 files, the digests not run" \
   "$T_RC|$(jq -c '[.official_files, .digests_ran]' "$REC" 2> /dev/null)" '0|[[],false]'
 rr
 assert_eq "then a digests dry-run that proposes nothing: it ran" "$T_RC|$(jq -c '[.official_files, .digests_ran, .rule_hits]' "$REC" 2> /dev/null)" '0|[[],true,{}]'
