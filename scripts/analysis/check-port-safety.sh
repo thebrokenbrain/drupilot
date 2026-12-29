@@ -130,6 +130,27 @@
 #                      with deleteAll(), and a deleted item can no
 #                      longer be read that way. A warning when the port added
 #                      it: tag the items and call Cache::invalidateTags().
+#   theme-registry     What the theme registry stops reading from the check's
+#                      removed_in (12.0.0), with no error: a template then
+#                      renders without its variables (the site test "El
+#                      Fogon"). A template_preprocess_HOOK() function whose
+#                      hook has no 'initial preprocess' in hook_theme(); a
+#                      'file' or 'includes' key of hook_theme() whose file
+#                      nothing else loads; theme_file in a Views plugin
+#                      definition; and a theme hook core removed
+#                      (removed_theme_hooks: block_content_add_list, ...),
+#                      which renders nothing. On when the range or the target
+#                      admits that major. An error.
+#   tabledrag-attach   drupal_attach_tabledrag() or Table::attachTabledrag() in
+#                      a file that never writes data-drupal-tabledrag, while
+#                      the range or the target admits the check's attribute_from
+#                      (11.5.0): core's tabledrag.js then only starts on tables
+#                      with that attribute, which the table element sets from
+#                      #tabledrag alone, so the table loses its drag handles.
+#   bytesize-null      ByteSizeMarkup::create(...->getSize()) with no ?? 0:
+#                      drupal-rector writes it for format_size(), which read
+#                      NULL as 0; create() takes int|float, so a file with
+#                      no size is a TypeError.
 #
 # Diff-aware: when the subject is tracked by git, every finding is attributed —
 # "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -177,7 +198,7 @@ set -euo pipefail
 # shellcheck source=../lib/php-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/php-scan.sh"
 
-ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all"
+ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all theme-registry tabledrag-attach bytesize-null"
 SUBJECT=""
 BASE=""
 NO_DIFF=0
@@ -377,6 +398,18 @@ if [[ "$HNC_FROM" =~ ^([0-9]+) ]]; then
   [[ "$TMAJ" -ge "$_hm" ]] && HNC_ON=1
   if [[ -n "$CORE_REQ" ]]; then for _m in $(seq "$_hm" "$((_hm + 3))"); do constraint_admits_major "$CORE_REQ" "$_m" && HNC_ON=1; done; fi
 fi
+# theme-registry, tabledrag-attach: the same question for their own majors.
+# reaches VERSION -> 0 when the target or the range admits VERSION's major or a
+# later one.
+reaches() {
+  local m x
+  [[ "$1" =~ ^([0-9]+) ]] || return 1
+  m="${BASH_REMATCH[1]}"
+  [[ "$TMAJ" -lt "$m" ]] || return 0
+  [[ -n "$CORE_REQ" ]] || return 1
+  for x in $(seq "$m" "$((m + 3))"); do if constraint_admits_major "$CORE_REQ" "$x"; then return 0; fi; done
+  return 1
+}
 HNC_GONE="$(jq -r '(.checks["hook-not-collected"].removed_hooks // {}) | keys | join(" ")' "$CFG")"
 
 # --- Git base (diff-aware attribution) ---------------------------------------
@@ -950,6 +983,108 @@ if check_on cache-delete-all; then
       add_finding cache-delete-all "$f" "$line" "$(introduced "$f" "$line")" \
         "deleteAll() removes the cache items, but this file also reads items with allow_invalid (get(\$cid, TRUE)), which still returns an invalidated item and not a deleted one. drupal-rector writes deleteAll() for invalidateAll(), which core removed; if that read is meant to find what the old call invalidated, tag the items when they are written and call Cache::invalidateTags() instead, the other replacement core names (https://www.drupal.org/node/3500622)."
     done < <(grep -n -E -- '->[[:space:]]*deleteAll[[:space:]]*\(' "$TMP/cda.code" 2> /dev/null || true)
+  done < "$FILES"
+fi
+
+# --- Check: theme-registry ------------------------------------------------------
+# config/port-checks.json: what hook_theme() and the template preprocess
+# functions lose with the theme registry of removed_in.
+THR_FROM="$(jq -r '.checks["theme-registry"].removed_in // empty' "$CFG")"
+if check_on theme-registry && reaches "$THR_FROM"; then
+  THR_HOOKS="$(jq -r '(.checks["theme-registry"].removed_theme_hooks // {}) | keys | join("|")' "$CFG")"
+  : > "$TMP/thr.tsv"; : > "$TMP/thr.loads"
+  while IFS= read -r f; do
+    case "$f" in *.api.php) continue;; esac
+    grep -E '(require|include)(_once)?[[:space:](]|loadInclude[[:space:]]*\(|module_load_include[[:space:]]*\(' "$f" >> "$TMP/thr.loads" 2> /dev/null || true
+    grep_q -E "template_preprocess_|_theme[[:space:]]*\(|Hook\(['\"]theme['\"]|theme_file|${THR_HOOKS:-theme_file}" "$f" || continue
+    # KIND<TAB>FILE<TAB>LINE<TAB>NAME<TAB>VALUE: P a template_preprocess_ function,
+    # I a hook with an initial preprocess, F a file/includes key, V theme_file,
+    # G a removed theme hook.
+    AWKV_f="$f" AWKV_gone="$THR_HOOKS" awk '
+      function out(k, n, v) { printf "%s\t%s\t%d\t%s\t%s\n", k, F, NR, n, v }
+      function brackets(s,   o, c) { gsub(/\047[^\047]*\047|"[^"]*"/, "", s); o = gsub(/[[(]/, "", s); c = gsub(/[])]/, "", s); return o - c }
+      BEGIN { F = ENVIRON["AWKV_f"]; GONE = ENVIRON["AWKV_gone"]; views = (F ~ /\/Plugin\/views\//) }
+      { sub(/\r$/, "") }
+      views && /["\047]?theme_file["\047]?[ \t]*[=:]/ { out("V", "", ""); next }
+      /^[ \t]*(\/\/|\*|\/\*|#[^[])/ { next }
+      match($0, /^function[ \t]+&?template_preprocess_[a-z0-9_]+/) {
+        n = substr($0, RSTART, RLENGTH); sub(/^.*template_preprocess_/, "", n); out("P", n, "")
+      }
+      GONE != "" {
+        s = $0
+        while (match(s, "[\"\047](" GONE ")[\"\047]")) { out("G", substr(s, RSTART + 1, RLENGTH - 2), ""); s = substr(s, RSTART + RLENGTH) }
+        if (match($0, "^function[ \t]+&?[a-z0-9_]+_preprocess_(" GONE ")[ \t]*\\(")) { n = substr($0, RSTART, RLENGTH); sub(/^.*_preprocess_/, "", n); sub(/[ \t]*\($/, "", n); out("G", n, "") }
+      }
+      /#\[Hook\([ \t]*["\047]theme["\047][ \t]*[,)]/ { next_fn = 1; next }
+      /function[ \t]+&?[A-Za-z0-9_]+[ \t]*\(/ {
+        if (next_fn || $0 ~ /^function[ \t]+&?[a-z0-9_]+_theme[ \t]*\(/) {
+          match($0, /^[ \t]*/); ind = RLENGTH; inth = 1; next_fn = 0; d = 0; kd = -1; hook = ""; next
+        }
+        inth = 0
+      }
+      !inth { next }
+      /^[ \t]*}/ { match($0, /^[ \t]*/); if (RLENGTH == ind) { inth = 0; next } }
+      {
+        s = $0; d0 = d; d += brackets($0)
+        if (match(s, /^[ \t]*return[ \t]*(\[|array[ \t]*\()/)) { s = substr(s, RLENGTH + 1); d0++ }
+        if (match(s, /^[ \t]*\$[A-Za-z_]+\[["\047][a-z0-9_]+["\047]\]/)) {
+          hook = substr(s, RSTART, RLENGTH); gsub(/^[^[]*\[["\047]|["\047]\]$/, "", hook)
+          if (kd < 0) kd = d0
+        }
+        else if (match(s, /^[ \t]*["\047][a-z0-9_]+["\047][ \t]*=>[ \t]*(\[|array[ \t]*\()/) && (kd < 0 || d0 == kd)) {
+          kd = d0; hook = s; sub(/^[ \t]*["\047]/, "", hook); sub(/["\047].*$/, "", hook)
+        }
+        if (s ~ /["\047]initial preprocess["\047]/) out("I", hook, "")
+        if (match(s, /["\047]file["\047]\]?[ \t]*=>?[ \t]*["\047][^"\047]*\.(inc|php|module|theme)["\047]/)) {
+          v = substr(s, RSTART, RLENGTH); sub(/["\047]$/, "", v); sub(/^.*["\047]/, "", v); out("F", hook, v)
+        }
+        else if (s ~ /["\047]includes["\047]\]?[ \t]*=>?[ \t]*(\[|array)/) out("F", hook, "")
+      }' "$f" >> "$TMP/thr.tsv"
+  done < "$FILES"
+  THR_KEEP="$TMP/thr.keep"; awk -F'\t' '$1 == "I" { print $4 }' "$TMP/thr.tsv" | LC_ALL=C sort -u > "$THR_KEEP"
+  while IFS=$'\t' read -r _k f line name val; do
+    case "$_k" in
+      P)
+        grep_q -x -F -- "$name" "$THR_KEEP" && continue
+        add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
+          "template_preprocess_${name}() is not called from Drupal ${THR_FROM} on: ${name}'s template renders without the variables it prepares, with no error. Name it in hook_theme(): 'initial preprocess' => 'template_preprocess_${name}' (read from 11.2; older cores ignore the key and still call the function by its name), and have the .module file load the file that holds it (https://www.drupal.org/node/3504125).";;
+      F)
+        _st="$(basename "$val")"; _st="${_st%.*}"
+        [[ -n "$_st" ]] && grep_q -F -- "$_st" "$TMP/thr.loads" && continue
+        add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
+          "hook_theme() gives '${name:-a theme hook}' a file to include (${val:-includes}), which Drupal ${THR_FROM} and later do not load: its preprocess functions do not exist there. Load it from the .module file with require_once __DIR__, or move its functions there, and drop the key (https://www.drupal.org/node/3549500).";;
+      V)
+        add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
+          "The theme_file of a Views plugin is not loaded from Drupal ${THR_FROM} on, nor is template_preprocess_THEME() called: write preprocess<Theme>() in the module's src/Hook/<Module>ThemeHooks.php, both names in CamelCase, which Views calls from 11.3 (https://www.drupal.org/node/3548325).";;
+      G)
+        how="$(jq -r --arg h "$name" '.checks["theme-registry"].removed_theme_hooks[$h]' "$CFG")"
+        add_finding theme-registry "$f" "$line" "$(introduced "$f" "$line")" \
+          "The theme hook ${name} is gone from core in Drupal ${THR_FROM}: rendering it prints nothing and only logs 'Theme hook not found'. ${how}";;
+    esac
+  done < "$TMP/thr.tsv"
+fi
+
+# --- Checks: tabledrag-attach, bytesize-null ----------------------------------------
+TDA_FROM="$(jq -r '.checks["tabledrag-attach"].attribute_from // empty' "$CFG")"
+TDA_ON=0; if check_on tabledrag-attach && reaches "$TDA_FROM"; then TDA_ON=1; fi
+if [[ "$TDA_ON" == "1" ]] || check_on bytesize-null; then
+  while IFS= read -r f; do
+    grep_q -E 'drupal_attach_tabledrag|attachTabledrag|ByteSizeMarkup' "$f" || continue
+    php_code_lines "$f" > "$TMP/tda.code"
+    if [[ "$TDA_ON" == "1" ]] && ! grep_q -F 'data-drupal-tabledrag' "$f"; then
+      while IFS=: read -r line _; do
+        [[ -n "$line" ]] || continue
+        add_finding tabledrag-attach "$f" "$line" "$(introduced "$f" "$line")" \
+          "From Drupal ${TDA_FROM} on, tabledrag.js only starts on tables that have the data-drupal-tabledrag attribute, and attaching it by hand does not set it: the table loses its drag handles and shows the weights. Pass the options in the element instead ('#type' => 'table', '#tabledrag' => [[...]], its id in #attributes), which works on every core; for a table that is not that element, set data-drupal-tabledrag to the table's id."
+      done < <(grep -n -E '(^|[^A-Za-z0-9_>])drupal_attach_tabledrag[[:space:]]*\(|Table::attachTabledrag[[:space:]]*\(' "$TMP/tda.code" 2> /dev/null | grep -v -E '^[0-9]+:[[:space:]]*function ' || true)
+    fi
+    if check_on bytesize-null; then
+      while IFS=: read -r line _; do
+        [[ -n "$line" ]] || continue
+        add_finding bytesize-null "$f" "$line" "$(introduced "$f" "$line")" \
+          "ByteSizeMarkup::create() takes int|float, and getSize() of a file with no stored size is NULL: a TypeError. format_size(), which it replaces, read NULL as 0: write ->getSize() ?? 0."
+      done < <(grep -n -E 'ByteSizeMarkup::create[[:space:]]*\([^?]*->[[:space:]]*getSize[[:space:]]*\([[:space:]]*\)' "$TMP/tda.code" 2> /dev/null | grep -v -F '??' || true)
+    fi
   done < "$FILES"
 fi
 
