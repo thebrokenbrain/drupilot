@@ -151,6 +151,19 @@
 #                      drupal-rector writes it for format_size(), which read
 #                      NULL as 0; create() takes int|float, so a file with
 #                      no size is a TypeError.
+#   config-install-missing
+#                      A config/install/*.yml that depends on configuration
+#                      core stopped shipping (the check's moved_config:
+#                      field.storage.node.body, from 11.3) and the extension
+#                      does not ship: it cannot be installed on a site that
+#                      never had it (UnmetDependenciesException). A warning:
+#                      sites that have it are not affected.
+#   form-callback-missing
+#                      A form callback ('#submit', '#validate', '#process', ...)
+#                      given as the name of a function of this extension
+#                      (<machine_name>_...) that no file of it defines: a fatal
+#                      error when the form is built or submitted. A warning:
+#                      it was like that before the port.
 #
 # Diff-aware: when the subject is tracked by git, every finding is attributed —
 # "introduced" (on a line the port added/changed vs the pre-port base) or
@@ -198,7 +211,7 @@ set -euo pipefail
 # shellcheck source=../lib/php-scan.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/php-scan.sh"
 
-ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all theme-registry tabledrag-attach bytesize-null"
+ALL_CHECKS="plugin-di removed-use static-factory fapi-callable serialization override-attribute class-case test-label-markup test-phpunit-metadata test-phpunit-api test-abstract-suffix test-field-ui-display-path config-schema-sequence migrate-dependencies-expand event-dispatch-order hook-not-collected cache-delete-all theme-registry tabledrag-attach bytesize-null config-install-missing form-callback-missing"
 SUBJECT=""
 BASE=""
 NO_DIFF=0
@@ -1062,6 +1075,39 @@ if check_on theme-registry && reaches "$THR_FROM"; then
           "The theme hook ${name} is gone from core in Drupal ${THR_FROM}: rendering it prints nothing and only logs 'Theme hook not found'. ${how}";;
     esac
   done < "$TMP/thr.tsv"
+fi
+
+# --- Check: config-install-missing ----------------------------------------------
+if check_on config-install-missing && [[ -d "$SUBJECT_ABS" ]]; then
+  jq -r '(.checks["config-install-missing"].moved_config // {}) | to_entries[] | [.key, .value.from, .value.how] | @tsv' "$CFG" > "$TMP/cim.tsv"
+  while IFS=$'\t' read -r _cn _cf _ch; do
+    [[ -n "$_cn" ]] && reaches "$_cf" || continue
+    while IFS= read -r f; do
+      [[ -n "$f" && ! -f "$(dirname "$f")/$_cn.yml" ]] || continue
+      line="$(grep -n -E "^[[:space:]]+-[[:space:]]*['\"]?${_cn//./\\.}['\"]?[[:space:]]*\$" "$f" 2> /dev/null | sed -n '1p' | cut -d: -f1 || true)"
+      [[ -n "$line" ]] || continue
+      add_finding config-install-missing "$f" "$line" "$(introduced "$f" "$line")" \
+        "This configuration depends on ${_cn}, which core does not install from Drupal ${_cf} on and this extension does not ship: installing it on a site without it fails (UnmetDependenciesException). ${_ch}"
+    done < <(find "$SUBJECT_ABS" -type f -path '*/config/install/*.yml' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort)
+  done < "$TMP/cim.tsv"
+fi
+
+# --- Check: form-callback-missing -----------------------------------------------
+if check_on form-callback-missing; then
+  _mn="$(subject_machine_name "$SUBJECT_ABS" 2> /dev/null || true)"
+  if [[ "$_mn" =~ ^[a-z0-9_]+$ ]]; then
+    while IFS= read -r f; do
+      case "/$(rel "$f")" in */tests/*|*.api.php) continue;; esac
+      while IFS=: read -r line txt; do
+        for _fn in $(printf '%s' "$txt" | grep -o -E "['\"]${_mn}_[a-z0-9_]+['\"]" | tr -d "'\""); do
+          tr '\n' '\0' < "$FILES" | xargs -0 grep -l -E "^[[:space:]]*function[[:space:]]+&?${_fn}[[:space:]]*\(" > "$TMP/fcm" 2> /dev/null || true
+          [[ ! -s "$TMP/fcm" ]] || continue
+          add_finding form-callback-missing "$f" "$line" "$(introduced "$f" "$line")" \
+            "The form callback ${_fn}() is not defined anywhere in ${_mn}: a fatal error when this form is built or submitted. Write the function, or drop the callback."
+        done
+      done < <(grep -n -E "['\"]#(submit|validate|element_validate|process|after_build|pre_render|value_callback)['\"](\][[:space:]]*(\[\])?[[:space:]]*=|[[:space:]]*=>)" "$f" 2> /dev/null | grep -v -E '^[0-9]+:[[:space:]]*(//|\*|#[^[])' || true)
+    done < "$FILES"
+  fi
 fi
 
 # --- Checks: tabledrag-attach, bytesize-null ----------------------------------------

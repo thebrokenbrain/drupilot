@@ -633,7 +633,7 @@ COST="$(bash "$(dirname "${BASH_SOURCE[0]}")/port-cost.sh" --subject "$SUBJECT" 
         else empty end),
         (if (.post_port_fixes | length) > 0 then
           "### Post-port fixes\n",
-          "_Problems the port introduced that validation caught, and how they were fixed._\n",
+          "_Problems found after the port's first pass (by validation, the tests or the running site), and how they were fixed._\n",
           (.post_port_fixes[] | "- \(.fix)\(at)"
              + (if (.why // "") != "" then " — _why:_ \(.why)" else "" end)
              + (if (.detected_by // "") != "" then " (found by \(.detected_by))" else "" end)),

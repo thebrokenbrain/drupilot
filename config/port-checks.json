@@ -157,6 +157,30 @@
         "unknown": "warn"
       }
     },
+    "config-install-missing": {
+      "description": "A `config/install/*.yml` file that lists, under its dependencies, configuration of `moved_config` which the extension does not ship itself, while the declared core range or the target major admits the major of its `from`. Core no longer installs that configuration, so the extension cannot be installed on a site that never had it; a site that was updated keeps it.",
+      "moved_config": {
+        "field.storage.node.body": {
+          "from": "11.3.0",
+          "how": "Give the content type a field of its own, or ship the storage and what uses it in config/optional; which one is the maintainer's decision."
+        }
+      },
+      "verified": "drupal/core: core/modules/node/config/install/field.storage.node.body.yml on 11.2.14; only in the hidden module node_storage_body_field (and the standard profile) on 11.3.23 and 11.5.1; in no module or profile a site installs on 12.0.1. The site test 'El Fogon', 2026-12-29 (faq did not install on a clean 11.4 or 12 site).",
+      "severity": {
+        "introduced": "warn",
+        "preexisting": "warn",
+        "unknown": "warn"
+      }
+    },
+    "form-callback-missing": {
+      "description": "A form callback (`#submit`, `#validate`, `#element_validate`, `#process`, `#after_build`, `#pre_render`, `#value_callback`) given as a string that names a function of the extension (`<machine_name>_...`) which none of its files defines: a fatal error when the form is built or submitted. PHPStan does not follow these strings. Read on the line of the property only.",
+      "verified": "The site test 'El Fogon', 2026-12-29: restaurant_zymphonies_theme registers restaurant_zymphonies_theme_settings_form_submit(), which it never shipped; saving its settings answered 500 on Drupal 10 and 12.",
+      "severity": {
+        "introduced": "error",
+        "preexisting": "warn",
+        "unknown": "warn"
+      }
+    },
     "hook-not-collected": {
       "description": "A procedural hook implementation (a function whose doc-comment says `Implements hook_NAME()`) in a file that core no longer reads for hooks, while the declared core range or the target major admits a core from `removed_in`: from there HookCollectorPass reads only `<module>.module`, `<module>.profile` and `<module>.install` in the extension's own directory plus the classes of src/Hook, and ThemeHookCollectorPass only `<theme>.theme` (theme-settings.php is loaded apart). The include files hook_hook_info() declared (`<module>.views.inc`, `<module>.tokens.inc`, ...) and any other .inc are not read, so the hook stops running with no error. Also an implementation of a hook of `removed_hooks`, which no core from `removed_in` calls. Move the function into the .module or .theme file, which every core reads, or into a #[Hook] method of a src/Hook class when the range starts at Drupal 11.1. The install, schema, update and post_update hooks, *.api.php and *.drush.inc are left alone.",
       "removed_in": "12.0.0",

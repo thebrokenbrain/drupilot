@@ -43,13 +43,30 @@ class DrupilotInstallSmokeTest extends BrowserTestBase {
   protected $defaultTheme = 'stark';
 
   /**
+   * Configuration left out of the strict schema check.
+   *
+   * The settings of the theme and its base themes that ship no schema: a gap
+   * lint-extension-metadata.sh reports, which no site checks at run time.
+   *
+   * @var string[]
+   */
+  protected static $configSchemaCheckerExclusions = [{{SCHEMA_EXCLUSIONS}}];
+
+  /**
    * Installs the subject, opens the front page, uninstalls it.
    */
   public function testInstallSmoke(): void {
     $name = '{{MACHINE_NAME}}';
     $is_theme = '{{SUBJECT_TYPE}}' === 'theme';
     if ($is_theme) {
-      $this->container->get('module_installer')->install(['block']);
+      // The theme installer refuses a theme whose module dependencies, its base
+      // themes' included, are not installed.
+      $themes = $this->container->get('extension.list.theme')->reset()->getList();
+      $modules = ['block'];
+      foreach (array_merge([$name], array_keys($themes[$name]->requires ?? [])) as $theme) {
+        $modules = array_merge($modules, array_keys($themes[$theme]->module_dependencies ?? []));
+      }
+      $this->container->get('module_installer')->install(array_values(array_unique($modules)));
       $this->container->get('theme_installer')->install([$name]);
       $this->config('system.theme')->set('default', $name)->save();
     }

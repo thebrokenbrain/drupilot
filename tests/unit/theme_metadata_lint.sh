@@ -26,4 +26,11 @@ printf 'name: T\ntype: theme\nbase theme: stable9\ncore_version_requirement: ^12
 assert_eq "a core theme Drupal 12 removed: left to the removals scan" "$(lint "$TH/t")" '[]'
 printf 'name: Mo\ntype: module\ncore_version_requirement: ^12\n' > "$R/web/modules/custom/mo/mo.info.yml"
 assert_eq "a module: never checked" "$(lint "$R/web/modules/custom/mo")" '[]'
+# A library attached inside a Twig comment is no dependency (the site test "El
+# Fogon": 'classy' reported from a line that was commented out).
+mkdir -p "$TH/t/templates"; printf 'name: T\ntype: theme\nbase theme: false\ncore_version_requirement: ^12\n' > "$TH/t/t.info.yml"
+printf '%s\n' "{# {{ attach_library('classy/node') }} #}" '{# more' "{{ attach_library('gone_one/x') }} #} {{ attach_library('real_one/x') }}" > "$TH/t/templates/a.html.twig"
+t_run env DRUPILOT_TARGET_MAJOR=12 "$T_SH" "$L" --subject "$TH/t" --checks undeclared-deps --json --no-write
+assert_eq "attach_library() in a Twig comment is not a dependency, one outside is" \
+  "$(jq -r '[.findings[].message | capture("contrib module .(?<m>[a-z_]+)").m] | join(",")' "$T_OUT")" "real_one"
 t_done

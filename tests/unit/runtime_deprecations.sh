@@ -133,6 +133,22 @@ t_run "$T_SH" "$T_REPO/scripts/analysis/classify-deprecations.sh" --file "$T_TMP
 assert_eq "  soft for Drupal 12: reported, never blocking" "$(jq -c '[.blocking, ([.symbols[] | [.symbol, .class, .action, .removed_in]])]' "$T_OUT")" \
   '[0,[[".theme file","soft","report","13.0.0"],["plugin annotation","soft","report","13.0.0"]]]'
 rm -rf "$M/src/Plugin" "$M/src/Entity" "$M/m.theme" "$M/other.theme"
+# The .module file and hook_requirements() (the site test "El Fogon": core 12
+# reported both, drupilot counted 0 soft deprecations).
+printf '<?php\n/**\n * Implements hook_help().\n */\nfunction m_help() {}\n' > "$M/m.module"
+printf '<?php\nfunction m_requirements($phase) {}\n#[LegacyRequirementsHook]\nfunction m_requirements_alter(&$r) {}\nfunction m_install() {}\n' > "$M/m.install"
+printf '<?php\nfunction x() {}\n' > "$M/other.module"
+t_run env PATH="$STUBS:$PATH" DRUPILOT_DETERMINISTIC=false "$T_SH" "$T_REPO/scripts/analysis/run-phpstan.sh" --subject "$M" --json
+assert_eq "the .module file, and hook_requirements() without its attribute" \
+  "$(jq -c '[.drupilot.runtime_deprecations[] | [(.file | split("/") | last), .line, .id]]' "$T_OUT")" '[["m.install",2,"requirements-hook"],["m.module",5,"module-file"]]'
+jq . "$T_OUT" > "$T_TMP/det.json"
+t_run "$T_SH" "$T_REPO/scripts/analysis/classify-deprecations.sh" --file "$T_TMP/det.json" --core-req '^11.4 || ^12' --target-major 12 --json
+assert_eq "  soft for Drupal 12, never blocking" "$(jq -c '[.blocking, ([.symbols[] | [.symbol, .class, .action]] | sort)]' "$T_OUT")" \
+  '[0,[[".module file","soft","report"],["hook_requirements","soft","report"]]]'
+printf '<?php\n#[ExtensionFileIsConverted]\nfunction m_help() {}\n' > "$M/m.module"; rm -f "$M/m.install"
+t_run env PATH="$STUBS:$PATH" DRUPILOT_DETERMINISTIC=false "$T_SH" "$T_REPO/scripts/analysis/run-phpstan.sh" --subject "$M" --json
+assert_eq "  a .module file kept for older cores: nothing" "$(jq -c '.drupilot | has("runtime_deprecations")' "$T_OUT")" "false"
+rm -f "$M/m.module" "$M/other.module"
 
 # classify-deprecations.sh.
 CD="$T_REPO/scripts/analysis/classify-deprecations.sh"

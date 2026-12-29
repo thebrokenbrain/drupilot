@@ -94,8 +94,23 @@ DRUPAL_ROOT="$(find_drupal_root "$SUBJECT" 2>/dev/null || true)"
 CORE="$(drupal_core_version "$DRUPAL_ROOT" 2>/dev/null || true)"
 TEST_REL=".drupilot/smoke/$MN/DrupilotInstallSmokeTest.php"
 mkdir -p "$DRUPAL_ROOT/.drupilot/smoke/$MN"
+# A theme's settings with no config schema fail the strict check of every
+# test that installs it, before anything of the port runs (the site test "El
+# Fogon"): the settings of the theme and its base themes that ship none.
+EXCL=""
+if [[ "$TYP" == "theme" ]]; then
+  _t="$MN"; _d="$SUBJECT"; _n=0
+  while [[ -n "$_t" && -n "$_d" && "$_n" -lt 6 ]]; do
+    if ! cat "$_d"/config/schema/*.yml 2> /dev/null | grep_q -E "^['\"]?${_t}\.settings['\"]?[[:space:]]*:"; then EXCL="${EXCL:+$EXCL, }'$_t.settings'"; fi
+    _t="$(sed -n "s/^['\"]\{0,1\}base theme['\"]\{0,1\}[[:space:]]*:[[:space:]]*['\"]\{0,1\}\([a-z0-9_]*\).*/\1/p" "$_d/$_t.info.yml" 2> /dev/null | sed -n '1p')"
+    [[ "$_t" != "false" ]] || _t=""
+    _d=""; [[ -z "$_t" ]] || _d="$(find "$DRUPAL_ROOT" \( -name vendor -o -name node_modules -o -name .drupilot -o -name files \) -prune -o -type f -path "*/themes/*/$_t.info.yml" -print 2> /dev/null | sed -n '1p')"
+    [[ -z "$_d" ]] || _d="$(dirname "$_d")"
+    _n=$((_n + 1))
+  done
+fi
 render_template "$(plugin_root)/templates/install-smoke-test.php.tmpl" "$DRUPAL_ROOT/$TEST_REL" \
-  "MACHINE_NAME=$MN" "SUBJECT_TYPE=$TYP" || die "Cannot render $TEST_REL." 1
+  "MACHINE_NAME=$MN" "SUBJECT_TYPE=$TYP" "SCHEMA_EXCLUSIONS=$EXCL" || die "Cannot render $TEST_REL." 1
 
 if [[ "$DRY" == "1" ]]; then
   STATUS="dry-run"

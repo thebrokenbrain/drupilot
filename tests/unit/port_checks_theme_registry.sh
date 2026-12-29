@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The port-safety checks theme-registry, tabledrag-attach and bytesize-null
+# The port-safety checks theme-registry, tabledrag-attach, bytesize-null , config-install-missing
+# and form-callback-missing
 # (the site test "El Fogon", 10.6 -> 12: three of five modules lost the
 # variables of their templates on Drupal 12 with no error, and no drupilot
 # tool said so), Docker-free:
@@ -82,4 +83,28 @@ assert_eq "tabledrag by hand and a size that can be NULL: warnings" "$(f)|$(jq -
 printf '<?php\nfunction m_t($t) {\n  $t["#attributes"]["data-drupal-tabledrag"] = "x";\n  drupal_attach_tabledrag($t, []);\n}\n' > "$M/m.module"
 run tabledrag-attach
 assert_eq "with the attribute: nothing" "$(f)" '0|[]'
+
+# config-install-missing: a dependency core stopped installing in 11.3.
+mkdir -p "$M/config/install"
+printf 'dependencies:\n  config:\n    - field.storage.node.body\n    - node.type.m\nid: node.m.body\n' > "$M/config/install/field.field.node.m.body.yml"
+printf 'name: M\n' > "$M/config/install/a.first.yml"  # (a file with no match before it)
+run config-install-missing
+assert_eq "config/install on field.storage.node.body: a warning" "$(f)" '0|[["config/install/field.field.node.m.body.yml",3]]'
+printf 'id: node.body\n' > "$M/config/install/field.storage.node.body.yml"
+run config-install-missing
+assert_eq "  not when the extension ships it" "$(f)" '0|[]'
+
+# form-callback-missing: a submit handler the extension never shipped.
+cat > "$M/m.module" <<'PHP'
+<?php
+function m_form_alter(&$form) {
+  $form['#submit'][] = 'm_form_submit';
+  $form['#validate'][] = 'm_form_validate';
+  $form['x'] = ['#process' => ['other_process', 'm_gone_process']];
+  // $form['#submit'][] = 'm_old_submit';
+}
+function m_form_validate() {}
+PHP
+run form-callback-missing
+assert_eq "form callbacks no file defines" "$(f)" '0|[["m.module",3],["m.module",5]]'
 t_done

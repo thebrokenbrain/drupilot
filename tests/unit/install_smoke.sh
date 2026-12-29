@@ -27,6 +27,18 @@ assert_eq "  the subject untouched" "$(find "$M" -type f | wc -l | tr -d ' ')" "
 t_run "$T_SH" "$IS" --subject "$TH" --dry-run --json
 assert_eq "a theme: the theme branch" "$T_RC|$(jq -r .type "$T_OUT")|$(grep -c "'theme' === 'theme'" "$R/.drupilot/smoke/th/DrupilotInstallSmokeTest.php")" "0|theme|1"
 
+# A theme's settings with no schema, its base theme's too, are left out of the
+# strict check; one with a schema is checked (the site test "El Fogon").
+ex() { sed -n 's/.*configSchemaCheckerExclusions = \[\(.*\)\];/\1/p' "$1"; }
+B="$R/web/themes/contrib/bt"; mkdir -p "$B"; printf 'name: B\ntype: theme\nbase theme: false\n' > "$B/bt.info.yml"
+sed_t="$(sed 's/^base theme: false/base theme: bt/' "$TH/th.info.yml")"; printf '%s\n' "$sed_t" > "$TH/th.info.yml"
+t_run "$T_SH" "$IS" --subject "$TH" --dry-run --json
+assert_eq "a theme and its base theme without a settings schema" "$(ex "$R/.drupilot/smoke/th/DrupilotInstallSmokeTest.php")" "'th.settings', 'bt.settings'"
+mkdir -p "$TH/config/schema"; printf 'th.settings:\n  type: theme_settings\n' > "$TH/config/schema/th.schema.yml"
+t_run "$T_SH" "$IS" --subject "$TH" --dry-run --json
+assert_eq "  a schema it ships is checked" "$(ex "$R/.drupilot/smoke/th/DrupilotInstallSmokeTest.php")" "'bt.settings'"
+assert_eq "  a module: nothing left out" "$(ex "$F")" ""
+
 L="$T_TMP/loose"; mkdir -p "$L"; printf 'name: L\ntype: module\n' > "$L/l.info.yml"
 t_run "$T_SH" "$IS" --subject "$L" --json
 assert_eq "no Drupal root: blocked (exit 2)" "$T_RC|$(jq -r .status "$T_OUT")" "2|blocked"

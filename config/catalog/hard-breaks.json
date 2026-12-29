@@ -6,11 +6,11 @@
   "entries": [
     {
       "id": "twig3",
-      "label": "Twig 3 (the {% spaceless %} tag is gone)",
-      "src": "drupal/core 11.4.8 core/composer.json requires twig/twig ^3.28.0; twig 3.x ships no spaceless token parser (src/TokenParser), while the spaceless filter ({% apply spaceless %}, |spaceless; deprecated since twig 3.12) and convert_encoding still work (src/Extension/CoreExtension.php, read on the Drupal 11.5 and 12.0 beds), so they are no break",
+      "label": "Twig 3 (the {% spaceless %} and {% filter %} tags and for ... if are gone)",
+      "src": "drupal/core 11.4.8 core/composer.json requires twig/twig ^3.28.0; twig 3.x ships no spaceless token parser (src/TokenParser), while the spaceless filter ({% apply spaceless %}, |spaceless; deprecated since twig 3.12) and convert_encoding still work (src/Extension/CoreExtension.php, read on the Drupal 11.5 and 12.0 beds), so they are no break; no FilterTokenParser and no if condition in ForTokenParser.php of twig 3.32.1 (the Drupal 12.0.1 site of the test \"El Fogon\", 2026-12-29)",
       "verified": true,
       "blocking": false,
-      "ere": "\\{%[-~[:space:]]*spaceless([^A-Za-z0-9_]|$)",
+      "ere": "\\{%[-~[:space:]]*((spaceless|filter)([^A-Za-z0-9_]|$)|for[[:space:]][^%]*[[:space:]]if[[:space:]])",
       "globs": ["*.twig"]
     },
     {
@@ -37,7 +37,7 @@
       "src": "drupal/core core/core.libraries.yml jquery version 3.7.1 on 10.6.x, 4.0.0-beta.2 on 11.0.x/11.1.x, 4.0.0-rc.1 on 11.2.x, 4.0.0 on 11.3.x/11.4.x (git.drupalcode.org, read 2026-10-30); core/assets/vendor/jquery/jquery.js defines jQuery.isArray, parseJSON, nodeName, isFunction, isWindow, camelCase, type, now, isNumeric, trim and unique in 3.7.1 (10.6.20 lab bed) and none of them in 4.0.0 (11.4.11 lab bed). Training run module 09, material_admin: $.isNumeric() in notifications.js.",
       "verified": true,
       "blocking": false,
-      "ere": "(\\$|jQuery)\\.(isArray|parseJSON|nodeName|isFunction|isWindow|camelCase|type|now|isNumeric|trim|unique)\\(",
+      "ere": "(\\$|jQuery)\\.(isArray|parseJSON|nodeName|isFunction|isWindow|camelCase|type|now|isNumeric|trim|unique)\\(|(^|[^A-Za-z0-9_$])[a-z]\\.(parseJSON|isWindow|camelCase|isNumeric)\\(|\\.andSelf\\(",
       "globs": ["*.js"]
     },
     {
