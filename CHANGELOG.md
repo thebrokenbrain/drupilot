@@ -13,6 +13,8 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-29
+
 What an invented site showed ("El Fogon": Drupal 10.6 to 12 with five modules
 and two themes, ported by 1.7.0).
 
@@ -4764,7 +4766,8 @@ verdict, what-changed report card, frozen lock), and new insight tools
   PHP target defaults to 8.3 and drives all tuning.
 - Bilingual documentation (`README.md` / `README_es.md`) and an MIT license.
 
-[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/thebrokenbrain/drupilot/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/thebrokenbrain/drupilot/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/thebrokenbrain/drupilot/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/thebrokenbrain/drupilot/compare/v1.5.0...v1.6.0
