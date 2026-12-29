@@ -22,7 +22,8 @@ jQuery.unique(list)')" "8"
 assert_eq "  so do andSelf() and a minified library's calls (the site test El Fogon: flexslider, owl)" \
   "$(hits jquery4 '$(this).find("a").andSelf().hide();
 i=a.camelCase("x");
-if(e.isWindow(t)){}')" "3"
+if(e.isWindow(t)){}
+b.items=a.isArray(c)?c:0;a.isFunction(g)&&g()')" "4"
 assert_eq "  what jQuery 4 keeps does not" \
   "$(hits jquery4 '$.extend({}, a)
 $.each(list, f)
@@ -30,6 +31,7 @@ Drupal.behaviors.x = {};
 $.trimmed(s)
 _.camelCase(s)
 lodash.camelCase(s)
+Array.isArray(x)
 myLib.isNumeric(x)')" "0"
 assert_eq "jquery_ui: .uniqueId() is not a hard break (core 11.4 still ships it in internal.jquery_ui), lodash's _.uniqueId() neither; the library names still match" \
   "$(hits jquery_ui '$(el).uniqueId();

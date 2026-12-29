@@ -538,20 +538,22 @@ php_annotation_keys() {
   return 0
 }
 
-# php_code_lines FILE -> FILE's lines with only the PHP code left: comments
+# php_code_lines FILE [strings] -> FILE's lines with only the PHP code left: comments
 # (/* */ across lines, //, and # but not a #[ attribute), the contents of
 # '...', "..." and `...` literals (the quotes kept, multi-line ones too), the
 # bodies of heredocs and nowdocs, and the inline HTML outside <?php ... ?>
 # replaced by spaces. One output line per input line, so a grep on the output
 # gives the source's line numbers. A line-oriented tokenizer, not a parser: an
 # expression interpolated into a double-quoted string is blanked with it.
+# With `strings`, the quoted literals keep their contents (a scan that reads a
+# service name or an entity type).
 # Byte semantics (LC_ALL=C), whatever the file's encoding. Never fails.
 php_code_lines() {
   local f="${1:-}"
   [[ -f "$f" ]] || return 0
-  LC_ALL=C awk '
+  AWKV_keep="${2:-}" LC_ALL=C awk '
 function blank(s,   t) { t = s; gsub(/[^\t]/, " ", t); return t }
-BEGIN { st = "html"; lbl = "" }
+BEGIN { st = "html"; lbl = ""; keep = (ENVIRON["AWKV_keep"] == "strings") }
 {
   line = $0; n = length(line); i = 1; out = ""
   if (st == "here") {
@@ -577,8 +579,8 @@ BEGIN { st = "html"; lbl = "" }
     }
     if (st == "sq" || st == "dq" || st == "bt") {
       q = (st == "sq" ? "\047" : (st == "dq" ? "\"" : "`"))
-      if (c == "\\") { out = out "  "; i += 2; continue }
-      if (c == q) { out = out c; st = "code" } else { out = out " " }
+      if (c == "\\") { out = out (keep ? c2 : "  "); i += 2; continue }
+      if (c == q) { out = out c; st = "code" } else { out = out (keep ? c : " ") }
       i++; continue
     }
     if (c2 == "/*") { out = out "  "; i += 2; st = "block"; continue }

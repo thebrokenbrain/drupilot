@@ -56,13 +56,17 @@ A codemod applies only when its conditions hold. Its edit must be exact and its 
 | `safety.class-case` | codemod | yaml-edit | rule `port-safety:class-case` | `file_ere`: `\.ya?ml$` |
 | `safety.config-install-missing` | ai-templated | template | rule `port-safety:config-install-missing` | — |
 | `safety.config-schema-sequence` | ai-templated | template | rule `port-safety:config-schema-sequence` | — |
+| `safety.entity-query-access-check` | ai-templated | template | rule `port-safety:entity-query-access-check` | — |
 | `safety.event-dispatch-order` | ai-templated | template | rule `port-safety:event-dispatch-order` | — |
 | `safety.fapi-callable` | ai-templated | template | rule `port-safety:fapi-callable` | — |
 | `safety.form-callback-missing` | ai-templated | template | rule `port-safety:form-callback-missing` | — |
 | `safety.hook-not-collected` | ai-templated | template | rule `port-safety:hook-not-collected` | — |
+| `safety.list-builder-operations` | ai-templated | template | rule `port-safety:list-builder-operations` | — |
 | `safety.migrate-dependencies-expand` | ai-templated | template | rule `port-safety:migrate-dependencies-expand` | — |
 | `safety.override-attribute` | ai-templated | template | rule `port-safety:override-attribute` | — |
 | `safety.plugin-di` | ai-templated | template | rule `port-safety:plugin-di` | — |
+| `safety.plugin-manager-attribute` | ai-templated | template | rule `port-safety:plugin-manager-attribute` | — |
+| `safety.removed-usage` | ai-templated | template | rule `port-safety:removed-usage` | — |
 | `safety.removed-use` | ai-templated | template | rule `port-safety:removed-use` | — |
 | `safety.serialization` | ai-templated | template | rule `port-safety:serialization` | — |
 | `safety.static-factory` | ai-templated | template | rule `port-safety:static-factory` | — |

@@ -171,6 +171,12 @@ else
   EXCERPT="$(awk '/^There w(as|ere) [0-9]+ (error|failure)/ { on = 1 } on && NF { print; if (++n == 15) on = 0 }' "$LOG" | cut -c1-300)"
   [[ -n "$EXCERPT" ]] || EXCERPT="$(grep -v -E '^[[:space:]]*$' "$LOG" | tail -n 15 | cut -c1-300 || true)"
   log_err "Install smoke FAILED for $MN (phpunit exit $RC): see $LOG"
+  # PHPUnit boots the site first, so the fault can be another extension's.
+  OTHER="$(printf '%s\n' "$EXCERPT" | grep -o -E '(modules|themes)/(custom|contrib)/([A-Za-z0-9_-]+/)?[a-z0-9_]+|Drupal\\[a-z][a-z0-9_]*\\' \
+    | sed -E 's#\\$##; s#^.*[/\\]##' | LC_ALL=C sort -u | tr '\n' ' ' || true)"
+  if [[ -n "$OTHER" && " $OTHER" != *" $MN "* ]]; then
+    log_warn "The error names ${OTHER% }, not $MN: port that first, or fix it, and run this again."
+  fi
   printf '%s\n' "$EXCERPT" >&2
 fi
 

@@ -13,6 +13,51 @@ carries none) to match, and tag the commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+What a second invented site showed ("La Marea": Drupal 9.5 to 12 with six
+modules and two themes, ported by 1.7.1).
+
+### Added
+
+- Port-safety checks (`check-port-safety.sh`):
+  - `removed-usage`: each line that uses something core removed: the Twig tags
+    `spaceless` and `filter` and `for ... if`, `.once()`, `$.cookie()`, the
+    utilities jQuery 4 dropped, and the `entity.manager` service (errors);
+    Bootstrap 3 on jQuery 4, the `teaser` and `metadata` variables of node
+    templates, and `drush.services.yml` (warnings). The assessment counted the
+    Twig and jQuery breaks, but the worklist had no item for them.
+  - `entity-query-access-check` (error): an `entityQuery()` of a content entity
+    run without `accessCheck()`.
+  - `plugin-manager-attribute` (error): a plugin manager with an annotation
+    class and no attribute class, which Drupal 12 refuses.
+  - `list-builder-operations` (error): the `getDefaultOperations()` that Rector
+    writes, a fatal error on Drupal 11.
+- `deps-status.sh` lists the contrib projects that only a submodule needs
+  (`submodule_dependencies` in its `--json`). They never block the module.
+- `install-smoke.sh` says so when the error names another extension.
+
+### Fixed
+
+- `hook-not-collected` took `theme-settings.php` as a file Drupal 12 reads for
+  hooks. It does not: the theme's settings leave its form with no error.
+- Two different port-safety findings of one check on the same line were
+  reported as one.
+- `remove-toolchain.sh` puts back the constraint of a package drupilot pinned
+  (`~12.0.1` had become `12.0.1`; `restored_constraints` in its `--json`), and
+  `--configs` also removes `.ddev/config.testing.yaml`.
+- `lint-extension-metadata.sh` proposed a dependency on a module that left core
+  even when no release of it installs (`ckeditor`). It now says to drop the use
+  first.
+- The hard breaks of an assessment see `isArray()` and `isFunction()` in a
+  minified library.
+- `phpcbf` added an empty doc comment to a class that had none.
+- The port report said that tests ran with the lenient dependencies when no
+  test had run.
+- `ddev-up.sh` said that no Drush installs on Drupal 12. drupilot's toolchain
+  pins none.
+- The nightly end-to-end run (`e2e.yml`) failed since Drupal 10 reached its end
+  of life: its golden patch keeps `^10`, and the automatic strategy no longer
+  does. `scripts/dev/e2e.sh` now asks for it (`keep-d10`).
+
 ## [1.7.1] - 2026-12-29
 
 What an invented site showed ("El Fogon": Drupal 10.6 to 12 with five modules

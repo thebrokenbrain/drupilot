@@ -37,7 +37,7 @@
       "src": "drupal/core core/core.libraries.yml jquery version 3.7.1 on 10.6.x, 4.0.0-beta.2 on 11.0.x/11.1.x, 4.0.0-rc.1 on 11.2.x, 4.0.0 on 11.3.x/11.4.x (git.drupalcode.org, read 2026-10-30); core/assets/vendor/jquery/jquery.js defines jQuery.isArray, parseJSON, nodeName, isFunction, isWindow, camelCase, type, now, isNumeric, trim and unique in 3.7.1 (10.6.20 lab bed) and none of them in 4.0.0 (11.4.11 lab bed). Training run module 09, material_admin: $.isNumeric() in notifications.js.",
       "verified": true,
       "blocking": false,
-      "ere": "(\\$|jQuery)\\.(isArray|parseJSON|nodeName|isFunction|isWindow|camelCase|type|now|isNumeric|trim|unique)\\(|(^|[^A-Za-z0-9_$])[a-z]\\.(parseJSON|isWindow|camelCase|isNumeric)\\(|\\.andSelf\\(",
+      "ere": "(\\$|jQuery)\\.(isArray|parseJSON|nodeName|isFunction|isWindow|camelCase|type|now|isNumeric|trim|unique)\\(|(^|[^A-Za-z0-9_$])[a-z]\\.(isArray|isFunction|parseJSON|isWindow|camelCase|isNumeric)\\(|\\.andSelf\\(",
       "globs": ["*.js"]
     },
     {
