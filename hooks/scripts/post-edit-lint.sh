@@ -144,10 +144,13 @@ esac
 # register.)
 declare -a PHASE1_ARGS=()
 [[ "$PHASE" != "refactor" ]] && PHASE1_ARGS=("--exclude=Drupal.Classes.UnusedUseStatement,SlevomatCodingStandard.Namespaces.UnusedUses")  # portability-ok: phpcs/phpcbf options, not grep
+# (phpcbf takes one --exclude list: the comment sniffs it must not fix, too.)
+declare -a FIX_ARGS=("${PHASE1_ARGS[0]:---exclude=}")  # portability-ok: phpcbf options, not grep
+FIX_ARGS[0]="${FIX_ARGS[0]}${PHASE1_ARGS[0]:+,}${PHPCBF_EXCLUDE:-Drupal.Commenting.FunctionComment}"
 CHANGED_NOTE=""
 if [[ "$MODE" == "autofix" ]]; then
   BEFORE="$(cksum "$FILE" 2>/dev/null || true)"
-  ( cd "$DRUPAL_ROOT" 2>/dev/null && $RUNNER "$PHPCBF_BIN" --standard="$STD" ${TV_ARGS[@]+"${TV_ARGS[@]}"} ${PHASE1_ARGS[@]+"${PHASE1_ARGS[@]}"} "$REL" >/dev/null 2>&1 ) || true
+  ( cd "$DRUPAL_ROOT" 2>/dev/null && $RUNNER "$PHPCBF_BIN" --standard="$STD" ${TV_ARGS[@]+"${TV_ARGS[@]}"} "${FIX_ARGS[@]}" "$REL" >/dev/null 2>&1 ) || true
   php_declare_first "$FILE" >/dev/null 2>&1 || true
   AFTER="$(cksum "$FILE" 2>/dev/null || true)"
   [[ -n "$BEFORE" && "$BEFORE" != "$AFTER" ]] && \

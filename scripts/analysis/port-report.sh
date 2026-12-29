@@ -507,6 +507,12 @@ COST="$(bash "$(dirname "${BASH_SOURCE[0]}")/port-cost.sh" --subject "$SUBJECT" 
       printf '%s' "$M" | jq -r '.codemods[] | "- `\(.recipe)` (\(.version)) on `\(.file)`"' 2>/dev/null || true
       printf '\n'
     fi
+    # An error still open that nobody explained: the table alone hid it.
+    if [[ "$(printf '%s' "$M" | jq -r '[(.worklist.items // [])[] | select(.blocking == true and .status == "open" and .rationale == null)] | length' 2>/dev/null)" =~ ^[1-9] ]]; then
+      printf '**Errors left open, with no explanation:**\n\n'
+      printf '%s' "$M" | jq -r '.worklist.items[] | select(.blocking == true and .status == "open" and .rationale == null) | "- `\(.id)` (\(.lane), `\(.file)`, \(.findings) finding(s))"' 2>/dev/null || true
+      printf '\n_Fix each one, or say why it stays (manifest.sh --rationale). An error left open does not block the port by itself: the blockers are in port-summary.sh._\n\n'
+    fi
     # The why of the items still in the worklist, and of the items the port
     # resolved (manifest.sh: worklist.resolved); a manual edit's why is under
     # "Manual edits".
@@ -633,7 +639,7 @@ COST="$(bash "$(dirname "${BASH_SOURCE[0]}")/port-cost.sh" --subject "$SUBJECT" 
         else empty end),
         (if (.post_port_fixes | length) > 0 then
           "### Post-port fixes\n",
-          "_Problems the port introduced that validation caught, and how they were fixed._\n",
+          "_Problems found after the first pass of the port (by validation, the tests or the running site), and how they were fixed._\n",
           (.post_port_fixes[] | "- \(.fix)\(at)"
              + (if (.why // "") != "" then " — _why:_ \(.why)" else "" end)
              + (if (.detected_by // "") != "" then " (found by \(.detected_by))" else "" end)),

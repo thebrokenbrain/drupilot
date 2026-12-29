@@ -36,7 +36,10 @@
 # Options:
 #   --subject DIR   Path to the module/theme to check (relative to the Drupal
 #                   root or absolute). Required.
-#   --fix           Run phpcbf first (autofix), then re-check with phpcs.
+#   --fix           Run phpcbf first (autofix), then re-check with phpcs. It
+#                   leaves missing doc comments and inline comments alone
+#                   (phpcs reports them): their fixes write empty comments and
+#                   change commented-out code.
 #   --fix-scope S   What phpcbf may touch: all (default) = the whole subject;
 #                   changed = only the files the port changed, i.e. those that
 #                   differ from the same pre-port git base as the local patch
@@ -416,7 +419,7 @@ if [[ "$FIX" == "1" ]]; then
     log_info "Autofixing with phpcbf (this modifies files in place)."
     # phpcbf returns 1 when it fixed something and 2 on real errors; neither is fatal here.
     # In --json mode keep phpcbf's report off stdout so the only thing there is JSON.
-    if [[ "$AS_JSON" == "1" ]]; then run_tool phpcbf >&2 || true; else run_tool phpcbf || true; fi
+    if [[ "$AS_JSON" == "1" ]]; then run_tool phpcbf "--exclude=$PHPCBF_EXCLUDE" >&2 || true; else run_tool phpcbf "--exclude=$PHPCBF_EXCLUDE" || true; fi  # portability-ok: a phpcbf option, not grep
     # drupal/coder can put a use statement above declare(strict_types=1).
     while IFS= read -r _f; do
       [[ -n "$_f" ]] && log_warn "phpcbf put a use statement above declare(strict_types=1) in ${_f#"$DRUPAL_ROOT"/}, which PHP refuses: moved the declare back to the top."

@@ -300,7 +300,7 @@
       "template": {
         "category": "removed-api",
         "change_record_search_url": "https://www.drupal.org/list-changes/drupal?keywords_description=format_size",
-        "fix": "Use \\Drupal\\Core\\StringTranslation\\ByteSizeMarkup::create($size, $langcode) (core 10.2 and later); drupal-rector's FunctionToStaticRector makes this change.",
+        "fix": "Use \\Drupal\\Core\\StringTranslation\\ByteSizeMarkup::create($size, $langcode) (core 10.2 and later); drupal-rector's FunctionToStaticRector makes this change, but format_size() read NULL as 0 and create() refuses it: write `?? 0` after an argument that can be NULL, such as $file->getSize().",
         "lifecycle": [
           {
             "deprecated_in": "10.2.0",
@@ -313,7 +313,7 @@
         ],
         "why": "format_size() was deprecated in drupal:10.2.0 and REMOVED in drupal:11.0.0: a call is an undefined-function fatal on every Drupal 11 core (a HARD deprecation, always fixed in Phase 1). Its replacement exists only from core 10.2, so a port that keeps Drupal 10 declares at least ^10.2."
       },
-      "version": "fad824351ef0"
+      "version": "c448086f8c67"
     },
     {
       "applies_when": {},
@@ -367,6 +367,30 @@
       "applies_when": {},
       "engine": "template",
       "fixtures": null,
+      "id": "dep.renderplain",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "message_ere": "renderPlain\\("
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/deprecations.json#/deprecations/34",
+      "template": {
+        "category": "removed-api",
+        "change_record_search_url": "https://www.drupal.org/list-changes/drupal?keywords_description=renderPlain",
+        "fix": "Call renderInIsolation() with the same argument: renderPlain() was already a wrapper of it (core 10.3 and later; a range with an older core needs DeprecationHelper::backwardsCompatibleCall()).",
+        "why": "RendererInterface::renderPlain() was deprecated in drupal:10.3.0 and REMOVED in drupal:12.0.0: a call is an undefined-method fatal on every Drupal 12 core. drupal-rector's rule only fires where it knows the type of the renderer, so \\Drupal::service('renderer')->renderPlain() is left as it is."
+      },
+      "version": "c561538c4c83"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
       "id": "dep.request-time",
       "kind": "template",
       "lane": "ai-templated",
@@ -386,6 +410,30 @@
         "why": "REQUEST_TIME constant removed."
       },
       "version": "57f71f2e37fc"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "dep.safemarkup",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "message_ere": "SafeMarkup"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/deprecations.json#/deprecations/35",
+      "template": {
+        "category": "removed-api",
+        "change_record_search_url": "https://www.drupal.org/list-changes/drupal?keywords_description=SafeMarkup",
+        "fix": "SafeMarkup::checkPlain($text) returned new \\Drupal\\Component\\Render\\HtmlEscapedText($text): write that, or \\Drupal\\Component\\Utility\\Html::escape($text) where a string is needed. SafeMarkup::format($string, $args) is new \\Drupal\\Component\\Render\\FormattableMarkup($string, $args).",
+        "why": "\\Drupal\\Component\\Utility\\SafeMarkup was deprecated in Drupal 8 and removed in drupal:9.0.0, and no Rector rule converts its calls: a call is a class-not-found fatal."
+      },
+      "version": "fc2d6f3add45"
     },
     {
       "applies_when": {},
@@ -614,6 +662,30 @@
       "applies_when": {},
       "engine": "template",
       "fixtures": null,
+      "id": "dep.withconsecutive",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "message_ere": "withConsecutive"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/deprecations.json#/deprecations/36",
+      "template": {
+        "category": "phpunit",
+        "change_record_search_url": "https://www.drupal.org/list-changes/drupal?keywords_description=withConsecutive",
+        "fix": "Keep the invocation rule in a variable ($matcher = $this->exactly(N)) and assert the arguments of each call in willReturnCallback(), choosing the expected ones by $matcher->numberOfInvocations() (getInvocationCount() on PHPUnit 9, Drupal 10). Check the same arguments as before: the form changes, not what the test verifies.",
+        "why": "PHPUnit 10 (Drupal 11) removed withConsecutive() with no replacement, and Rector's WithConsecutiveRector leaves the calls it cannot rewrite."
+      },
+      "version": "6218207089c7"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
       "id": "life.entitybase-original",
       "kind": "template",
       "lane": "ai-templated",
@@ -643,6 +715,72 @@
         "why": "EntityBase::$original is deprecated in drupal:11.2.0 and removed from drupal:12.0.0."
       },
       "version": "7a435c3ca551"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "life.hook-requirements",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "symbols": [
+          "hook_requirements"
+        ]
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/deprecations.json#/lifecycle/14",
+      "template": {
+        "fix": "Replace it with: hook_runtime_requirements() and hook_update_requirements() as #[Hook] methods, and a class that implements InstallRequirementsInterface in src/Install/Requirements for the install phase (all core 11.2 and later); while the range has an older core, keep the function with #[LegacyRequirementsHook]",
+        "lifecycle": [
+          {
+            "deprecated_in": "11.3.0",
+            "kind": "hook",
+            "removed_in": "13.0.0",
+            "replacement": "hook_runtime_requirements() and hook_update_requirements() as #[Hook] methods, and a class that implements InstallRequirementsInterface in src/Install/Requirements for the install phase (all core 11.2 and later); while the range has an older core, keep the function with #[LegacyRequirementsHook]",
+            "symbol": "hook_requirements"
+          }
+        ],
+        "why": "hook_requirements() is deprecated in drupal:11.3.0 and removed from drupal:13.0.0."
+      },
+      "version": "730e1c7fadb7"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "life.module-file",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "symbols": [
+          ".module file"
+        ]
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/deprecations.json#/lifecycle/13",
+      "template": {
+        "fix": "Replace it with: hook classes (#[Hook] methods in src/Hook, services for helper functions); while the range has a core older than 11.3, keep the .module file with #[ExtensionFileIsConverted] on its first function once nothing depends on it",
+        "lifecycle": [
+          {
+            "deprecated_in": "11.5.0",
+            "kind": "file",
+            "removed_in": "13.0.0",
+            "replacement": "hook classes (#[Hook] methods in src/Hook, services for helper functions); while the range has a core older than 11.3, keep the .module file with #[ExtensionFileIsConverted] on its first function once nothing depends on it",
+            "symbol": ".module file"
+          }
+        ],
+        "why": ".module file is deprecated in drupal:11.5.0 and removed from drupal:13.0.0."
+      },
+      "version": "9bb485c9293b"
     },
     {
       "applies_when": {},
@@ -945,6 +1083,27 @@
       "applies_when": {},
       "engine": "template",
       "fixtures": null,
+      "id": "safety.bytesize-null",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:bytesize-null"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/bytesize-null",
+      "template": {
+        "why": "`ByteSizeMarkup::create(...->getSize())` with no `?? 0`. drupal-rector's FunctionToStaticRector writes it for format_size($file->getSize()); format_size() passed `$size ?? 0`, ByteSizeMarkup::create(float|int $size) does not, and the size of a file entity can be NULL."
+      },
+      "version": "1e2e5c65e66f"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
       "id": "safety.cache-delete-all",
       "kind": "template",
       "lane": "ai-templated",
@@ -1001,6 +1160,27 @@
         "why": "A class referenced from *.services.yml / *.routing.yml, or a PSR-4 class declaration, whose case differs from the real file name. Works on case-insensitive filesystems (macOS) and fatals on Linux."
       },
       "version": "0739507505f8"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.config-install-missing",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:config-install-missing"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/config-install-missing",
+      "template": {
+        "why": "A `config/install/*.yml` file that lists, under its dependencies, configuration of `moved_config` which the extension does not ship itself, while the declared core range or the target major admits the major of its `from`. Core no longer installs that configuration, so the extension cannot be installed on a site that never had it; a site that was updated keeps it."
+      },
+      "version": "c19193ec4d06"
     },
     {
       "applies_when": {},
@@ -1066,6 +1246,27 @@
         "why": "A first-class callable is a closure; closures cannot be serialized, so a cached form (#ajax, form state cache) fatals."
       },
       "version": "4dbda711e953"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.form-callback-missing",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:form-callback-missing"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/form-callback-missing",
+      "template": {
+        "why": "A form callback (`#submit`, `#validate`, `#element_validate`, `#process`, `#after_build`, `#pre_render`, `#value_callback`) given as a string that names a function of the extension (`<machine_name>_...`) which none of its files defines: a fatal error when the form is built or submitted. PHPStan does not follow these strings. Read on the line of the property only."
+      },
+      "version": "ec73946d9f55"
     },
     {
       "applies_when": {},
@@ -1228,6 +1429,27 @@
       "applies_when": {},
       "engine": "template",
       "fixtures": null,
+      "id": "safety.tabledrag-attach",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:tabledrag-attach"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/tabledrag-attach",
+      "template": {
+        "why": "A call of drupal_attach_tabledrag() or Table::attachTabledrag() in a file that never writes the `data-drupal-tabledrag` attribute, while the declared core range or the target major admits the major of `attribute_from`. From that release core/misc/tabledrag.js only starts on tables with the attribute, and only the table element sets it, from its #tabledrag property: a table that attaches the behaviour by hand keeps working on the server and loses its drag handles in the browser. Passing the options as `#tabledrag` works on every core since Drupal 8."
+      },
+      "version": "6cdb5bc28fd1"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
       "id": "safety.test-abstract-suffix",
       "kind": "template",
       "lane": "ai-templated",
@@ -1328,6 +1550,27 @@
         "why": "In a test, a class or a method that has a PHPUnit attribute (a class of PHPUnit\\Framework\\Attributes\\, e.g. #[RunTestsInSeparateProcesses], which Drupal 11.3 asks of Kernel tests) and whose doc-comment still carries PHPUnit metadata with no attribute twin (@group, @covers, @dataProvider, @depends, ...), while the declared core range admits a core from `attributes_from` on. From there core runs PHPUnit 10 and then 11, which read the metadata of one level (the class, or one method) from its attributes when it has any and ignore that level's doc-comment: the test loses its @group (it falls into the group 'default', and core's run-tests.sh cannot list it), and without the ignored @coversDefaultClass a method's relative @covers ::name is invalid (a coverage run fails under failOnWarning). Below it, core runs PHPUnit 9, which reads the annotations only. Keep the annotations while the range admits Drupal 10, add their twins next to them (@group foo -> #[Group('foo')]), and write a relative @covers in full (@covers \\Namespace\\Class::method)."
       },
       "version": "f4693347be74"
+    },
+    {
+      "applies_when": {},
+      "engine": "template",
+      "fixtures": null,
+      "id": "safety.theme-registry",
+      "kind": "template",
+      "lane": "ai-templated",
+      "matches": {
+        "rule": "port-safety:theme-registry"
+      },
+      "postconditions": [
+        {
+          "type": "rescan"
+        }
+      ],
+      "source": "config/port-checks.json#/checks/theme-registry",
+      "template": {
+        "why": "What core's theme registry no longer reads from `removed_in`, all of it silent: the templates render without their variables. (1) `template_preprocess_HOOK()`, called by its name up to Drupal 11, when hook_theme() gives HOOK no `initial preprocess`; (2) the `file` and `includes` keys of hook_theme(), when nothing else in the module loads that file; (3) `theme_file` in the definition of a Views plugin; (4) a theme hook of `removed_theme_hooks`, which renders nothing. On while the declared core range or the target major admits a core from `removed_in`. `initial preprocess` is read from Drupal 11.2; an older core ignores the key and still calls template_preprocess_HOOK() by its name, so one definition serves every core."
+      },
+      "version": "bf5b1d9331e8"
     },
     {
       "applies_when": {},
@@ -1570,8 +1813,8 @@
   ],
   "schema": "drupilot.recipes/1",
   "sources": {
-    "config/deprecations.json": "sha256:674ce111e534dfe90b24c56c36e766bec631ed941949f0b9623f1458aac986fc",
+    "config/deprecations.json": "sha256:05ba4f72f57b2541c108b3488eea15389cea68debd69cc1ec9068251c6bca3e5",
     "config/metadata-checks.json": "sha256:b051782b7a54de544e266cdd70a0849aa9e798ca253201ed693581ec704e8a95",
-    "config/port-checks.json": "sha256:456ff40e5c2fff91830cdf8714bce261892a5fc3ae6209d2e141e33f47a7bef2"
+    "config/port-checks.json": "sha256:68e96bd27a2713b7e2c19038fd187c5eac2ef5eb059686edf284344721d1182c"
   }
 }

@@ -211,6 +211,14 @@ if [[ -f "$STATE_DIR/last-test.json" ]] && have_cmd jq; then
   TESTS_FRESH="$(digest_freshness "$SUBJECT" "$STATE_DIR/last-test.json")"
 fi
 
+# The open blocking core removals of the worklist (a hard break, or a
+# dependency no release covers) whose file is still as it was found: the same
+# items that make port-summary.sh say "blocked".
+REMOVALS_OPEN=""
+if [[ "$PORTED" == "true" ]] && have_cmd jq; then
+  REMOVALS_OPEN="$(removal_items "$SUBJECT" 2>/dev/null | jq -r '[.[] | select(.blocking and .fresh) | "\(.file) (\(.reason))"] | unique | join(", ")' 2>/dev/null || true)"
+fi
+
 # Did the developer opt into the Phase 2 refactor? (pref / env, default false.)
 WANT_REFACTOR="$(config_get DRUPILOT_WANT_REFACTOR false)"; WANT_REFACTOR="$(norm_bool "$WANT_REFACTOR")"
 [[ "$WANT_REFACTOR" == "true" ]] || WANT_REFACTOR="false"
@@ -238,6 +246,11 @@ elif [[ "$PORTED" == "false" ]]; then
 elif [[ "$WANT_REFACTOR" == "true" && "$REFACTORED" == "false" ]]; then
   NEXT="refactor"; CMD="/drupilot-refactor"
   REASON="Ported, and you opted into the full Drupal $TMAJ way — run the refactor (opt-in)."
+elif [[ -n "$REMOVALS_OPEN" ]]; then
+  # Tests cannot settle it (often they cannot even install the extension),
+  # and a port that is blocked is not ready to contribute.
+  NEXT="port"; CMD="/drupilot-port"
+  REASON="The port is blocked by something Drupal $TMAJ no longer has: $REMOVALS_OPEN. Settle it before running the tests or contributing."
 elif [[ "$TESTS" == "failed" && "$PRESERVATION" == "not-verified-unbaselined" ]]; then
   NEXT="test"; CMD="/drupilot-test"
   REASON="The last run is red on tests the pre-port baseline never meaningfully ran (their group crashed, or the un-ported module could not be installed) — they may be regressions: fix them in the code (never the test)."

@@ -338,7 +338,7 @@ fi
 # rtd_detectors CATALOG -> "FILE<TAB>LINE<TAB>ID<TAB>use" of the scan.detector
 # entries of the catalog (see runtime_deprecations).
 rtd_detectors() {
-  local names sid det f hit base
+  local names sid det f hit base h
   names="$(jq -r '[(.types + (.unsupported // []))[].annotation] | join("|")' "$(plugin_root)/config/plugin-attributes.json" 2> /dev/null || true)"
   jq -r '(.lifecycle // [])[] | select((.scan.detector // "") != "" and (.scan.id // "") != "") | "\(.scan.detector)\t\(.scan.id)"' "$1" 2> /dev/null \
   | while IFS=$'\t' read -r det sid; do
@@ -358,11 +358,28 @@ rtd_detectors() {
               grep_q -E "^[[:space:]]*#[[]([A-Za-z0-9_]*[\\])*${hit#*$'\t'}[[:space:]]*[(]" "$f" && continue
               printf '%s\t%s\t%s\tuse\n' "${f#"$DRUPAL_ROOT"/}" "${hit%%$'\t'*}" "$sid"
             done;;
-        theme-file)
-          find "$SUBJECT_ABS" -type f -name '*.theme' -not -path '*/tests/*' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort \
+        requirements-hook)
+          # <name>_requirements() and <name>_requirements_alter() in the
+          # extension's own .install or .module, without the attribute.
+          find "$SUBJECT_ABS" -type f \( -name '*.install' -o -name '*.module' -o -name '*.profile' \) \
+              -not -path '*/tests/*' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort \
           | while IFS= read -r f; do
-              base="${f%.theme}"
+              base="${f%.*}"
               [[ -f "$base.info.yml" ]] || continue
+              hit="$(AWKV_fn="${base##*/}_requirements" awk '
+                BEGIN { re = "^function[ \t]+&?" ENVIRON["AWKV_fn"] "(_alter)?[ \t]*[(]" }
+                /^#\[/ { if ($0 ~ /LegacyRequirementsHook/) keep = 1; next }
+                $0 ~ re && !keep { print NR }
+                { keep = 0 }' "$f")"
+              for h in $hit; do printf '%s\t%s\t%s\tuse\n' "${f#"$DRUPAL_ROOT"/}" "$h" "$sid"; done
+            done;;
+        theme-file|module-file)
+          find "$SUBJECT_ABS" -type f -name "*.${det%-file}" -not -path '*/tests/*' -not -path '*/vendor/*' -not -path '*/node_modules/*' 2> /dev/null | LC_ALL=C sort \
+          | while IFS= read -r f; do
+              base="${f%.*}"
+              [[ -f "$base.info.yml" ]] || continue
+              # (Kept for older cores only: core says nothing.)
+              grep_q -E '^#\[.*ExtensionFileIsConverted' "$f" && continue
               hit="$(awk '!d && /^function[[:space:]]/ { d = NR } END { if (d) print d }' "$f")"
               [[ -n "$hit" ]] || continue
               printf '%s\t%s\t%s\tuse\n' "${f#"$DRUPAL_ROOT"/}" "$hit" "$sid"
@@ -377,8 +394,9 @@ rtd_detectors() {
 # config/deprecations.json scans for (its scan block), with core's runtime
 # notice for the operation, and what its scan.detector names: plugin-annotation
 # (a plugin or entity class with the annotation of a type of
-# config/plugin-attributes.json and without its attribute) and theme-file (a
-# theme's own .theme file that defines a function) (DET-2: sorted).
+# config/plugin-attributes.json and without its attribute), theme-file and
+# module-file (an extension's own .theme or .module file that defines a
+# function) and requirements-hook (its hook_requirements()) (DET-2: sorted).
 runtime_deprecations() {
   local cat f rel sid prop depin line op
   cat="$(plugin_root)/config/deprecations.json"

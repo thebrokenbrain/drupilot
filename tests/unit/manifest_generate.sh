@@ -150,6 +150,10 @@ t_run "$T_SH" "$T_REPO/scripts/analysis/port-report.sh" --subject "$S" --manifes
 REP="$(cat "$(t_out)" 2> /dev/null || true)"
 assert_match "port-report.sh: the lane x status table" "$REP" '\| `ai-free` \| 0 \| 12 \|'
 assert_match "  the rationale" "$REP" "Rector rewrote the callback"
+assert_match "  the errors left open that nobody explained" "$REP" '\*\*Errors left open, with no explanation:\*\*'
+assert_eq "  each once, the explained one not among them" \
+  "$(printf '%s\n' "$REP" | awk '/^\*\*Errors left open/ { f = 1; next } f && /^_Fix/ { f = 0 } f && /^- `W-/ { n++ } END { print n + 0 }')" \
+  "$(jq '[.worklist.items[] | select(.blocking and .status == "open" and .rationale == null)] | length' "$SD/port-manifest.json")"
 assert_eq "the state snapshot reads the manifest's time from meta" \
   "$(state_snapshot_json "$S" | jq -c --slurpfile m "$SD/port-manifest.json" '.port_at == $m[0].meta.generated_at')" "true"
 

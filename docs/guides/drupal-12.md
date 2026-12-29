@@ -63,6 +63,18 @@ module with `^11.4 || ^12` serves the site before and after its update.
   right unless the code later reads the invalidated items with `get($cid, TRUE)`: a deleted item is gone. The
   `cache-delete-all` check warns when the port leaves `deleteAll()` next to such a read; tag the items and call
   `Cache::invalidateTags()` there instead.
+- **Template variables.** Drupal 12 no longer calls `template_preprocess_HOOK()` by its name, nor loads the `file` and
+  `includes` of `hook_theme()`. The page still answers 200, with the template's variables empty, and neither Rector nor
+  PHPStan sees it. The `theme-registry` check of `check-port-safety.sh` reports each one, with the theme hooks core
+  removed (`block_content_add_list`) and the Views plugins that declare a `theme_file`. The fix that works on
+  Drupal 11 too is `'initial preprocess' => 'template_preprocess_HOOK'` in `hook_theme()`, with the function in a file
+  the `.module` loads.
+- **Table drag.** An element's `#attached` no longer works for `drupal_attach_tabledrag()`, deprecated in 11.5 and
+  removed in 13: use the table's `#tabledrag` key (`tabledrag-attach`).
+- **Configuration a module installs.** `field.storage.node.body` is not installed by core from 11.3 on, and Drupal 12
+  has no `text_with_summary` field type. A module whose `config/install` needs either cannot be installed on a new
+  site, though a site that already has them is fine. `config-install-missing` and the core removals report them; giving
+  the content type its own field, or requiring the contrib project, is your decision.
 - **Modules and themes moved to contrib.** contact, toolbar, search, history, shortcut, the claro, olivero and stable9
   themes and others leave core. A dependency on one of them is a contrib project for a Drupal 12 target, and a site
   whose `composer.json` already requires that project has it: the port then only changes the dependency to
@@ -88,6 +100,8 @@ module with `^11.4 || ^12` serves the site before and after its update.
 - The test suite runs on Drupal 12.
 - The Drupal 11 half of the range is checked statically on a real Drupal 11 core, PHPStan and `php -l`, the way a
   port to Drupal 11 checks Drupal 10 (`verify-core-matrix.sh`). The tests do not run there.
+- Code in a `.module` file and `hook_requirements()` still work and go away in Drupal 13. Core says so only when it
+  rebuilds the container, so drupilot finds them in the source and reports them as soft deprecations.
 - Contrib dependencies decide more than your own code at first: a module whose dependency has no Drupal 12 release
   cannot be installed there. `deps-status.sh` lists them in the assessment.
 - `@backupGlobals`, `@backupStaticAttributes`, `@preserveGlobalState`, `@uses` and `@testDox` stay annotations,

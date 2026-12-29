@@ -44,6 +44,21 @@ assert_eq "  without --json: the finding ids on STDOUT, a summary on STDERR" \
   "$T_RC|$(sed -n '1p' "$T_OUT")|$(grep -c 'hard breaks: base-theme-removed claro' "$T_ERR" || true)" \
   "0|dependency-removed:contact	d11_for_d12.info.yml:8	verify|1"
 
+# Configuration the extension installs (the site test "El Fogon": faq's body
+# field is text_with_summary, gone from core in 12, and nothing said so).
+K="$T_TMP/k"; mkdir -p "$K/config/install" "$K/config/optional"
+printf 'name: K\ntype: module\ncore_version_requirement: ^11.5 || ^12\ndependencies:\n  - drupal:node\n' > "$K/k.info.yml"
+printf 'dependencies:\n  config:\n    - node.type.k\n  module:\n    - contact\n    - text\nfield_type: text_with_summary\n' > "$K/config/install/field.field.node.k.body.yml"
+printf 'type: contact\nname: Contact\n' > "$K/config/install/node.type.contact.yml"
+printf 'field_type: text_with_summary\n' > "$K/config/optional/field.field.node.k.b.yml"
+t_run "$T_SH" "$SR" --subject "$K" --target 12 --source 11 --offline --json
+assert_eq "config/install: a removed module and a removed field type, not a node type of that name" \
+  "$(jq -c '[.findings[] | [.name, .file, .line, .action]]' "$T_OUT")" \
+  '[["contact","config/install/field.field.node.k.body.yml",5,"verify"],["text_with_summary","config/install/field.field.node.k.body.yml",7,"verify"]]'
+printf '  - contact:contact\n  - text_with_summary:text_with_summary\n' >> "$K/k.info.yml"
+t_run "$T_SH" "$SR" --subject "$K" --target 12 --source 11 --offline --json
+assert_eq "  nothing once the info.yml names their projects" "$(jq -c '.findings' "$T_OUT")" '[]'
+
 # The detectors, for T 11 from S 10 (the 11.0 removals).
 M="$T_TMP/m"; mkdir -p "$M/templates" "$M/src" "$M/vendor/x" "$M/modules/m_sub"
 cat > "$M/m.info.yml" <<'EOF'

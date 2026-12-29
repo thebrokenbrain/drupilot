@@ -210,7 +210,13 @@ ft == "php" {
   next
 }
 ft == "twig" {
-  s = $0
+  # Outside {# ... #} comments, which can span lines.
+  if (FNR == 1) twc = 0
+  s = ""; r = $0
+  while (r != "") {
+    if (twc) { i = index(r, "#}"); if (!i) break; r = substr(r, i + 2); twc = 0 }
+    else { i = index(r, "{#"); if (!i) { s = s r; break } s = s substr(r, 1, i - 1) " "; r = substr(r, i + 2); twc = 1 }
+  }
   while (match(s, /attach_library[ \t]*\([ \t]*["\047][a-z][a-z0-9_]*\//)) {
     t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
     sub(/^[^"\047]*["\047]/, "", t); sub(/\/$/, "", t); if (t != "core") ref("library", t, 0)

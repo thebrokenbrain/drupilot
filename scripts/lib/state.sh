@@ -544,7 +544,7 @@ core_matrix_summary() {
 #                          digests:{...}}), or {Rule: n}, or [Rule...], or
 #                          [{rule, hits?, pass?}] (hits = files changed)
 #       rector_reversions  [{rule, file?, why}]  a Rector change undone by hand
-#       post_port_fixes    [{fix, file?, why, detected_by?}]  a fix made after
+#       post_port_fixes    [{fix, file?, why, rule?, detected_by?}]  a fix made after
 #                          the validate loop / tests / core matrix found a problem
 #       preexisting_bugs   [{issue, file?, note?}]  found, NOT fixed by the port
 #       behavior_changes   [{change, why?, review_hint?}]  to review in the PR
@@ -698,7 +698,7 @@ def port_record($m; $d; $rr; $subject; $mn):
        + [dec(["rector-revert"])[] | {rule, file, why, what, source: "decision-log", ts}]
        | map(select((.rule // "") != "")) | _dedupe([(.rule | _short), (.file // "")])),
    post_port_fixes: (($m.post_port_fixes | _items("fix") | map(.fix = (.fix // .what)))
-       + [dec(["post-port-fix"])[] | {fix: .what, file, why, detected_by, source: "decision-log", ts}]
+       + [dec(["post-port-fix"])[] | {fix: .what, file, why, rule, detected_by, source: "decision-log", ts}]
        | map(select((.fix // "") != "")) | _dedupe([.fix, (.file // "")])),
    preexisting_bugs: (($m.preexisting_bugs | _items("issue") | map(.issue = (.issue // .what)))
        + [dec(["preexisting-bug"])[] | {issue: .what, file, note: .why, source: "decision-log", ts}]

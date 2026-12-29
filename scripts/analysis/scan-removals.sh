@@ -16,7 +16,12 @@
 #                         whatever its info.yml says; one with no
 #                         replacement is a hard break), or a class of a
 #                         namespace move whose module a major of (S, T]
-#                         removes (Text with Summary on Drupal 12)
+#                         removes (Text with Summary on Drupal 12), or
+#                         configuration the extension installs
+#                         (config/install) that depends on a removed module
+#                         or creates a field of a type it held: the
+#                         extension then cannot be installed on a site
+#                         without the replacement project
 #   migrate-drupal-usage  the same for migrate_drupal and migrate_drupal_ui
 #                         (a hard break: a module that depends on them cannot
 #                         target Drupal 12), their namespace or test
@@ -193,6 +198,8 @@ MOVE_NS="$(jq -r '[.[] | .from_ns] | unique | join("\n")' "$TMP/moves.json")"
 #   ns VALUE     a line naming Drupal\<removed module>\ or
 #                Drupal\Tests\<removed module>\ (VALUE the module)
 #   move VALUE   a line naming a namespace-move class in its old namespace
+#   cfg VALUE    a module that config/install/*.yml depends on, or the type
+#                of a field it creates (a field type named as its module)
 if [[ -n "$MAJORS" || -n "$MOVE_ERE" ]]; then
   # One awk per kind of file over the whole module (vendor/, node_modules/ and
   # .git/ pruned); FILENAME names each file, FNR its line.
@@ -274,6 +281,22 @@ if [[ -n "$MAJORS" || -n "$MOVE_ERE" ]]; then
         }
       }
         ' {} + 2> /dev/null || true ) >> "$TMP/rec.tsv"
+  ( cd "$SUBJECT" && find . \( -name vendor -o -name node_modules -o -name .git \) -prune -o -type f \
+      -path '*/config/install/*.yml' -exec awk '
+      function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+      function val(s) { sub(/^[^:]*:/, "", s); return unq(s) }
+      function unq(s) { sub(/[[:space:]]+#.*$/, "", s); s = trim(s); gsub(/^["\047]|["\047]$/, "", s); return s }
+      function put(v) { if (v != "") printf "cfg\t%s\t%s\t%d\t%s\n", v, F, FNR, trim($0) }
+      BEGIN { for (i = 1; i < ARGC; i++) { if ((getline _l < ARGV[i]) < 0) ARGV[i] = ""; else close(ARGV[i]) } }
+      FNR == 1 { F = FILENAME; sub(/^\.\//, "", F); dep = 0; mod = 0; fs = (F ~ /\/field\.storage\.[^\/]*$/); ff = (F ~ /\/field\.field\.[^\/]*$/) }
+      { sub(/\r$/, "") }
+      /^[[:space:]]*#/ { next }
+      /^[^[:space:]]/ { dep = ($0 ~ /^dependencies:/); mod = 0 }
+      dep && /^[[:space:]]+[a-z]+:/ { mod = ($0 ~ /^[[:space:]]+module:/); next }
+      dep && mod && /^[[:space:]]*-[[:space:]]*/ { v = $0; sub(/^[[:space:]]*-/, "", v); put(unq(v)); next }
+      ff && /^field_type:/ { put(val($0)); next }
+      fs && /^type:/ { put(val($0)) }
+        ' {} + 2> /dev/null || true ) >> "$TMP/rec.tsv"
 else
   : > "$TMP/rec.tsv"
 fi
@@ -297,6 +320,8 @@ jq -c --slurpfile ext "$TMP/ext.json" --slurpfile lib "$TMP/lib.json" --slurpfil
   ($ext[0] | map(select(.kind == "module")) | map({key: .name, value: .}) | from_entries) as $mods
   | ($ext[0] | map(select(.kind == "theme")) | map({key: .name, value: .}) | from_entries) as $themes
   | ($lib[0] | map({key: .name, value: .}) | from_entries) as $libs
+  # What an info.yml already names (its own finding when it names it as core).
+  | ([.[] | select(.k == "dep") | .v | split(":") | last] | unique) as $decl
   | ([$mv[0][] | . as $m | .classes[] | {key: ., value: $m}] | from_entries) as $mvc
   | def det($n): if ($n | test("^migrate_drupal(_ui)?$")) then "migrate-drupal-usage" else "dependency-removed" end;
   [.[] | . as $r
@@ -307,6 +332,9 @@ jq -c --slurpfile ext "$TMP/ext.json" --slurpfile lib "$TMP/lib.json" --slurpfil
        | $mods[$d.name] // empty
        | {detector: det(.name), name, kind, removed_in, rewrite, replacement_project, core_alternative,
           file: $r.file, line: $r.line, evidence: $r.evidence}
+     elif .k == "cfg" then select(.v as $v | $decl | index($v) | not) | $mods[.v] // empty
+       | {detector: det(.name), name, kind, removed_in, rewrite, replacement_project, core_alternative,
+          file: $r.file, line: $r.line, evidence: $r.evidence, via: "config"}
      elif .k == "base" then $themes[.v] // empty
        | {detector: "base-theme-removed", name, kind, removed_in, rewrite, replacement_project, core_alternative,
           file: $r.file, line: $r.line, evidence: $r.evidence}
@@ -403,14 +431,16 @@ jq -S --slurpfile cov "$TMP/cov.json" --argjson reqs "$REQS" --arg mn "$MN" --ar
     # info.yml that names it as core rewritten (drupal:contact ->
     # contact:contact): a warning, as a rewrite. Its use in code, or a theme
     # composer provides, needs nothing.
-    def sev: if .action == "note" or (.action == "composer-required"
+    def sev: if .via == "config" and .action == "composer-required" then "warning"
+             elif .action == "note" or (.action == "composer-required"
                   and (.kind == "theme" or (.kind != "library" and (.file | test("\\.info\\.yml$") | not)))) then "info"
              elif .action == "composer-required" then "warning"
              elif .action == "rewrite" or .action == "verify" or .action == "test-update" then "warning" else "error" end;
     # A core library a contrib project carries on: the steps of its change record.
     def libsteps: "use \(.replacement_library) instead, declare the dependency \(.replacement_project):\(.replacement_project) in the info.yml (a site that already runs this extension also installs the \(.replacement_project) module)";
     def msg:
-      (if .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what
+      (if .via == "config" then "\(.name), which the configuration this extension installs needs,"
+       elif .kind == "library" then "the library \(.name)" elif .kind == "theme" then "the theme \(.name)" else .name end) as $what
       | if .action == "note" then
           "\(.name) moves from \(.from_ns) to \(.to_ns) in \(.introduced_in): refer to the plugin by its ID, not its class"
         elif .action == "test-update" then
