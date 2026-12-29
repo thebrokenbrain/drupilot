@@ -93,6 +93,7 @@ phpcs_ruleset_value() {
 # then reports as an error), a second file comment, and a sentence out of
 # commented-out code ("// if (module_exists(" becomes "// If (module_exists(").
 # phpcs still reports them.
+# shellcheck disable=SC2034  # read by run-phpcs.sh and the post-edit hook
 PHPCBF_EXCLUDE="Drupal.Commenting.FileComment,Drupal.Commenting.FunctionComment,Drupal.Commenting.InlineComment"
 
 # php_declare_first FILE... -> put declare(strict_types=...) back before the use
